@@ -1,0 +1,58 @@
+<Window x:Class="SongLibrary.Views.MainWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:m="using:SongLibrary.Models"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:views="using:SongLibrary.Views"
+        xmlns:vm="using:SongLibrary.ViewModels"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        mc:Ignorable="d"
+        d:DesignWidth="800"
+        d:DesignHeight="450"
+        xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Height="1000"
+        Width="1000"
+        Title="SongLibrary">
+
+    <!-- <views:SongSelectView/> -->
+
+        <Grid RowDefinitions="*,Auto" Margin="10">
+            <TransitioningContentControl Content="{Binding CurrentPage}" />
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="5"
+                        HorizontalAlignment="Right">
+                <!-- <Button Command="{Binding NavigatePreviousCommand}" Content="Back" />
+                <Button Command="{Binding NavigateNextCommand}" Content="Next" /> -->
+            </StackPanel>
+        </Grid>
+
+
+    <!-- <StackPanel Orientation="Vertical">
+        <TextBlock>test text 1</TextBlock>
+        <TransitioningContentControl Content="{Binding CurrentPage}"/>
+    </StackPanel> -->
+    <!-- <Grid>
+        
+    </Grid> -->
+
+
+    <!-- <Panel Background="Gray">
+        
+        <StackPanel>
+            <Button Command="{Binding TestCommand}" Content="swap address" />
+            <Button Command="{Binding PlayPauseCommand}" Content="play pause" />
+            <Button Command="{Binding MuteCommand}" Content="Mute" />
+            <Button Command="{Binding UnmuteCommand}" Content="Unmute" />
+            <Button Command="{Binding VolumeCommand}" Content="Vol" />
+        </StackPanel>
+
+        <Panel Width="500" Height="500">
+            <Border Height="500" BorderThickness="5" BorderBrush="Red">
+                <webview:WebView x:Name="webview" Focusable="True" />
+            </Border>
+        </Panel>
+    </Panel> -->
+</Window>
+

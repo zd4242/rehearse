@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SongLibrary.ViewModels.Components"
+             x:Class="SongLibrary.Views.Components.Modal"
+             x:DataType="vm:ModalViewModel">
+    <Panel IsVisible="{Binding IsVisible}">
+        <!-- Semi-transparent overlay -->
+        <Panel Background="Black" Opacity="0.5"/>
+        
+        <!-- Dialog Content -->
+        <Border Background="Gray"
+                CornerRadius="4"
+                BoxShadow="0 4 8 0 #40000000"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Center"
+                MinWidth="400"
+                MaxWidth="800"
+                MaxHeight="600">
+            <!-- Wrap content in ScrollViewer to handle overflow -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ContentControl Content="{Binding Content}"/>
+            </ScrollViewer>
+        </Border>
+    </Panel>
+</UserControl>

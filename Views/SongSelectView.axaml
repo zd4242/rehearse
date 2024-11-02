@@ -1,0 +1,65 @@
+<UserControl x:Class="SongLibrary.Views.SongSelectView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:SongLibrary.ViewModels"
+             xmlns:components="using:SongLibrary.Views.Components"
+             xmlns:views="using:SongLibrary.Views"
+             d:DesignHeight="450"
+             d:DesignWidth="800"
+             x:CompileBindings="True"
+             x:DataType="vm:SongSelectViewModel"
+             mc:Ignorable="d">
+    <Design.DataContext>
+        <vm:SongSelectViewModel />
+    </Design.DataContext>
+
+    <Grid>
+        <!-- Row definitions to separate button from scrollable content -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Button Content="TEST" Grid.Row="0"
+            Command="{Binding OpenAddSongModalCommand}" Margin="10"/>
+
+        <ScrollViewer Grid.Row="1">
+            <ItemsControl ItemsSource="{Binding Songs}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                    <StackPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding Title}"
+                                Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).SongClickCommand}"
+                                CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <components:Modal Grid.RowSpan="2" DataContext="{Binding Modal}"/>
+    </Grid>
+
+
+</UserControl>
+
+    <!-- Song List  -->
+    <!-- <ListBox Grid.Column="0" Name="songListBox">
+        <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="m:Song">
+                <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox> -->
+
+
+    <!-- <StackPanel VerticalAlignment="Center" Spacing="5" MaxWidth="350">
+        <TextBlock> aaaaaaaaaaaaaaaaaaaaaa </TextBlock>
+        <TextBlock> bbbbbbbbbbbbbbbbbbbbbbbb </TextBlock>
+        <TextBlock> aaaaaaaaaaaaaaaaaaaaaa </TextBlock>
+    </StackPanel> -->

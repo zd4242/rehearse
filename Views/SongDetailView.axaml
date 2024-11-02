@@ -1,0 +1,43 @@
+<UserControl x:Class="SongLibrary.Views.SongDetailView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:SongLibrary.ViewModels"
+             d:DesignHeight="450"
+             d:DesignWidth="800"
+             x:CompileBindings="True"
+             x:DataType="vm:SongDetailViewModel"
+             mc:Ignorable="d">
+    <Design.DataContext>
+        <vm:SongSelectViewModel />
+    </Design.DataContext>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Song Detail View -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+            <!-- Video Player -->
+            <!-- <webView:WebView Grid.Row="0" Name="webView" Height="300" /> -->
+            <!-- <webView:WebView x:Name="webView" Focusable="True" /> -->
+            
+            <!-- Tablature Section -->
+            <ScrollViewer Grid.Row="1">
+                <StackPanel Name="TablaturePanel" Orientation="Vertical" />
+            </ScrollViewer>
+
+            <!-- Controls (unchanged) -->
+            <StackPanel Grid.Row="2" Orientation="Vertical">
+                <Slider Name="SpeedSlider" Minimum="0.25" Maximum="2" Value="1" />
+                <!-- <TextBlock Text="{Binding #SpeedSlider.Value, StringFormat='Playback Speed: {0:F2}x'}" /> -->
+                <!-- <Button Content="Add Loop Section" Click="AddLoopSection_Click" /> -->
+                <ListBox Name="LoopSectionListBox" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+
+</UserControl>
