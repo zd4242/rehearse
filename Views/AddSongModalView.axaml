@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SongLibrary.ViewModels"
+             xmlns:local="using:SongLibrary.Views"
              x:DataType="vm:AddSongModalViewModel"
              x:Class="SongLibrary.Views.AddSongModalView">
 <StackPanel Margin="20" Spacing="10">
@@ -10,7 +11,7 @@
         
         <StackPanel Spacing="5">
             <TextBlock Text="Title:"/>
-            <TextBox Text="{Binding Title}"/>
+            <TextBox Name="{x:Static local:AddSongModalView.TitleTextBoxName}" Text="{Binding Title}"/>
         </StackPanel>
         
         <StackPanel Spacing="5">

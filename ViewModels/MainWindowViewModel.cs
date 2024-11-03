@@ -15,10 +15,9 @@ public class MainWindowViewModel : ViewModelBase
 
     private SongSelectViewModel? _songSelectViewModel;
 
-    // public MainWindowViewModel(WebView webView, ListBox songListBox)
-    public MainWindowViewModel()
+    public MainWindowViewModel(SongSelectViewModel songSelectViewModel)
     {
-        _songSelectViewModel = new SongSelectViewModel();
+        _songSelectViewModel = songSelectViewModel;
         CurrentPage = _songSelectViewModel;
         
         _ = _songSelectViewModel.SongSelected.Subscribe(LoadSong);

@@ -14,29 +14,26 @@
         Icon="/Assets/avalonia-logo.ico"
         Height="1000"
         Width="1000"
-        Title="SongLibrary">
+        Title="SongLibrary"
+        Background="#4a4a4a">
 
     <!-- <views:SongSelectView/> -->
 
-        <Grid RowDefinitions="*,Auto" Margin="10">
-            <TransitioningContentControl Content="{Binding CurrentPage}" />
-
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="5"
-                        HorizontalAlignment="Right">
-                <!-- <Button Command="{Binding NavigatePreviousCommand}" Content="Back" />
-                <Button Command="{Binding NavigateNextCommand}" Content="Next" /> -->
-            </StackPanel>
-        </Grid>
-
+    <Panel>
+        <TransitioningContentControl Content="{Binding CurrentPage}" />
+    </Panel>
+    
+    <!-- <Grid RowDefinitions="*,Auto">
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
+            <Button Content="Back" />
+            <Button Content="Next" />
+        </StackPanel>
+    </Grid> -->
 
     <!-- <StackPanel Orientation="Vertical">
         <TextBlock>test text 1</TextBlock>
         <TransitioningContentControl Content="{Binding CurrentPage}"/>
     </StackPanel> -->
-    <!-- <Grid>
-        
-    </Grid> -->
-
 
     <!-- <Panel Background="Gray">
         

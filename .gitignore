@@ -122,6 +122,7 @@ ClientBin/
 *.pfx
 *.publishsettings
 Events_Avalonia.cs
+repopackpy-output.txt
 
 # RIA/Silverlight projects
 Generated_Code/

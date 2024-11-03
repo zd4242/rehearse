@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using SongLibrary.Models;
+using SongLibrary.Services.Contracts;
+
+namespace SongLibrary.Services;
+
+public class JsonSongDataService : ISongDataService
+{
+    private readonly string _filePath;
+    private readonly JsonSerializerOptions _jsonOptions;
+
+    private const string SaveFolderName = "SongLibrary";
+    private const string SaveFileName = "songs.json";
+
+    public JsonSongDataService()
+    {
+        // Store in user's AppData folder
+        string appDataPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            SaveFolderName
+        );
+        
+        // Create directory if it doesn't exist
+        Directory.CreateDirectory(appDataPath);
+        
+        _filePath = Path.Combine(appDataPath, SaveFileName);
+        _jsonOptions = new JsonSerializerOptions
+        {
+            // WriteIndented = true,
+            PropertyNameCaseInsensitive = true
+        };
+    }
+
+    public async Task<IEnumerable<Song>> LoadSongsAsync()
+    {
+        try
+        {
+            if (!File.Exists(_filePath))
+            {
+                Console.WriteLine("No saved songs to load.");
+                return new List<Song>();
+            }
+
+            using var stream = File.OpenRead(_filePath);
+            var songs = await JsonSerializer.DeserializeAsync<List<Song>>(stream, _jsonOptions)
+                   ?? new List<Song>();
+
+            Console.WriteLine($"Loaded {songs.Count} songs.");
+
+            return songs;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\nError loading songs: {ex.Message}\n");
+            return new List<Song>();
+        }
+    }
+
+    public async Task SaveSongsAsync(IEnumerable<Song> songs)
+    {
+        try
+        {
+            using var stream = File.Create(_filePath);
+            await JsonSerializer.SerializeAsync(stream, songs, _jsonOptions);
+
+            Console.WriteLine($"Saved {songs.Count()} songs.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\nError saving songs: {ex.Message}\n");
+            throw; 
+        }
+    }
+}
