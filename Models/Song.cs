@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Avalonia.Media.Imaging;
 
 namespace SongLibrary.Models;
 
@@ -11,6 +13,13 @@ public class Song
     // public List<TablatureSection> TablatureSections { get; set; } = new List<TablatureSection>();
     public DateTime DateAdded { get; set; } = DateTime.Now;
     public DateTime LastPracticed { get; set; } = DateTime.Now;
+
+    public IList<Guid> ImageIds { get; set; } = [];
+
+    public void AddImage(Bitmap imageBitmap)
+    {
+        // Image
+    }
 }
 
 // public class LoopSection

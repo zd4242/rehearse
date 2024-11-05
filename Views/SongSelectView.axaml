@@ -5,61 +5,118 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:SongLibrary.ViewModels"
              xmlns:components="using:SongLibrary.Views.Components"
-             xmlns:views="using:SongLibrary.Views"
              d:DesignHeight="450"
              d:DesignWidth="800"
              x:CompileBindings="True"
              x:DataType="vm:SongSelectViewModel"
              mc:Ignorable="d">
-    <Design.DataContext>
-        <vm:SongSelectViewModel />
-    </Design.DataContext>
+    
+    <UserControl.Styles>
+        <!-- Song Card Style -->
+        <Style Selector="Button.songCard">
+            <Setter Property="Background" Value="#2D2D2D"/>
+            <Setter Property="Padding" Value="15"/>
+            <Setter Property="Margin" Value="5"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Height" Value="100"/>
+        </Style>
+        <Style Selector="Button.songCard:pointerover">
+            <Setter Property="Background" Value="#3D3D3D"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        
+        <!-- Floating Action Button Style -->
+        <Style Selector="Border.fabContainer">
+            <Setter Property="Width" Value="56"/>
+            <Setter Property="Height" Value="56"/>
+            <Setter Property="CornerRadius" Value="28"/>
+            <Setter Property="BoxShadow" Value="0 2 8 0 #40000000"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="Margin" Value="20"/>
+            <Setter Property="ZIndex" Value="100"/>
+        </Style>
+        
+        <Style Selector="Button.fab">
+            <Setter Property="Width" Value="56"/>
+            <Setter Property="Height" Value="56"/>
+            <Setter Property="CornerRadius" Value="28"/>
+            <Setter Property="Background" Value="#1DB954"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.fab:pointerover">
+            <Setter Property="Background" Value="#1ED760"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </UserControl.Styles>
 
-    <Grid>
-        <!-- Row definitions to separate button from scrollable content -->
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <Grid RowDefinitions="Auto,*">
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="20,20,20,20">
+            <TextBlock Text="Your Songs"
+                      FontSize="32"
+                      FontWeight="Bold"/>
+            <TextBlock Text="{Binding Songs.Count, StringFormat='{}Total songs: {0}'}"
+                      Opacity="0.7"
+                      Margin="0,5,0,0"/>
+        </StackPanel>
 
-        <Button Content="TEST" Grid.Row="0"
-            Command="{Binding OpenAddSongModalCommand}" Margin="10"/>
-
-        <ScrollViewer Grid.Row="1">
+        <!-- Songs Grid -->
+        <ScrollViewer Grid.Row="1" Margin="15,0,15,15">
             <ItemsControl ItemsSource="{Binding Songs}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                    <StackPanel />
+                        <WrapPanel/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Content="{Binding Title}"
+                        <Button Classes="songCard"
                                 Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).SongClickCommand}"
-                                CommandParameter="{Binding}"/>
+                                CommandParameter="{Binding}"
+                                Width="300">
+                            <Grid RowDefinitions="Auto,*,Auto">
+                                <!-- Title - always visible -->
+                                <TextBlock Grid.Row="0"
+                                         Text="{Binding Title}"
+                                         FontSize="18"
+                                         FontWeight="SemiBold"/>
+                                
+                                <!-- Artist - may be empty but grid row maintains height -->
+                                <TextBlock Grid.Row="1"
+                                         Text="{Binding Artist}"
+                                         FontSize="14"
+                                         Opacity="0.7"
+                                         Margin="0,4,0,0"/>
+                                
+                                <!-- Last practiced - always at bottom -->
+                                <TextBlock Grid.Row="2"
+                                         Text="{Binding LastPracticed, StringFormat='{}Last practiced: {0:MMM d}'}"
+                                         FontSize="12"
+                                         Opacity="0.5"
+                                         VerticalAlignment="Bottom"/>
+                            </Grid>
+                        </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
 
+        <!-- Floating Action Button -->
+        <Border Classes="fabContainer" Grid.Row="1">
+            <Button Classes="fab"
+                    Command="{Binding OpenAddSongModalCommand}">
+                <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
+                         Width="24"
+                         Height="24"
+                         Foreground="White"/>
+            </Button>
+        </Border>
+
+        <!-- Modal -->
         <components:Modal Grid.RowSpan="2" DataContext="{Binding Modal}"/>
     </Grid>
-
-
 </UserControl>
-
-    <!-- Song List  -->
-    <!-- <ListBox Grid.Column="0" Name="songListBox">
-        <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="m:Song">
-                <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-        </ListBox.ItemTemplate>
-    </ListBox> -->
-
-
-    <!-- <StackPanel VerticalAlignment="Center" Spacing="5" MaxWidth="350">
-        <TextBlock> aaaaaaaaaaaaaaaaaaaaaa </TextBlock>
-        <TextBlock> bbbbbbbbbbbbbbbbbbbbbbbb </TextBlock>
-        <TextBlock> aaaaaaaaaaaaaaaaaaaaaa </TextBlock>
-    </StackPanel> -->

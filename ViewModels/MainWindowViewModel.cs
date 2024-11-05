@@ -1,6 +1,7 @@
-﻿using System;
+﻿using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI;
 using SongLibrary.Models;
+using System;
 
 namespace SongLibrary.ViewModels;
 
@@ -13,33 +14,35 @@ public class MainWindowViewModel : ViewModelBase
         private set { this.RaiseAndSetIfChanged(ref _currentPage, value); }
     }
 
-    private SongSelectViewModel? _songSelectViewModel;
+    private readonly SongSelectViewModel _songSelectViewModel;
+    private readonly IServiceProvider _serviceProvider;
 
-    public MainWindowViewModel(SongSelectViewModel songSelectViewModel)
+    public MainWindowViewModel(SongSelectViewModel songSelectViewModel, IServiceProvider serviceProvider)
     {
         _songSelectViewModel = songSelectViewModel;
+        _serviceProvider = serviceProvider;
         CurrentPage = _songSelectViewModel;
-        
-        _ = _songSelectViewModel.SongSelected.Subscribe(LoadSong);
 
-        // d.Add(_songSelectViewModel.SongSelected.Subscribe(LoadSong));
-
-        // songListBox.SelectionChanged += SongListBox_SelectionChanged;
-        // // songListBox.ItemsSource = Songs;
+        Disposables.Add(_songSelectViewModel.SongSelected.Subscribe(LoadSong));
 
         // _videoController = new YouTubePlayerController(webView);
         // _videoController.SetAddress("https://www.youtube.com/embed/SyA-RNC0RXI");
         // // _videoController.SetAddress("https://www.youtube.com/embed/SyA-RNC0RXI?autoplay=1&mute=1");
         // // _ = _videoController.PauseAndUnmuteAsync();
-
-        // // Add some sample songs with YouTube URLs
-        // Songs.Add(new Song { Title = "Song 1", YouTubeUrl = "https://www.youtube.com/embed/SyA-RNC0RXI" });
-        // Songs.Add(new Song { Title = "Song 2", YouTubeUrl = "https://www.youtube.com/watch?v=bx1Bh8ZvH84" });
     }
 
     private void LoadSong(Song song)
     {
-        CurrentPage = new SongDetailViewModel();
+        var songDetailVM = _serviceProvider.GetRequiredService<SongDetailViewModel>();
+
+        // Subscribe to the back navigation before loading the song
+        Disposables.Add(songDetailVM.NavigateBack.Subscribe(_ =>
+        {
+            CurrentPage = _songSelectViewModel;
+        }));
+
+        songDetailVM.LoadSong(song);
+        CurrentPage = songDetailVM;
     }
 
     // private void SongListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)

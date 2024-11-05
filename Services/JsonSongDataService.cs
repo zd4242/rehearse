@@ -14,7 +14,7 @@ public class JsonSongDataService : ISongDataService
     private readonly string _filePath;
     private readonly JsonSerializerOptions _jsonOptions;
 
-    private const string SaveFolderName = "SongLibrary";
+    private const string AppDataFolderName = "SongLibrary";
     private const string SaveFileName = "songs.json";
 
     public JsonSongDataService()
@@ -22,7 +22,7 @@ public class JsonSongDataService : ISongDataService
         // Store in user's AppData folder
         string appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            SaveFolderName
+            AppDataFolderName
         );
         
         // Create directory if it doesn't exist

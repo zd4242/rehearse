@@ -12,7 +12,7 @@
         xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Height="1000"
+        Height="500"
         Width="1000"
         Title="SongLibrary"
         Background="#4a4a4a">

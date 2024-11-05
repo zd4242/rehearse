@@ -29,10 +29,13 @@ public class SongSelectViewModel : ViewModelBase
     public IObservable<Song> SongSelected => _songSelected;
 
     private ISongDataService _songDataService;
+    private readonly IImageStorageService _imageStorageService;
 
-    public SongSelectViewModel(ISongDataService songDataService)
+    public SongSelectViewModel(ISongDataService songDataService, IImageStorageService imageStorageService)
     {
         _songDataService = songDataService;
+        _imageStorageService = imageStorageService;
+
         _songs = new ObservableCollection<Song>();
         _songSelected = new Subject<Song>();
         _modal = new ModalViewModel();
@@ -89,11 +92,20 @@ public class SongSelectViewModel : ViewModelBase
         addSongVM.CancelCommand = ReactiveCommand.Create(() => Modal.IsVisible = false);
         addSongVM.ConfirmCommand = ReactiveCommand.Create(async () =>
         {
-            Songs.Add(new Song
+            var newSong = new Song
             {
                 Title = addSongVM.Title,
                 Artist = addSongVM.Artist
-            });
+            };
+
+            if (addSongVM.PreviewImage != null)
+            {
+                var newImageId = Guid.NewGuid();
+                await _imageStorageService.SaveImageAsync(addSongVM.PreviewImage, newImageId, "png");
+                newSong.ImageIds.Add(newImageId);
+            }
+            
+            Songs.Add(newSong);
 
             await SaveSongsAsync();
 

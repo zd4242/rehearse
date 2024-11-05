@@ -4,14 +4,15 @@
              xmlns:local="using:SongLibrary.Views"
              x:DataType="vm:AddSongModalViewModel"
              x:Class="SongLibrary.Views.AddSongModalView">
-<StackPanel Margin="20" Spacing="10">
+    <StackPanel Margin="20" Spacing="10">
         <TextBlock Text="Add New Song" 
                   FontSize="20" 
                   Margin="0,0,0,10"/>
         
         <StackPanel Spacing="5">
             <TextBlock Text="Title:"/>
-            <TextBox Name="{x:Static local:AddSongModalView.TitleTextBoxName}" Text="{Binding Title}"/>
+            <TextBox Name="{x:Static local:AddSongModalView.TitleTextBoxName}" 
+                     Text="{Binding Title}"/>
         </StackPanel>
         
         <StackPanel Spacing="5">
@@ -22,9 +23,18 @@
         <StackPanel Spacing="5">
             <TextBlock Text="Notes:"/>
             <TextBox Text="{Binding Notes}"
-                    Height="60"
-                    AcceptsReturn="True"
-                    TextWrapping="Wrap"/>
+                     Height="60"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <StackPanel Spacing="5">
+            <TextBlock Text="Tab Image:"/>
+            <Button Content="Paste Image (Ctrl+V)"
+                    Command="{Binding PasteImageCommand}"/>
+            <Image Source="{Binding PreviewImage}"
+                   IsVisible="{Binding PreviewImage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   MaxHeight="200"/>
         </StackPanel>
         
         <StackPanel Orientation="Horizontal" 

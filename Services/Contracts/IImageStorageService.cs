@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 
@@ -5,8 +6,8 @@ namespace SongLibrary.Services.Contracts;
 
 public interface IImageStorageService
 {
-    Task<string> SaveImageAsync(byte[] imageData, string songId);
-    Bitmap? LoadImage(string imagePath);
-    void DeleteImage(string imagePath);
-    string GenerateImagePath(string songId, string originalFileName);
+    Task SaveImageAsync(byte[] imageData, Guid imageId, string fileTypeExtension);
+    Task SaveImageAsync(Bitmap bitmap, Guid imageId, string fileTypeExtension);
+    Bitmap? LoadImage(Guid imageId, string fileTypeExtension);
+    void DeleteImage(Guid imageId, string fileTypeExtension);
 }

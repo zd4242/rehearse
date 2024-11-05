@@ -8,7 +8,8 @@ namespace SongLibrary.Services;
 
 public class FileImageStorageService : IImageStorageService
 {
-    private readonly string _imageStoragePath;
+    private readonly string _imageStorageDirectoryPath;
+    private const string AppDataFolderName = "SongLibrary";
     private const string ImageFolderName = "Images";
 
     public FileImageStorageService()
@@ -16,31 +17,43 @@ public class FileImageStorageService : IImageStorageService
         // Create a subdirectory for images within the app's data directory
         string appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "SongLibrary"
+            AppDataFolderName
         );
-        
-        _imageStoragePath = Path.Combine(appDataPath, ImageFolderName);
-        Directory.CreateDirectory(_imageStoragePath);
+
+        _imageStorageDirectoryPath = Path.Combine(appDataPath, ImageFolderName);
+        Directory.CreateDirectory(_imageStorageDirectoryPath);
     }
 
-    public async Task<string> SaveImageAsync(byte[] imageData, string songId)
+    public async Task SaveImageAsync(Bitmap bitmap, Guid imageId, string fileTypeExtension)
+    {
+        using (var memoryStream = new MemoryStream())
+        {
+            bitmap.Save(memoryStream);
+            
+            await SaveImageAsync(memoryStream.ToArray(), imageId, fileTypeExtension);
+        }
+    }
+
+    public async Task SaveImageAsync(byte[] imageData, Guid imageId, string fileTypeExtension)
     {
         try
         {
-            string imagePath = GenerateImagePath(songId, "image.jpg");
-            await File.WriteAllBytesAsync(imagePath, imageData);
-            return imagePath;
+            await File.WriteAllBytesAsync(GetImagePath(imageId, fileTypeExtension), imageData);
         }
         catch (Exception ex)
         {
-            throw new Exception($"Failed to save image: {ex.Message}", ex);
+            throw new Exception($"Failed to save image with ID {imageId} - {ex.Message}", ex);
         }
     }
 
-    public Bitmap? LoadImage(string imagePath)
+    public Bitmap? LoadImage(Guid imageId, string fileTypeExtension)
     {
+        Console.WriteLine($"Loading image with ID {imageId}");
+
         try
         {
+            var imagePath = GetImagePath(imageId, fileTypeExtension);
+
             if (!File.Exists(imagePath))
                 return null;
 
@@ -54,8 +67,12 @@ public class FileImageStorageService : IImageStorageService
         }
     }
 
-    public void DeleteImage(string imagePath)
+    public void DeleteImage(Guid imageId, string fileTypeExtension)
     {
+        Console.WriteLine($"Deleting image with ID {imageId}");
+
+        var imagePath = GetImagePath(imageId, fileTypeExtension);
+
         if (File.Exists(imagePath))
         {
             try
@@ -69,10 +86,8 @@ public class FileImageStorageService : IImageStorageService
         }
     }
 
-    public string GenerateImagePath(string songId, string originalFileName)
+    private string GetImagePath(Guid imageId, string fileTypeExtension)
     {
-        string extension = Path.GetExtension(originalFileName);
-        string fileName = $"{songId}_{DateTime.Now.Ticks}{extension}";
-        return Path.Combine(_imageStoragePath, fileName);
+        return Path.Combine(_imageStorageDirectoryPath, $"{imageId}.{fileTypeExtension}");
     }
 }
