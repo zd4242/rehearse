@@ -1,26 +1,63 @@
 using System;
-using System.Collections.Generic;
-using Avalonia.Media.Imaging;
+using System.Collections.ObjectModel;
+using ReactiveUI;
 
 namespace SongLibrary.Models;
 
-public class Song
+public class Song : ReactiveObject
 {
-    public required string Title { get; set; }
-    public string? Artist { get; set; }
-    public string? YouTubeUrl { get; set; }
-    // public List<LoopSection> LoopSections { get; set; } = new List<LoopSection>();
-    // public List<TablatureSection> TablatureSections { get; set; } = new List<TablatureSection>();
-    public DateTime DateAdded { get; set; } = DateTime.Now;
-    public DateTime LastPracticed { get; set; } = DateTime.Now;
-
-    public IList<Guid> ImageIds { get; set; } = [];
-
-    public void AddImage(Bitmap imageBitmap)
+    private string _title = string.Empty;
+    public required string Title
     {
-        // Image
+        get => _title;
+        set => this.RaiseAndSetIfChanged(ref _title, value);
+    }
+
+    private string? _artist;
+    public string? Artist
+    {
+        get => _artist;
+        set => this.RaiseAndSetIfChanged(ref _artist, value);
+    }
+
+    private string? _youTubeUrl;
+    public string? YouTubeUrl
+    {
+        get => _youTubeUrl;
+        set => this.RaiseAndSetIfChanged(ref _youTubeUrl, value);
+    }
+
+    private DateTime _dateAdded = DateTime.Now;
+    public DateTime DateAdded
+    {
+        get => _dateAdded;
+        set => this.RaiseAndSetIfChanged(ref _dateAdded, value);
+    }
+
+    private DateTime _lastPracticed = DateTime.Now;
+    public DateTime LastPracticed
+    {
+        get => _lastPracticed;
+        set => this.RaiseAndSetIfChanged(ref _lastPracticed, value);
+    }
+
+    private bool _isFavorite;
+    public bool IsFavorite
+    {
+        get => _isFavorite;
+        set => this.RaiseAndSetIfChanged(ref _isFavorite, value);
+    }
+
+    private ObservableCollection<Guid> _imageIds = new ObservableCollection<Guid>();
+    public ObservableCollection<Guid> ImageIds
+    {
+        get => _imageIds;
+        set => this.RaiseAndSetIfChanged(ref _imageIds, value);
     }
 }
+
+// public List<LoopSection> LoopSections { get; set; } = new List<LoopSection>();
+// public List<TablatureSection> TablatureSections { get; set; } = new List<TablatureSection>();
 
 // public class LoopSection
 // {
