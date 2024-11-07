@@ -6,6 +6,7 @@
         xmlns:views="using:SongLibrary.Views"
         xmlns:vm="using:SongLibrary.ViewModels"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:components="using:SongLibrary.Views.Components"
         mc:Ignorable="d"
         d:DesignWidth="800"
         d:DesignHeight="450"
@@ -21,6 +22,7 @@
 
     <Panel>
         <TransitioningContentControl Content="{Binding CurrentPage}" />
+        <components:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
     </Panel>
     
     <!-- <Grid RowDefinitions="*,Auto">
@@ -36,7 +38,6 @@
     </StackPanel> -->
 
     <!-- <Panel Background="Gray">
-        
         <StackPanel>
             <Button Command="{Binding TestCommand}" Content="swap address" />
             <Button Command="{Binding PlayPauseCommand}" Content="play pause" />

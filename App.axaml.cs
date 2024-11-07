@@ -2,10 +2,11 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
-using SongLibrary.ViewModels;
-using SongLibrary.Views;
 using SongLibrary.Services;
 using SongLibrary.Services.Contracts;
+using SongLibrary.ViewModels;
+using SongLibrary.Views;
+using SongLibrary.ViewModels.Components;
 using System;
 
 namespace SongLibrary;
@@ -27,12 +28,14 @@ public partial class App : Application
         // Register services
         services.AddSingleton<ISongDataService, JsonSongDataService>();
         services.AddSingleton<IImageStorageService, FileImageStorageService>();
+        services.AddSingleton<INotificationService, NotificationService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<SongSelectViewModel>();
         services.AddTransient<SongDetailViewModel>();
         services.AddTransient<AddSongModalViewModel>();
+        services.AddSingleton<NotificationOverlayViewModel>();
 
         _serviceProvider = services.BuildServiceProvider();
     }

@@ -11,7 +11,6 @@
              x:DataType="vm:SongSelectViewModel"
              mc:Ignorable="d">
     <UserControl.Styles>
-        <!-- Existing styles -->
         <Style Selector="Button.songCard">
             <Setter Property="Background" Value="#2D2D2D"/>
             <Setter Property="Padding" Value="15"/>
@@ -27,7 +26,6 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
-        <!-- Updated favorite button styles -->
         <Style Selector="Button.favoriteButton">
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
@@ -45,7 +43,6 @@
             <Setter Property="Background" Value="#40000000"/>
         </Style>
 
-        <!-- Updated star icon styles -->
         <Style Selector="PathIcon.starIcon">
             <Setter Property="Foreground" Value="#808080"/>
         </Style>
@@ -54,14 +51,13 @@
             <Setter Property="Foreground" Value="#FFD700"/>
         </Style>
         
-        <!-- Existing FAB styles -->
         <Style Selector="Border.fabContainer">
             <Setter Property="Width" Value="56"/>
             <Setter Property="Height" Value="56"/>
             <Setter Property="CornerRadius" Value="28"/>
             <Setter Property="BoxShadow" Value="0 2 8 0 #40000000"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="20"/>
             <Setter Property="ZIndex" Value="100"/>
         </Style>
@@ -78,6 +74,20 @@
         <Style Selector="Button.fab:pointerover">
             <Setter Property="Background" Value="#1ED760"/>
             <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+
+        <Style Selector="MenuItem">
+            <Setter Property="Padding" Value="8 6"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+
+        <Style Selector="MenuItem > AccessText">
+            <Setter Property="Margin" Value="8 0 0 0"/>
+        </Style>
+
+        <Style Selector="MenuItem PathIcon">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
         </Style>
     </UserControl.Styles>
 
@@ -100,6 +110,7 @@
                         <WrapPanel/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
+
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Grid Width="300">
@@ -107,6 +118,50 @@
                             <Button Classes="songCard"
                                     Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).SongClickCommand}"
                                     CommandParameter="{Binding}">
+
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Edit"
+                                                  Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).EditSongCommand}"
+                                                  CommandParameter="{Binding}">
+                                            <MenuItem.Icon>
+                                                <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/>
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+                                        
+                                        <MenuItem Header="Add to Favorites"
+                                                  IsVisible="{Binding !IsFavorite}"
+                                                  Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).ToggleFavoriteCommand}"
+                                                  CommandParameter="{Binding}">
+                                            <MenuItem.Icon>
+                                                <PathIcon Data="M12,15.39L8.24,17.66L9.23,13.38L5.91,10.5L10.29,10.13L12,6.09L13.71,10.13L18.09,10.5L14.77,13.38L15.76,17.66M22,9.24L14.81,8.63L12,2L9.19,8.63L2,9.24L7.45,13.97L5.82,21L12,17.27L18.18,21L16.54,13.97L22,9.24Z"/>
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+
+                                        <MenuItem Header="Remove from Favorites"
+                                                  IsVisible="{Binding IsFavorite}"
+                                                  Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).ToggleFavoriteCommand}"
+                                                  CommandParameter="{Binding}">
+                                            <MenuItem.Icon>
+                                                <PathIcon Data="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z"
+                                                         Foreground="#FFD700"/>
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+
+                                        <Separator/>
+                                        
+                                        <MenuItem Header="Delete"
+                                                  Foreground="#FF4444"
+                                                  Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).DeleteSongCommand}"
+                                                  CommandParameter="{Binding}">
+                                            <MenuItem.Icon>
+                                                <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"
+                                                         Foreground="#FF4444"/>
+                                            </MenuItem.Icon>
+                                        </MenuItem>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+
                                 <Grid RowDefinitions="Auto,*,Auto">
                                     <!-- Title - always visible -->
                                     <TextBlock Grid.Row="0"
@@ -149,7 +204,7 @@
         </ScrollViewer>
 
         <!-- Floating Action Button -->
-        <Border Classes="fabContainer" Grid.Row="1">
+        <Border Classes="fabContainer" Grid.Row="0">
             <Button Classes="fab"
                     Command="{Binding OpenAddSongModalCommand}">
                 <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"

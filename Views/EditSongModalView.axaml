@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SongLibrary.ViewModels"
+             xmlns:local="using:SongLibrary.Views"
+             x:DataType="vm:EditSongModalViewModel"
+             x:Class="SongLibrary.Views.EditSongModalView">
+    <StackPanel Margin="20" Spacing="10">
+        <TextBlock Text="Edit Song" 
+                  FontSize="20" 
+                  Margin="0,0,0,10"/>
+        
+        <StackPanel Spacing="5">
+            <TextBlock Text="Title:"/>
+            <TextBox Name="{x:Static local:AddSongModalView.TitleTextBoxName}" 
+                     Text="{Binding Title}"/>
+        </StackPanel>
+        
+        <StackPanel Spacing="5">
+            <TextBlock Text="Artist:"/>
+            <TextBox Text="{Binding Artist}"/>
+        </StackPanel>
+        
+        <StackPanel Spacing="5">
+            <TextBlock Text="Notes:"/>
+            <TextBox Text="{Binding Notes}"
+                     Height="60"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"/>
+        </StackPanel>
+        
+        <StackPanel Orientation="Horizontal" 
+                    HorizontalAlignment="Right"
+                    Spacing="10"
+                    Margin="0,20,0,0">
+            <Button Content="Cancel"
+                    HorizontalContentAlignment="Center" 
+                    Command="{Binding CancelCommand}"
+                    Width="80"/>
+            <Button Content="Save" 
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding ConfirmCommand}"
+                    Width="80"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

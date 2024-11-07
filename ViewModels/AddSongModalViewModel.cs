@@ -32,7 +32,6 @@ public class AddSongModalViewModel : ViewModelBase
         set => this.RaiseAndSetIfChanged(ref _notes, value);
     }
 
-    private string _imagePath = string.Empty;
     private Bitmap? _previewImage;
     public Bitmap? PreviewImage
     {
@@ -47,7 +46,6 @@ public class AddSongModalViewModel : ViewModelBase
     public AddSongModalViewModel()
     {
         PasteImageCommand = ReactiveCommand.CreateFromTask(HandleImagePasteAsync);
-
     }
 
     private async Task HandleImagePasteAsync()
@@ -75,9 +73,6 @@ public class AddSongModalViewModel : ViewModelBase
                 {
                     using var imageStream = new MemoryStream(byteArray);
                     PreviewImage = new Bitmap(imageStream);
-
-                    // DO STUFF HERE?
-
                 }
                 else
                 {
@@ -85,24 +80,9 @@ public class AddSongModalViewModel : ViewModelBase
                     throw new Exception();
                 }
             }
-
-            // // Create a temporary unique ID for the song
-            // var tempSongId = Guid.NewGuid().ToString();
-
-            // // Convert Bitmap to byte array
-            // using var memoryStream = new MemoryStream();
-            // image.Save(memoryStream);
-            // var imageData = memoryStream.ToArray();
-
-            // // Save the image and get its path
-            // _imagePath = await _imageStorageService.SaveImageAsync(imageData, tempSongId);
-
-            // // Update the preview
-            // PreviewImage = _imageStorageService.LoadImage(_imagePath);
         }
         catch (Exception ex)
         {
-            // In a real application, you'd want to show this error to the user
             Console.WriteLine($"Error handling image paste: {ex.Message}");
         }
     }

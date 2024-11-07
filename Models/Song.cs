@@ -27,6 +27,13 @@ public class Song : ReactiveObject
         set => this.RaiseAndSetIfChanged(ref _youTubeUrl, value);
     }
 
+    private string _notes = string.Empty;
+    public string Notes
+    {
+        get => _notes;
+        set => this.RaiseAndSetIfChanged(ref _notes, value);
+    }
+
     private DateTime _dateAdded = DateTime.Now;
     public DateTime DateAdded
     {

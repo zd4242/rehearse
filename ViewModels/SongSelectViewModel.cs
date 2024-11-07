@@ -35,23 +35,35 @@ public class SongSelectViewModel : ViewModelBase
     // services
     private ISongDataService _songDataService;
     private readonly IImageStorageService _imageStorageService;
+    private readonly INotificationService _notificationService;
 
-    public SongSelectViewModel(ISongDataService songDataService, IImageStorageService imageStorageService)
+    public SongSelectViewModel(ISongDataService songDataService, IImageStorageService imageStorageService, INotificationService notificationService)
     {
         _songDataService = songDataService;
         _imageStorageService = imageStorageService;
+        _notificationService = notificationService;
 
         _songs = new ObservableCollection<Song>();
         _songSelected = new Subject<Song>();
         _modal = new ModalViewModel();
 
         // Setup commands
-        OpenAddSongModalCommand = ReactiveCommand.Create(() => Modal.IsVisible = true);
+        OpenAddSongModalCommand = ReactiveCommand.Create(() =>
+        {
+            Modal.Content = CreateAddSongViewModel();
+            Modal.IsVisible = true;
+        });
+
+        EditSongCommand = ReactiveCommand.Create<Song>((song) =>
+        {
+            Modal.Content = CreateEditSongViewModel(song);
+            Modal.IsVisible = true;
+        });
+
         SongClickCommand = ReactiveCommand.Create((Song song) => _songSelected.OnNext(song));
 
         ToggleFavoriteCommand = ReactiveCommand.CreateFromTask<Song>(async (song) =>
         {
-            // TODO: Implement favorite toggling
             song.IsFavorite = !song.IsFavorite;
             await SaveSongsAsync();
         });
@@ -62,26 +74,7 @@ public class SongSelectViewModel : ViewModelBase
             await SaveSongsAsync();
         });
 
-        EditSongCommand = ReactiveCommand.Create<Song>((song) =>
-        {
-            // TODO: Implement edit functionality
-            Console.WriteLine($"Edit song: {song.Title}");
-        });
-
-        Modal.WhenAnyValue(x => x.IsVisible)
-            .Subscribe(visible =>
-            {
-                if (visible)
-                {
-                    Modal.Content = CreateAddSongViewModel();
-                }
-            });
-
         _ = LoadSongsAsync();
-
-        // Add some sample songs
-        // Songs.Add(new Song { Title = "Song 1", YouTubeUrl = "https://www.youtube.com/embed/SyA-RNC0RXI" });
-        // Songs.Add(new Song { Title = "Song 2", YouTubeUrl = "https://www.youtube.com/watch?v=bx1Bh8ZvH84" });
     }
 
     private async Task LoadSongsAsync()
@@ -100,6 +93,7 @@ public class SongSelectViewModel : ViewModelBase
     {
         try
         {
+            _notificationService.Show("Saving songs!");
             await _songDataService.SaveSongsAsync(Songs);
         }
         catch (Exception ex)
@@ -117,7 +111,8 @@ public class SongSelectViewModel : ViewModelBase
             var newSong = new Song
             {
                 Title = addSongVM.Title,
-                Artist = addSongVM.Artist
+                Artist = addSongVM.Artist,
+                Notes = addSongVM.Notes
             };
 
             if (addSongVM.PreviewImage != null)
@@ -128,12 +123,24 @@ public class SongSelectViewModel : ViewModelBase
             }
 
             Songs.Add(newSong);
-
             await SaveSongsAsync();
-
             Modal.IsVisible = false;
         });
 
         return addSongVM;
+    }
+
+    private EditSongModalViewModel CreateEditSongViewModel(Song song)
+    {
+        var editSongVM = new EditSongModalViewModel(song);
+        editSongVM.CancelCommand = ReactiveCommand.Create(() => Modal.IsVisible = false);
+        editSongVM.ConfirmCommand = ReactiveCommand.Create(async () =>
+        {
+            editSongVM.ApplyChanges();
+            await SaveSongsAsync();
+            Modal.IsVisible = false;
+        });
+
+        return editSongVM;
     }
 }
