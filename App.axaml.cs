@@ -29,6 +29,7 @@ public partial class App : Application
         services.AddSingleton<ISongDataService, JsonSongDataService>();
         services.AddSingleton<IImageStorageService, FileImageStorageService>();
         services.AddSingleton<INotificationService, NotificationService>();
+        services.AddSingleton<ILoggingService, ConsoleLoggingService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();

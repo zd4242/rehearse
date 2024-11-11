@@ -1,8 +1,8 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Reactive.Linq;
-using SongLibrary.Services;
 using SongLibrary.Services.Contracts;
+using ReactiveUI;
 
 namespace SongLibrary.ViewModels.Components;
 
@@ -16,25 +16,25 @@ public class NotificationOverlayViewModel : ViewModelBase
         _notifications = new ObservableCollection<NotificationViewModel>();
         Notifications = new ReadOnlyObservableCollection<NotificationViewModel>(_notifications);
 
-        var service = (NotificationService)notificationService;
-        
-        // Subscribe to new notifications
         Disposables.Add(
-            service.Notifications.Subscribe(notification =>
-            {
-                var vm = new NotificationViewModel(notification);
-                _notifications.Add(vm);
+            notificationService.Notifications
+                .ObserveOn(RxApp.MainThreadScheduler)
+                .Subscribe(notification =>
+                {
+                    var vm = new NotificationViewModel(notification);
+                    _notifications.Add(vm);
 
-                // Remove the notification after its duration
-                Observable.Timer(notification.Duration)
-                    .Subscribe(_ =>
-                    {
-                        if (_notifications.Contains(vm))
+                    // Remove the notification after its duration
+                    Observable.Timer(notification.Duration)
+                        .ObserveOn(RxApp.MainThreadScheduler)  // Ensure we're on the UI thread when removing
+                        .Subscribe(_ =>
                         {
-                            _notifications.Remove(vm);
-                        }
-                    });
-            })
+                            if (_notifications.Contains(vm))
+                            {
+                                _notifications.Remove(vm);
+                            }
+                        });
+                })
         );
     }
 }

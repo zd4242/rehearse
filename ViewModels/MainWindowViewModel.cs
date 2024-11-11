@@ -25,6 +25,7 @@ public class MainWindowViewModel : ViewModelBase
     {
         _songSelectViewModel = songSelectViewModel;
         _serviceProvider = serviceProvider;
+        
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;
 

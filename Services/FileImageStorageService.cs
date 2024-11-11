@@ -9,11 +9,14 @@ namespace SongLibrary.Services;
 public class FileImageStorageService : IImageStorageService
 {
     private readonly string _imageStorageDirectoryPath;
+    private readonly INotificationService _notificationService;
     private const string AppDataFolderName = "SongLibrary";
     private const string ImageFolderName = "Images";
 
-    public FileImageStorageService()
+    public FileImageStorageService(INotificationService notificationService)
     {
+        _notificationService = notificationService;
+
         // Create a subdirectory for images within the app's data directory
         string appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -29,7 +32,7 @@ public class FileImageStorageService : IImageStorageService
         using (var memoryStream = new MemoryStream())
         {
             bitmap.Save(memoryStream);
-            
+
             await SaveImageAsync(memoryStream.ToArray(), imageId, fileTypeExtension);
         }
     }
@@ -42,14 +45,13 @@ public class FileImageStorageService : IImageStorageService
         }
         catch (Exception ex)
         {
+            _notificationService.ShowError($"Failed to save image with ID {imageId} - {ex.Message}");
             throw new Exception($"Failed to save image with ID {imageId} - {ex.Message}", ex);
         }
     }
 
     public Bitmap? LoadImage(Guid imageId, string fileTypeExtension)
     {
-        Console.WriteLine($"Loading image with ID {imageId}");
-
         try
         {
             var imagePath = GetImagePath(imageId, fileTypeExtension);
@@ -62,15 +64,13 @@ public class FileImageStorageService : IImageStorageService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Failed to load image: {ex.Message}");
+            _notificationService.ShowError($"Failed to load image: {ex.Message}");
             return null;
         }
     }
 
     public void DeleteImage(Guid imageId, string fileTypeExtension)
     {
-        Console.WriteLine($"Deleting image with ID {imageId}");
-
         var imagePath = GetImagePath(imageId, fileTypeExtension);
 
         if (File.Exists(imagePath))
@@ -81,6 +81,7 @@ public class FileImageStorageService : IImageStorageService
             }
             catch (Exception ex)
             {
+                _notificationService.ShowError($"Failed to delete image: {ex.Message}");
                 throw new Exception($"Failed to delete image: {ex.Message}", ex);
             }
         }

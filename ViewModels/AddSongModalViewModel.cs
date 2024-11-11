@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
+using SongLibrary.Services.Contracts;
 
 namespace SongLibrary.ViewModels;
 
@@ -33,6 +34,8 @@ public class AddSongModalViewModel : ViewModelBase
     }
 
     private Bitmap? _previewImage;
+    private readonly ILoggingService _loggingService;
+
     public Bitmap? PreviewImage
     {
         get => _previewImage;
@@ -43,9 +46,10 @@ public class AddSongModalViewModel : ViewModelBase
     public ICommand? CancelCommand { get; set; }
     public ICommand PasteImageCommand { get; }
 
-    public AddSongModalViewModel()
+    public AddSongModalViewModel(ILoggingService loggingService)
     {
         PasteImageCommand = ReactiveCommand.CreateFromTask(HandleImagePasteAsync);
+        _loggingService = loggingService;
     }
 
     private async Task HandleImagePasteAsync()
@@ -57,16 +61,16 @@ public class AddSongModalViewModel : ViewModelBase
                 var clipboard = desktop.MainWindow?.Clipboard;
                 if (clipboard == null)
                 {
-                    Console.WriteLine("No Clipboard object found on main window");
-                    throw new Exception();
+                    _loggingService.Error($"No Clipboard object found on main window in {nameof(HandleImagePasteAsync)}");
+                    return;
                 }
 
                 // TODO: better handling of types / parsing clipboard data
                 var imageBytes = await clipboard.GetDataAsync("PNG");
                 if (imageBytes == null)
                 {
-                    Console.WriteLine("Couldn't find clipboard data of type png");
-                    throw new Exception();
+                    _loggingService.Error($"Couldn't find clipboard data of type png in {nameof(HandleImagePasteAsync)}");
+                    return;
                 }
 
                 if (imageBytes is byte[] byteArray)
@@ -76,14 +80,13 @@ public class AddSongModalViewModel : ViewModelBase
                 }
                 else
                 {
-                    Console.WriteLine("Clipboard data wasn't a byte array");
-                    throw new Exception();
+                    _loggingService.Error($"Clipboard data wasn't a byte array in {nameof(HandleImagePasteAsync)}");
                 }
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error handling image paste: {ex.Message}");
+            _loggingService.Error($"Error handling image paste in {nameof(HandleImagePasteAsync)}: {ex.Message}");
         }
     }
 }

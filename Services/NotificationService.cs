@@ -10,6 +10,12 @@ public class NotificationService : INotificationService
     public IObservable<Notification> Notifications => _notificationSubject;
 
     private static readonly TimeSpan DefaultDuration = TimeSpan.FromSeconds(3);
+    private readonly ILoggingService _loggingService;
+
+    public NotificationService(ILoggingService loggingService)
+    {
+        _loggingService = loggingService;
+    }
 
     public void Show(string message, NotificationSeverity severity = NotificationSeverity.Info, TimeSpan? duration = null)
     {
@@ -19,9 +25,13 @@ public class NotificationService : INotificationService
             duration ?? DefaultDuration,
             Guid.NewGuid()
         );
-        
+
+        _loggingService.Debug($"Sent notification - {message}");
         _notificationSubject.OnNext(notification);
     }
+
+    public void ShowInformation(string message, TimeSpan? duration = null)
+        => Show(message, NotificationSeverity.Info, duration);
 
     public void ShowSuccess(string message, TimeSpan? duration = null)
         => Show(message, NotificationSeverity.Success, duration);

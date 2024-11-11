@@ -32,17 +32,18 @@ public class SongSelectViewModel : ViewModelBase
     private Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
 
-    // services
     private ISongDataService _songDataService;
     private readonly IImageStorageService _imageStorageService;
     private readonly INotificationService _notificationService;
+    private readonly ILoggingService _loggingService;
 
-    public SongSelectViewModel(ISongDataService songDataService, IImageStorageService imageStorageService, INotificationService notificationService)
+    public SongSelectViewModel(ISongDataService songDataService, IImageStorageService imageStorageService,
+        INotificationService notificationService, ILoggingService loggingService)
     {
         _songDataService = songDataService;
         _imageStorageService = imageStorageService;
         _notificationService = notificationService;
-
+        _loggingService = loggingService;
         _songs = new ObservableCollection<Song>();
         _songSelected = new Subject<Song>();
         _modal = new ModalViewModel();
@@ -85,7 +86,7 @@ public class SongSelectViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading songs: {ex.Message}");
+            _notificationService.ShowError($"Error loading songs: {ex.Message}");
         }
     }
 
@@ -98,13 +99,13 @@ public class SongSelectViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error saving songs: {ex.Message}");
+            _notificationService.ShowError($"Error saving songs: {ex.Message}");
         }
     }
 
     private AddSongModalViewModel CreateAddSongViewModel()
     {
-        var addSongVM = new AddSongModalViewModel();
+        var addSongVM = new AddSongModalViewModel(_loggingService);
         addSongVM.CancelCommand = ReactiveCommand.Create(() => Modal.IsVisible = false);
         addSongVM.ConfirmCommand = ReactiveCommand.Create(async () =>
         {
