@@ -33,6 +33,20 @@ namespace SongLibrary.ViewModels
             private set => this.RaiseAndSetIfChanged(ref _lastPracticedText, value);
         }
 
+        private string _notes = string.Empty;
+        public string Notes
+        {
+            get => _notes;
+            set => this.RaiseAndSetIfChanged(ref _notes, value);
+        }
+
+        private bool _isNotesVisible;
+        public bool IsNotesVisible
+        {
+            get => _isNotesVisible;
+            set => this.RaiseAndSetIfChanged(ref _isNotesVisible, value);
+        }
+
         private ObservableCollection<Bitmap> _images;
         public ObservableCollection<Bitmap> Images
         {
@@ -41,28 +55,50 @@ namespace SongLibrary.ViewModels
         }
 
         public ICommand NavigateBackCommand { get; }
+        public ICommand ToggleNotesCommand { get; }
+        public ICommand SaveNotesCommand { get; }
+
         private Subject<Unit> _navigateBack;
         public IObservable<Unit> NavigateBack => _navigateBack;
 
         private readonly IImageStorageService _imageStorageService;
+        private readonly ISongDataService _songDataService;
+        private Song? _currentSong;
 
-        public SongDetailViewModel(IImageStorageService imageStorageService)
+        public SongDetailViewModel(IImageStorageService imageStorageService, ISongDataService songDataService)
         {
             _imageStorageService = imageStorageService;
+            _songDataService = songDataService;
             _images = new ObservableCollection<Bitmap>();
-            
             _navigateBack = new Subject<Unit>();
+            
             NavigateBackCommand = ReactiveCommand.Create(() => 
             {
                 _navigateBack.OnNext(Unit.Default);
+            });
+
+            ToggleNotesCommand = ReactiveCommand.Create(() =>
+            {
+                IsNotesVisible = !IsNotesVisible;
+            });
+
+            SaveNotesCommand = ReactiveCommand.CreateFromTask(async () =>
+            {
+                if (_currentSong != null)
+                {
+                    _currentSong.Notes = Notes;
+                    await _songDataService.SaveSongsAsync(new[] { _currentSong });
+                }
             });
         }
 
         public void LoadSong(Song song)
         {
+            _currentSong = song;
             Title = song.Title;
             Artist = song.Artist ?? string.Empty;
             LastPracticedText = $"Last practiced: {song.LastPracticed:MMMM d, yyyy}";
+            Notes = song.Notes;
 
             LoadImages(song);
         }
