@@ -13,7 +13,7 @@
              mc:Ignorable="d">
 
     <UserControl.Resources>
-        <converters:BoolToNumberConverter x:Key="BoolToNumberConverter"/>
+        <converters:ImageManagementModeTextConverter x:Key="ImageManagementModeTextConverter"/>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -64,6 +64,47 @@
 
         <Style Selector="Grid.notesPanel[Tag=false]">
             <Setter Property="Width" Value="0"/>
+        </Style>
+
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="#44FF0000"/>
+        </Style>
+        <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#66FF0000"/>
+        </Style>
+        <Style Selector="Button.danger PathIcon">
+            <Setter Property="Foreground" Value="#FF4444"/>
+        </Style>
+
+        <Style Selector="Button.navigationButton">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Background" Value="#3D3D3D"/>
+            <Setter Property="CornerRadius" Value="16"/>
+        </Style>
+
+        <Style Selector="Button.navigationButton PathIcon">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+        </Style>
+        
+        <Style Selector="Button.navigationButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#4D4D4D"/>
+        </Style>
+
+        <Style Selector="Button.navigationButton:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="#2D2D2D"/>
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+
+        <!-- Management Button Style -->
+        <Style Selector="Button.managementButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="8,4"/>
+        </Style>
+        
+        <Style Selector="Button.managementButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#3D3D3D"/>
         </Style>
     </UserControl.Styles>
 
@@ -118,27 +159,101 @@
             <TabControl Grid.Column="0">
                 <!-- Tablature Tab -->
                 <TabItem Header="Tablature">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                                 VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding Images}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Spacing="20"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="#30000000"
+                    <Grid RowDefinitions="Auto,*,Auto">
+                        <!-- Image Display -->
+                        <Border Grid.Row="1"
+                                Background="#30000000"
+                                CornerRadius="4"
+                                Margin="0,0,0,16"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                            <Grid>
+                                <Image Source="{Binding CurrentImage}"
+                                    Stretch="Uniform"
+                                    MaxHeight="600"/>
+                                
+                                <!-- Management Overlay -->
+                                <Grid IsVisible="{Binding IsManagingImages}"
+                                    VerticalAlignment="Top"
+                                    HorizontalAlignment="Right"
+                                    Margin="8">
+                                    <Border Background="#99000000"
                                             CornerRadius="4"
-                                            Padding="2">
-                                        <Image Source="{Binding}"
-                                               Stretch="Uniform"
-                                               MaxHeight="600"/>
+                                            Padding="8">
+                                        <StackPanel Orientation="Horizontal" 
+                                                Spacing="8">
+                                            <Button Command="{Binding MoveImageLeftCommand}"
+                                                    IsEnabled="{Binding CanGoToPrevious}"
+                                                    ToolTip.Tip="Move Left">
+                                                <PathIcon Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"/>
+                                            </Button>
+                                            <Button Command="{Binding MoveImageRightCommand}"
+                                                    IsEnabled="{Binding CanGoToNext}"
+                                                    ToolTip.Tip="Move Right">
+                                                <PathIcon Data="M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z"/>
+                                            </Button>
+                                            <Button Command="{Binding DeleteCurrentImageCommand}"
+                                                    Classes="danger"
+                                                    ToolTip.Tip="Delete Image">
+                                                <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
+                                            </Button>
+                                        </StackPanel>
                                     </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Navigation Controls -->
+                        <Border Grid.Row="2"
+                                Background="#2D2D2D"
+                                Padding="12,8"
+                                CornerRadius="4"
+                                Margin="0,0,0,12">
+                            <StackPanel Orientation="Horizontal" 
+                                        HorizontalAlignment="Center"
+                                        Spacing="12">
+                                        
+                                <!-- Management Button (moved here) -->
+                                <Button Classes="managementButton"
+                                        Command="{Binding ToggleImageManagementCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z"
+                                                Width="16"
+                                                Height="16"/>
+                                        <TextBlock Text="{Binding IsManagingImages, Converter={StaticResource ImageManagementModeTextConverter}}"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Separator Classes="vertical"/>
+
+                                <Button Classes="navigationButton"
+                                        Command="{Binding PreviousImageCommand}"
+                                        IsEnabled="{Binding CanGoToPrevious}"
+                                        ToolTip.Tip="Previous Image">
+                                    <PathIcon Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"/>
+                                </Button>
+
+                                <StackPanel Orientation="Horizontal" 
+                                            VerticalAlignment="Center"
+                                            Spacing="4">
+                                    <TextBlock Text="{Binding CurrentImageIndex, StringFormat='{}Page {0}'}"
+                                            VerticalAlignment="Center"/>
+                                    <TextBlock Text="of"
+                                            VerticalAlignment="Center"
+                                            Opacity="0.7"/>
+                                    <TextBlock Text="{Binding TotalImageCount}"
+                                            VerticalAlignment="Center"/>
+                                </StackPanel>
+
+                                <Button Classes="navigationButton"
+                                        Command="{Binding NextImageCommand}"
+                                        IsEnabled="{Binding CanGoToNext}"
+                                        ToolTip.Tip="Next Image">
+                                    <PathIcon Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"/>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </TabItem>
 
                 <!-- Video Player Tab -->

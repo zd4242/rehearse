@@ -48,7 +48,6 @@ public class SongSelectViewModel : ViewModelBase
         _songSelected = new Subject<Song>();
         _modal = new ModalViewModel();
 
-        // Setup commands
         OpenAddSongModalCommand = ReactiveCommand.Create(() =>
         {
             Modal.Content = CreateAddSongViewModel();
