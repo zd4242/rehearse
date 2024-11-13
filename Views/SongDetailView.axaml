@@ -31,7 +31,7 @@
         </Style>
 
         <!-- Notes Panel Animation -->
-        <Style Selector="Grid.notesPanel[Tag=true]">
+        <Style Selector="Grid.notesPanel[Tag=true].initialized">
             <Style.Animations>
                 <Animation Duration="0:0:0.25" FillMode="Forward">
                     <KeyFrame Cue="0%">
@@ -44,7 +44,7 @@
             </Style.Animations>
         </Style>
 
-        <Style Selector="Grid.notesPanel[Tag=false]">
+        <Style Selector="Grid.notesPanel[Tag=false].initialized">
             <Style.Animations>
                 <Animation Duration="0:0:0.25" FillMode="Forward">
                     <KeyFrame Cue="0%">
@@ -55,6 +55,15 @@
                     </KeyFrame>
                 </Animation>
             </Style.Animations>
+        </Style>
+
+        <!-- Base styles without animation -->
+        <Style Selector="Grid.notesPanel[Tag=true]">
+            <Setter Property="Width" Value="300"/>
+        </Style>
+
+        <Style Selector="Grid.notesPanel[Tag=false]">
+            <Setter Property="Width" Value="0"/>
         </Style>
     </UserControl.Styles>
 
@@ -187,12 +196,12 @@
             </TabControl>
 
             <!-- Notes Panel -->
-            <Grid Classes="notesPanel" 
-                  Grid.Column="1"
-                  Tag="{Binding IsNotesVisible}"
-                  Margin="12,0,0,0"
-                  ClipToBounds="True"
-                  Width="{Binding IsNotesVisible, Converter={StaticResource BoolToNumberConverter}, ConverterParameter=300}">
+            <Grid Classes="notesPanel"
+                Classes.initialized="{Binding HasInitialized}"
+                Grid.Column="1"
+                Tag="{Binding IsNotesVisible}"
+                Margin="12,0,0,0"
+                ClipToBounds="True">
                 <Border Background="#2D2D2D"
                         CornerRadius="4"
                         Padding="16">

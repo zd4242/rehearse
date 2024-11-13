@@ -54,6 +54,13 @@ namespace SongLibrary.ViewModels
             private set => this.RaiseAndSetIfChanged(ref _images, value);
         }
 
+        private bool _hasInitialized;
+        public bool HasInitialized
+        {
+            get => _hasInitialized;
+            private set => this.RaiseAndSetIfChanged(ref _hasInitialized, value);
+        }
+
         public ICommand NavigateBackCommand { get; }
         public ICommand ToggleNotesCommand { get; }
         public ICommand SaveNotesCommand { get; }
@@ -71,15 +78,17 @@ namespace SongLibrary.ViewModels
             _songDataService = songDataService;
             _images = new ObservableCollection<Bitmap>();
             _navigateBack = new Subject<Unit>();
-            
-            NavigateBackCommand = ReactiveCommand.Create(() => 
+
+            NavigateBackCommand = ReactiveCommand.Create(() =>
             {
                 _navigateBack.OnNext(Unit.Default);
             });
 
+
             ToggleNotesCommand = ReactiveCommand.Create(() =>
             {
                 IsNotesVisible = !IsNotesVisible;
+                HasInitialized = true;
             });
 
             SaveNotesCommand = ReactiveCommand.CreateFromTask(async () =>
@@ -99,6 +108,8 @@ namespace SongLibrary.ViewModels
             Artist = song.Artist ?? string.Empty;
             LastPracticedText = $"Last practiced: {song.LastPracticed:MMMM d, yyyy}";
             Notes = song.Notes;
+            HasInitialized = false;
+            IsNotesVisible = false;
 
             LoadImages(song);
         }
