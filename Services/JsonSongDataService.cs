@@ -15,12 +15,16 @@ public class JsonSongDataService : ISongDataService
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
+    private readonly IBackupService _backupService;
     private List<Song> _cachedSongs;
     private readonly object _lock = new();
     private const string AppDataFolderName = "SongLibrary";
     private const string SaveFileName = "songs.json";
 
-    public JsonSongDataService(INotificationService notificationService, ILoggingService loggingService)
+    public JsonSongDataService(
+        INotificationService notificationService,
+        ILoggingService loggingService,
+        IBackupService backupService)
     {
         string appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -37,6 +41,7 @@ public class JsonSongDataService : ISongDataService
 
         _notificationService = notificationService;
         _loggingService = loggingService;
+        _backupService = backupService;
         _cachedSongs = new List<Song>();
     }
 
@@ -52,6 +57,9 @@ public class JsonSongDataService : ISongDataService
             {
                 using var stream = File.OpenRead(_filePath);
                 _cachedSongs = await JsonSerializer.DeserializeAsync<List<Song>>(stream, _jsonOptions) ?? new List<Song>();
+
+                // Create backup on application startup
+                await _backupService.CreateBackupAsync(_cachedSongs);
             }
 
             _notificationService.ShowInformation($"Loaded {_cachedSongs.Count} songs.");
@@ -60,30 +68,64 @@ public class JsonSongDataService : ISongDataService
         catch (Exception ex)
         {
             _loggingService.Error($"Error loading songs: {ex.Message}", ex);
+
+            // Attempt to restore from most recent backup on error
+            try
+            {
+                var backups = await _backupService.GetAvailableBackupsAsync();
+                if (backups.Any())
+                {
+                    var mostRecentBackup = backups.OrderByDescending(x => x.Value).First();
+                    var restoredSongs = await _backupService.RestoreFromBackupAsync(mostRecentBackup.Key);
+
+                    if (restoredSongs != null)
+                    {
+                        _cachedSongs = restoredSongs.ToList();
+                        _notificationService.ShowWarning($"Restored {_cachedSongs.Count} songs from backup.");
+                        return _cachedSongs;
+                    }
+                }
+            }
+            catch (Exception backupEx)
+            {
+                _loggingService.Error("Failed to restore from backup", backupEx);
+            }
+
             throw;
         }
     }
 
     public async Task SaveSongAsync(Song song)
     {
-        lock (_lock)
+        try
         {
-            var existingSong = _cachedSongs.FirstOrDefault(s => s.Id == song.Id);
-            if (existingSong != null)
+            lock (_lock)
             {
-                var index = _cachedSongs.IndexOf(existingSong);
-                _cachedSongs[index] = song;
+                var existingSong = _cachedSongs.FirstOrDefault(s => s.Id == song.Id);
+                if (existingSong != null)
+                {
+                    var index = _cachedSongs.IndexOf(existingSong);
+                    _cachedSongs[index] = song;
+                }
+                else
+                {
+                    _cachedSongs.Add(song);
+                }
             }
-            else
-            {
-                _cachedSongs.Add(song);
-            }
+
+            await SaveToFileAsync();
+
+            // Create backup after successful save
+            await _backupService.CreateBackupAsync(_cachedSongs);
+
+            _notificationService.ShowInformation("Song saved successfully.");
         }
-
-        await SaveToFileAsync();
-        _notificationService.ShowInformation("Song saved successfully.");
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"Failed to save song: {ex.Message}");
+            throw;
+        }
     }
-
     public async Task DeleteSongAsync(Song song)
     {
         lock (_lock)

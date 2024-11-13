@@ -30,6 +30,7 @@ public partial class App : Application
         services.AddSingleton<IImageStorageService, FileImageStorageService>();
         services.AddSingleton<INotificationService, NotificationService>();
         services.AddSingleton<ILoggingService, ConsoleLoggingService>();
+        services.AddSingleton<IBackupService, BackupService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();
