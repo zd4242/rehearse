@@ -32,7 +32,7 @@ public class SongSelectViewModel : ViewModelBase
     private Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
 
-    private ISongDataService _songDataService;
+    private readonly ISongDataService _songDataService;
     private readonly IImageStorageService _imageStorageService;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
@@ -65,14 +65,30 @@ public class SongSelectViewModel : ViewModelBase
 
         ToggleFavoriteCommand = ReactiveCommand.CreateFromTask<Song>(async (song) =>
         {
-            song.IsFavorite = !song.IsFavorite;
-            await SaveSongsAsync();
+            try
+            {
+                song.IsFavorite = !song.IsFavorite;
+                await _songDataService.SaveSongAsync(song);
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Failed to update favorite status: {ex.Message}");
+                // Revert the toggle if save failed
+                song.IsFavorite = !song.IsFavorite;
+            }
         });
 
         DeleteSongCommand = ReactiveCommand.CreateFromTask<Song>(async (song) =>
         {
-            Songs.Remove(song);
-            await SaveSongsAsync();
+            try
+            {
+                await _songDataService.DeleteSongAsync(song);
+                Songs.Remove(song);
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Failed to delete song: {ex.Message}");
+            }
         });
 
         _ = LoadSongsAsync();
@@ -82,24 +98,13 @@ public class SongSelectViewModel : ViewModelBase
     {
         try
         {
-            Songs = new ObservableCollection<Song>(await _songDataService.LoadSongsAsync());
+            var loadedSongs = await _songDataService.LoadSongsAsync();
+            Songs = new ObservableCollection<Song>(loadedSongs);
         }
         catch (Exception ex)
         {
             _notificationService.ShowError($"Error loading songs: {ex.Message}");
-        }
-    }
-
-    private async Task SaveSongsAsync()
-    {
-        try
-        {
-            _notificationService.Show("Saving songs!");
-            await _songDataService.SaveSongsAsync(Songs);
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowError($"Error saving songs: {ex.Message}");
+            _loggingService.Error("Failed to load songs", ex);
         }
     }
 
@@ -107,25 +112,33 @@ public class SongSelectViewModel : ViewModelBase
     {
         var addSongVM = new AddSongModalViewModel(_loggingService);
         addSongVM.CancelCommand = ReactiveCommand.Create(() => Modal.IsVisible = false);
-        addSongVM.ConfirmCommand = ReactiveCommand.Create(async () =>
+        addSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            var newSong = new Song
+            try
             {
-                Title = addSongVM.Title,
-                Artist = addSongVM.Artist,
-                Notes = addSongVM.Notes
-            };
+                var newSong = new Song
+                {
+                    Title = addSongVM.Title,
+                    Artist = addSongVM.Artist,
+                    Notes = addSongVM.Notes
+                };
 
-            if (addSongVM.PreviewImage != null)
-            {
-                var newImageId = Guid.NewGuid();
-                await _imageStorageService.SaveImageAsync(addSongVM.PreviewImage, newImageId, "png");
-                newSong.ImageIds.Add(newImageId);
+                if (addSongVM.PreviewImage != null)
+                {
+                    var newImageId = Guid.NewGuid();
+                    await _imageStorageService.SaveImageAsync(addSongVM.PreviewImage, newImageId, "png");
+                    newSong.ImageIds.Add(newImageId);
+                }
+
+                await _songDataService.SaveSongAsync(newSong);
+                Songs.Add(newSong);
+                Modal.IsVisible = false;
             }
-
-            Songs.Add(newSong);
-            await SaveSongsAsync();
-            Modal.IsVisible = false;
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Failed to add song: {ex.Message}");
+                _loggingService.Error("Failed to add new song", ex);
+            }
         });
 
         return addSongVM;
@@ -135,13 +148,30 @@ public class SongSelectViewModel : ViewModelBase
     {
         var editSongVM = new EditSongModalViewModel(song);
         editSongVM.CancelCommand = ReactiveCommand.Create(() => Modal.IsVisible = false);
-        editSongVM.ConfirmCommand = ReactiveCommand.Create(async () =>
+        editSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            editSongVM.ApplyChanges();
-            await SaveSongsAsync();
-            Modal.IsVisible = false;
+            try
+            {
+                editSongVM.ApplyChanges();
+                await _songDataService.SaveSongAsync(song);
+                Modal.IsVisible = false;
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Failed to save changes: {ex.Message}");
+                _loggingService.Error("Failed to save song changes", ex);
+            }
         });
 
         return editSongVM;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _songSelected.Dispose();
+        }
+        base.Dispose(disposing);
     }
 }

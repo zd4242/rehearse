@@ -6,6 +6,13 @@ namespace SongLibrary.Models;
 
 public class Song : ReactiveObject
 {
+    private Guid _id;
+    public Guid Id 
+    {
+        get => _id;
+        init => _id = value;
+    }
+    
     private string _title = string.Empty;
     public required string Title
     {
@@ -55,11 +62,16 @@ public class Song : ReactiveObject
         set => this.RaiseAndSetIfChanged(ref _isFavorite, value);
     }
 
-    private ObservableCollection<Guid> _imageIds = new ObservableCollection<Guid>();
+    private ObservableCollection<Guid> _imageIds = new();
     public ObservableCollection<Guid> ImageIds
     {
         get => _imageIds;
         set => this.RaiseAndSetIfChanged(ref _imageIds, value);
+    }
+
+    public Song()
+    {
+        _id = Guid.NewGuid(); // will get overwritten by value from json deserialization
     }
 }
 

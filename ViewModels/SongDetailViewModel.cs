@@ -96,7 +96,7 @@ namespace SongLibrary.ViewModels
                 if (_currentSong != null)
                 {
                     _currentSong.Notes = Notes;
-                    await _songDataService.SaveSongsAsync(new[] { _currentSong });
+                    await _songDataService.SaveSongAsync(_currentSong);
                 }
             });
         }
