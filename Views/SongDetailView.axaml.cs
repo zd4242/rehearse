@@ -41,15 +41,14 @@ public partial class SongDetailView : UserControl
                     {
                         case Key.Left:
                         case Key.Down:
-
-                            viewModel.PreviousImageCommand.Execute(null);
+                            viewModel.TablatureViewer.PreviousImageCommand.Execute(null);
                             break;
                         case Key.Right:
                         case Key.Up:
-                            viewModel.NextImageCommand.Execute(null);
+                            viewModel.TablatureViewer.NextImageCommand.Execute(null);
                             break;
                         case Key.V when x.EventArgs.KeyModifiers == KeyModifiers.Control:
-                            viewModel.HandleImagePasteCommand.Execute(null);
+                            viewModel.TablatureViewer.HandleImagePasteCommand.Execute(null);
                             break;
                     }
                 }

@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SongLibrary.ViewModels"
+             xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
+             x:Class="SongLibrary.Views.VideoPlayerView"
+             x:DataType="vm:VideoPlayerViewModel">
+             
+    <Grid RowDefinitions="*,Auto">
+        <!-- Video Player -->
+        <Border Grid.Row="0" 
+                Background="#1A1A1A" 
+                CornerRadius="4" 
+                Padding="2">
+            <webView:WebView Name="WebView"/>
+        </Border>
+
+        <!-- Video Controls Panel -->
+        <Border Grid.Row="1" 
+                Background="#2D2D2D" 
+                CornerRadius="4" 
+                Padding="16" 
+                Margin="0,16,0,0">
+            <StackPanel Spacing="12">
+                <!-- Playback Speed -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Playback Speed" 
+                              Opacity="0.7"/>
+                    <Slider Minimum="0.25" 
+                            Maximum="2.0" 
+                            Value="{Binding PlaybackSpeed}"
+                            TickFrequency="0.25"
+                            TickPlacement="BottomRight"/>
+                </StackPanel>
+
+                <!-- Volume -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Volume" 
+                              Opacity="0.7"/>
+                    <Slider Minimum="0" 
+                            Maximum="100" 
+                            Value="{Binding Volume}"
+                            TickFrequency="10"
+                            TickPlacement="BottomRight"/>
+                </StackPanel>
+
+                <!-- Transport Controls -->
+                <StackPanel Orientation="Horizontal" 
+                          HorizontalAlignment="Center" 
+                          Spacing="8">
+                    <Button Content="Previous Section"
+                            Command="{Binding PreviousSectionCommand}"/>
+                    <Button Content="Play/Pause"
+                            Command="{Binding PlayPauseCommand}"/>
+                    <Button Content="Next Section"
+                            Command="{Binding NextSectionCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
