@@ -185,33 +185,35 @@ public class TablatureDisplayViewModel : ViewModelBase
 
     private async Task DeleteCurrentImage()
     {
-        if (_images.Count > 0)
+        if (_images.Count == 0)
         {
-            var result = await ShowDeleteConfirmationDialog();
-            if (!result) return;
+            return;
+        }
+        
+        var result = await ShowDeleteConfirmationDialog();
+        if (!result) return;
 
-            var deletedImage = _images[_currentImageIndex];
+        var deletedImage = _images[_currentImageIndex];
 
-            // Remove locally
-            _images.RemoveAt(_currentImageIndex);
+        // Remove locally
+        _images.RemoveAt(_currentImageIndex);
 
-            // Update indices if necessary
-            if (_currentImageIndex >= _images.Count)
-            {
-                _currentImageIndex = Math.Max(0, _images.Count - 1);
-            }
+        // Update indices if necessary
+        if (_currentImageIndex >= _images.Count)
+        {
+            _currentImageIndex = Math.Max(0, _images.Count - 1);
+        }
 
-            // Update UI
-            UpdateCurrentImage();
-            UpdateNavigationState();
+        // Update UI
+        UpdateCurrentImage();
+        UpdateNavigationState();
 
-            // Notify parent
-            _imageDeleted.OnNext(new(deletedImage.Id, _currentImageIndex));
+        // Notify parent
+        _imageDeleted.OnNext(new(deletedImage.Id, _currentImageIndex));
 
-            if (_images.Count == 0)
-            {
-                IsManagingImages = false;
-            }
+        if (_images.Count == 0)
+        {
+            IsManagingImages = false;
         }
     }
 
@@ -262,6 +264,7 @@ public class TablatureDisplayViewModel : ViewModelBase
             _imageReordered.Dispose();
             _imageDeleted.Dispose();
         }
+
         base.Dispose(disposing);
     }
 }

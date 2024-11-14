@@ -56,7 +56,7 @@ public class SongDetailViewModel : ViewModelBase
         private set => this.RaiseAndSetIfChanged(ref _hasInitialized, value);
     }
 
-    public TablatureDisplayViewModel TablatureViewer { get; }
+    public TablatureDisplayViewModel TablatureDisplay { get; }
     public VideoPlayerViewModel VideoPlayer { get; }
 
     public ICommand NavigateBackCommand { get; }
@@ -83,7 +83,7 @@ public class SongDetailViewModel : ViewModelBase
         _notificationService = notificationService;
         _loggingService = loggingService;
 
-        TablatureViewer = new TablatureDisplayViewModel(notificationService, loggingService);
+        TablatureDisplay = new TablatureDisplayViewModel(notificationService, loggingService);
         VideoPlayer = new VideoPlayerViewModel(new WebView());
 
         _navigateBackSubject = new Subject<Unit>();
@@ -108,8 +108,8 @@ public class SongDetailViewModel : ViewModelBase
             }
         });
 
-        // Subscribe to all TablatureViewer events
-        Disposables.Add(TablatureViewer.ImageReordered.Subscribe(async args =>
+        // Subscribe to all TablatureDisplay events
+        Disposables.Add(TablatureDisplay.ImageReordered.Subscribe(async args =>
         {
             if (_currentSong != null)
             {
@@ -120,18 +120,17 @@ public class SongDetailViewModel : ViewModelBase
             }
         }));
 
-        Disposables.Add(TablatureViewer.ImageDeleted.Subscribe(async args =>
+        Disposables.Add(TablatureDisplay.ImageDeleted.Subscribe(async args =>
         {
             if (_currentSong != null)
             {
                 _currentSong.ImageIds.RemoveAt(args.Index);
                 await _songDataService.SaveSongAsync(_currentSong);
-                // Note: Could also delete the image file here if desired
-                // _imageStorageService.DeleteImage(args.ImageId, "png");
+                _imageStorageService.DeleteImage(args.ImageId, "png");
             }
         }));
 
-        Disposables.Add(TablatureViewer.ImageAddRequested.Subscribe(async args =>
+        Disposables.Add(TablatureDisplay.ImageAddRequested.Subscribe(async args =>
         {
             if (_currentSong != null)
             {
@@ -148,7 +147,7 @@ public class SongDetailViewModel : ViewModelBase
                     // Add to viewer
                     using var stream = new MemoryStream(args.ImageData);
                     var bitmap = new Bitmap(stream);
-                    TablatureViewer.AddImage(newImageId, bitmap);
+                    TablatureDisplay.AddImage(newImageId, bitmap);
 
                     notificationService.ShowSuccess("Image added successfully");
                 }
@@ -174,7 +173,7 @@ public class SongDetailViewModel : ViewModelBase
         var images = song.ImageIds
             .Select(id => (id, _imageStorageService.LoadImage(id, "png")));
 
-        TablatureViewer.LoadImages(images);
+        TablatureDisplay.LoadImages(images);
 
         if (!string.IsNullOrEmpty(song.YouTubeUrl))
         {

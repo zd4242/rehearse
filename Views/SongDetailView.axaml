@@ -76,36 +76,6 @@
         <Style Selector="Button.danger PathIcon">
             <Setter Property="Foreground" Value="#FF4444"/>
         </Style>
-
-        <Style Selector="Button.navigationButton">
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="Background" Value="#3D3D3D"/>
-            <Setter Property="CornerRadius" Value="16"/>
-        </Style>
-
-        <Style Selector="Button.navigationButton PathIcon">
-            <Setter Property="Width" Value="16"/>
-            <Setter Property="Height" Value="16"/>
-        </Style>
-        
-        <Style Selector="Button.navigationButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#4D4D4D"/>
-        </Style>
-
-        <Style Selector="Button.navigationButton:disabled /template/ ContentPresenter">
-            <Setter Property="Background" Value="#2D2D2D"/>
-            <Setter Property="Opacity" Value="0.5"/>
-        </Style>
-
-        <Style Selector="Button.managementButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Padding" Value="8,4"/>
-        </Style>
-        
-        <Style Selector="Button.managementButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#3D3D3D"/>
-        </Style>
     </UserControl.Styles>
 
     <Grid Margin="12" RowDefinitions="Auto,*">
@@ -158,7 +128,7 @@
             <TabControl Grid.Column="0">
                 <!-- Tablature Tab -->
                 <TabItem Header="Tablature">
-                    <views:TablatureDisplayView DataContext="{Binding TablatureViewer}"/>
+                    <views:TablatureDisplayView DataContext="{Binding TablatureDisplay}"/>
                 </TabItem>
 
                 <!-- Video Player Tab -->

@@ -69,11 +69,8 @@ public class FileImageStorageService : IImageStorageService
         }
     }
 
-    public void DeleteImage(Guid imageId, string fileTypeExtension)
+    public void DeleteImage(Guid imageId, string fileTypeExtension = "png")
     {
-        // currently don't want to unintentionally permanently delete data during development
-        throw new NotImplementedException();
-
         var imagePath = GetImagePath(imageId, fileTypeExtension);
 
         if (File.Exists(imagePath))
