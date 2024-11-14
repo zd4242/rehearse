@@ -9,8 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="Models\" />
-    <AvaloniaResource Include="Assets\**" />
+    <Folder Include="src\Models\" />
+    <AvaloniaResource Include="src\Assets\**" />
   </ItemGroup>
 
   <ItemGroup>
