@@ -7,6 +7,10 @@ using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using SongLibrary.ViewModels.Components;
 using ReactiveUI;
+using SongLibrary.Enums;
+using System.Linq;
+using System.Collections.Generic;
+using DynamicData;
 
 namespace SongLibrary.ViewModels;
 
@@ -19,6 +23,53 @@ public class SongSelectViewModel : ViewModelBase
         set => this.RaiseAndSetIfChanged(ref _songs, value);
     }
 
+    private ObservableCollection<Song> _filteredSongs;
+    public ObservableCollection<Song> FilteredSongs
+    {
+        get => _filteredSongs;
+        private set => this.RaiseAndSetIfChanged(ref _filteredSongs, value);
+    }
+
+    private string _searchText = string.Empty;
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _searchText, value);
+            ApplySearchFilters();
+        }
+    }
+
+    private SongSortOption _selectedSortOption = SongSortOption.LastPracticed;
+    public SongSortOption SelectedSortOption
+    {
+        get => _selectedSortOption;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _selectedSortOption, value);
+            ApplySort();
+        }
+    }
+
+    public IReadOnlyList<SongSortOption> SortOptions { get; } =
+    [
+        SongSortOption.LastPracticed,
+        SongSortOption.Title,
+        SongSortOption.Artist
+    ];
+
+    private bool _sortDescending = true;
+    public bool SortDescending
+    {
+        get => _sortDescending;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _sortDescending, value);
+            ApplySort();
+        }
+    }
+
     private ModalViewModel _modal;
     public ModalViewModel Modal => _modal;
 
@@ -28,6 +79,7 @@ public class SongSelectViewModel : ViewModelBase
     public ICommand ToggleFavoriteCommand { get; }
     public ICommand DeleteSongCommand { get; }
     public ICommand EditSongCommand { get; }
+    public ICommand ToggleSortOrderCommand { get; }
 
     private Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
@@ -44,9 +96,15 @@ public class SongSelectViewModel : ViewModelBase
         _imageStorageService = imageStorageService;
         _notificationService = notificationService;
         _loggingService = loggingService;
+
         _songs = new ObservableCollection<Song>();
+        _filteredSongs = new ObservableCollection<Song>();
+
         _songSelected = new Subject<Song>();
         _modal = new ModalViewModel();
+
+        SongClickCommand = ReactiveCommand.Create((Song song) => _songSelected.OnNext(song));
+        ToggleSortOrderCommand = ReactiveCommand.Create(() => { SortDescending = !SortDescending; });
 
         OpenAddSongModalCommand = ReactiveCommand.Create(() =>
         {
@@ -60,14 +118,13 @@ public class SongSelectViewModel : ViewModelBase
             Modal.IsVisible = true;
         });
 
-        SongClickCommand = ReactiveCommand.Create((Song song) => _songSelected.OnNext(song));
-
         ToggleFavoriteCommand = ReactiveCommand.CreateFromTask<Song>(async (song) =>
         {
             try
             {
                 song.IsFavorite = !song.IsFavorite;
                 await _songDataService.SaveSongAsync(song);
+                ApplySearchFilters();
             }
             catch (Exception ex)
             {
@@ -83,6 +140,7 @@ public class SongSelectViewModel : ViewModelBase
             {
                 await _songDataService.DeleteSongAsync(song);
                 Songs.Remove(song);
+                ApplySearchFilters();
             }
             catch (Exception ex)
             {
@@ -99,12 +157,68 @@ public class SongSelectViewModel : ViewModelBase
         {
             var loadedSongs = await _songDataService.LoadSongsAsync();
             Songs = new ObservableCollection<Song>(loadedSongs);
+            ApplySearchFilters();
         }
         catch (Exception ex)
         {
             _notificationService.ShowError($"Error loading songs: {ex.Message}");
             _loggingService.Error("Failed to load songs", ex);
         }
+    }
+
+    private void ApplySearchFilters()
+    {
+        var songs = _songs.AsEnumerable();
+
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            var search = SearchText.Trim().ToLower();
+            songs = songs.Where(song =>
+                song.Title.ToLower().Contains(search) ||
+                (song.Artist?.ToLower()?.Contains(search) ?? false)); // || s.Notes.ToLower().Contains(search)
+        }
+
+        var filteredList = songs.ToList();
+        ApplySortToList(filteredList);
+        FilteredSongs = new ObservableCollection<Song>(filteredList);
+    }
+
+    private void ApplySort()
+    {
+        var currentList = FilteredSongs.ToList();
+        ApplySortToList(currentList);
+        FilteredSongs = new ObservableCollection<Song>(currentList);
+    }
+
+    private void ApplySortToList(IList<Song> list)
+    {
+        IOrderedEnumerable<Song> sortedQuery;
+
+        switch (SelectedSortOption)
+        {
+            case SongSortOption.Title:
+                sortedQuery = SortDescending ?
+                    list.OrderByDescending(s => s.Title) :
+                    list.OrderBy(s => s.Title);
+                break;
+
+            case SongSortOption.Artist:
+                sortedQuery = SortDescending ?
+                    list.OrderByDescending(s => s.Artist ?? string.Empty) :
+                    list.OrderBy(s => s.Artist ?? string.Empty);
+                break;
+
+            case SongSortOption.LastPracticed:
+            default:
+                sortedQuery = SortDescending ?
+                    list.OrderByDescending(s => s.LastPracticed) :
+                    list.OrderBy(s => s.LastPracticed);
+                break;
+        }
+
+        var sortedList = sortedQuery.ToList();
+        list.Clear();
+        list.AddRange(sortedList);
     }
 
     private AddSongModalViewModel CreateAddSongViewModel()
@@ -130,7 +244,10 @@ public class SongSelectViewModel : ViewModelBase
                 }
 
                 await _songDataService.SaveSongAsync(newSong);
+
                 Songs.Add(newSong);
+                ApplySearchFilters();
+
                 Modal.IsVisible = false;
             }
             catch (Exception ex)
@@ -153,6 +270,7 @@ public class SongSelectViewModel : ViewModelBase
             {
                 editSongVM.ApplyChanges();
                 await _songDataService.SaveSongAsync(song);
+                ApplySearchFilters();
                 Modal.IsVisible = false;
             }
             catch (Exception ex)
