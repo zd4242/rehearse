@@ -234,11 +234,11 @@ public class TablatureDisplayViewModel : ViewModelBase
             : null;
     }
 
-    private async Task<bool> ShowDeleteConfirmationDialog()
+    private Task<bool> ShowDeleteConfirmationDialog()
     {
         // You'll need to implement this using your preferred dialog approach
         // For now, returning true to simulate user confirmation
-        return true;
+        return Task.FromResult(true);
     }
 
     private void UpdateNavigationState()

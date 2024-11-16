@@ -228,13 +228,6 @@ public class SongSelectViewModel : ViewModelBase
                     Notes = addSongVM.Notes
                 };
 
-                if (addSongVM.PreviewImage != null)
-                {
-                    var newImageId = Guid.NewGuid();
-                    await _imageStorageService.SaveImageAsync(addSongVM.PreviewImage, newImageId, "png");
-                    newSong.ImageIds.Add(newImageId);
-                }
-
                 await _songDataService.SaveSongAsync(newSong);
 
                 Songs.Add(newSong);
