@@ -1,7 +1,4 @@
-using System;
 using System.Reactive.Linq;
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Input;
 using SongLibrary.ViewModels;
 

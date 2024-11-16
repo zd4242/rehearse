@@ -1,7 +1,3 @@
-using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-
 namespace SongLibrary.Views;
 
 public partial class EditSongModalView : UserControl

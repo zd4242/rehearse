@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-
 namespace SongLibrary.Views;
 
 public partial class SongSelectView : UserControl

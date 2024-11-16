@@ -1,7 +1,5 @@
-using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using SongLibrary.Services.Contracts;
-using System;
 using System.Globalization;
 
 namespace SongLibrary.Views.Components;
@@ -35,7 +33,7 @@ public partial class NotificationOverlay : UserControl
     public NotificationOverlay()
     {
         InitializeComponent();
-        
+
         Resources.Add("SeverityToIconConverter", new SeverityToIconConverter());
     }
 }

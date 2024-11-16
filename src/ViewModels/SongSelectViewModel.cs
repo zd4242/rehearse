@@ -1,16 +1,13 @@
-using System;
+using DynamicData;
+using ReactiveUI;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Reactive.Subjects;
-using System.Threading.Tasks;
 using System.Windows.Input;
+using SongLibrary.Enums;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using SongLibrary.ViewModels.Components;
-using ReactiveUI;
-using SongLibrary.Enums;
-using System.Linq;
-using System.Collections.Generic;
-using DynamicData;
 
 namespace SongLibrary.ViewModels;
 

@@ -1,15 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Linq;
-using System.Reactive.Subjects;
-using System.Threading.Tasks;
-using System.Windows.Input;
-using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
 using SongLibrary.Services.Contracts;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Reactive.Subjects;
+using System.Windows.Input;
 
 namespace SongLibrary.ViewModels;
 
@@ -189,7 +185,7 @@ public class TablatureDisplayViewModel : ViewModelBase
         {
             return;
         }
-        
+
         var result = await ShowDeleteConfirmationDialog();
         if (!result) return;
 

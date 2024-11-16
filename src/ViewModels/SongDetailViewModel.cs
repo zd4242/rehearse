@@ -1,11 +1,9 @@
-using System;
+using Avalonia.Media.Imaging;
+using ReactiveUI;
 using System.IO;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Subjects;
 using System.Windows.Input;
-using Avalonia.Media.Imaging;
-using ReactiveUI;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using WebViewControl;

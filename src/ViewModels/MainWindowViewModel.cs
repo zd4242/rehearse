@@ -2,7 +2,6 @@
 using ReactiveUI;
 using SongLibrary.Models;
 using SongLibrary.ViewModels.Components;
-using System;
 
 namespace SongLibrary.ViewModels;
 

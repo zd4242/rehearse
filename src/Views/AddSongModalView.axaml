@@ -28,15 +28,6 @@
                      TextWrapping="Wrap"/>
         </StackPanel>
 
-        <StackPanel Spacing="5">
-            <TextBlock Text="Tab Image:"/>
-            <Button Content="Paste Image (Ctrl+V)"
-                    Command="{Binding PasteImageCommand}"/>
-            <Image Source="{Binding PreviewImage}"
-                   IsVisible="{Binding PreviewImage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   MaxHeight="200"/>
-        </StackPanel>
-        
         <StackPanel Orientation="Horizontal" 
                     HorizontalAlignment="Right"
                     Spacing="10"
