@@ -194,27 +194,22 @@ public class SongSelectViewModel : ViewModelBase
     {
         IOrderedEnumerable<Song> sortedQuery;
 
-        switch (SelectedSortOption)
+        var initialQuery = list.OrderByDescending(s => s.IsFavorite);
+
+        sortedQuery = SelectedSortOption switch
         {
-            case SongSortOption.Title:
-                sortedQuery = SortDescending ?
-                    list.OrderByDescending(s => s.Title) :
-                    list.OrderBy(s => s.Title);
-                break;
+            SongSortOption.Title => SortDescending
+                ? initialQuery.ThenByDescending(s => s.Title)
+                : initialQuery.ThenBy(s => s.Title),
 
-            case SongSortOption.Artist:
-                sortedQuery = SortDescending ?
-                    list.OrderByDescending(s => s.Artist ?? string.Empty) :
-                    list.OrderBy(s => s.Artist ?? string.Empty);
-                break;
+            SongSortOption.Artist => SortDescending
+                ? initialQuery.ThenByDescending(s => s.Artist ?? string.Empty)
+                : initialQuery.ThenBy(s => s.Artist ?? string.Empty),
 
-            case SongSortOption.LastPracticed:
-            default:
-                sortedQuery = SortDescending ?
-                    list.OrderByDescending(s => s.LastPracticed) :
-                    list.OrderBy(s => s.LastPracticed);
-                break;
-        }
+            SongSortOption.LastPracticed or _ => SortDescending
+                ? initialQuery.ThenByDescending(s => s.LastPracticed)
+                : initialQuery.ThenBy(s => s.LastPracticed)
+        };
 
         var sortedList = sortedQuery.ToList();
         list.Clear();
