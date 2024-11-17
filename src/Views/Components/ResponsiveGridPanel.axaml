@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SongLibrary.Views.Components.ResponsiveGridPanel">
+    <ItemsControl Name="PART_ItemsControl">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <UniformGrid Name="PART_UniformGrid" 
+                            Columns="4"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"/>
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+    </ItemsControl>
+</UserControl>
