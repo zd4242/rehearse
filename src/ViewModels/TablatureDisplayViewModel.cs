@@ -14,6 +14,13 @@ public class TablatureDisplayViewModel : ViewModelBase
     private ObservableCollection<(Guid Id, Bitmap Image)> _images;
     public ObservableCollection<Bitmap> Images => new(_images.Select(x => x.Image));
 
+    private bool _hasImages;
+    public bool HasImages
+    {
+        get => _hasImages;
+        private set => this.RaiseAndSetIfChanged(ref _hasImages, value);
+    }
+
     private bool _isManagingImages;
     public bool IsManagingImages
     {
@@ -34,9 +41,12 @@ public class TablatureDisplayViewModel : ViewModelBase
     public Bitmap? CurrentImage
     {
         get => _currentImage;
-        private set => this.RaiseAndSetIfChanged(ref _currentImage, value);
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _currentImage, value);
+            HasImages = value != null;
+        }
     }
-
     public bool CanGoToNext => _currentImageIndex < Images.Count - 1;
     public bool CanGoToPrevious => _currentImageIndex > 0;
 
@@ -56,7 +66,6 @@ public class TablatureDisplayViewModel : ViewModelBase
     public record ImageReorderEventArgs(Guid ImageId, int OldIndex, int NewIndex);
     public record ImageDeleteEventArgs(Guid ImageId, int Index);
     public record ImageAddRequestEventArgs(byte[] ImageData);
-
 
     private Subject<ImageReorderEventArgs> _imageReordered;
     public IObservable<ImageReorderEventArgs> ImageReordered => _imageReordered;

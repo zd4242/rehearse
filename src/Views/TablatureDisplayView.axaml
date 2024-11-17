@@ -54,15 +54,40 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="*,Auto">
-        <!-- Image Display -->
+        <!-- Image Display or Empty State -->
         <Border Grid.Row="0"
                 Background="#30000000"
                 CornerRadius="4"
                 Margin="0,0,0,16"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center">
-            <Grid>
+                MinHeight="400">
+            <Panel>
+                <!-- Empty State -->
+                <Grid IsVisible="{Binding !HasImages}"
+                      VerticalAlignment="Stretch"
+                      HorizontalAlignment="Stretch">
+                    <StackPanel VerticalAlignment="Center"
+                              HorizontalAlignment="Center"
+                              Spacing="16">
+                        <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
+                                 Width="48"
+                                 Height="48"
+                                 Opacity="0.3"/>
+                        <StackPanel Spacing="8"
+                                  HorizontalAlignment="Center">
+                            <TextBlock Text="No images added yet"
+                                     FontSize="18"
+                                     FontWeight="SemiBold"
+                                     HorizontalAlignment="Center"/>
+                            <TextBlock Text="Press Ctrl + V to paste an image"
+                                     Opacity="0.7"
+                                     HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Image Display -->
                 <Image Source="{Binding CurrentImage}"
+                       IsVisible="{Binding HasImages}"
                        Stretch="Uniform"
                        MaxHeight="600"/>
                 
@@ -94,7 +119,7 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-            </Grid>
+            </Panel>
         </Border>
 
         <!-- Navigation Controls -->
@@ -102,7 +127,8 @@
                 Background="#2D2D2D"
                 Padding="12,8"
                 CornerRadius="4"
-                Margin="0,0,0,12">
+                Margin="0,0,0,12"
+                IsVisible="{Binding HasImages}">
             <StackPanel Orientation="Horizontal" 
                         HorizontalAlignment="Center"
                         Spacing="12">
