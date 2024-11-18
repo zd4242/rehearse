@@ -34,11 +34,10 @@
         <Style Selector="Button.songCard">
             <Setter Property="Background" Value="#2D2D2D"/>
             <Setter Property="Padding" Value="15"/>
-            <Setter Property="Margin" Value="5"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Height" Value="100"/>
+            <Setter Property="Height" Value="85"/>
         </Style>
 
         <Style Selector="Button.songCard:pointerover">
@@ -172,7 +171,7 @@
         </Grid>
 
         <!-- Songs Grid -->
-        <ScrollViewer Grid.Row="1" Margin="9,0,9,9">
+        <ScrollViewer Grid.Row="1" Margin="12,0,12,12">
             <ItemsControl ItemsSource="{Binding FilteredSongs}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -184,7 +183,7 @@
                 
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="models:Song">
-                        <Border Margin="5" 
+                        <Border Margin="4" 
                                 HorizontalAlignment="Stretch">
                             <Grid Classes="songCard">
                                 <Grid.RowDefinitions>
