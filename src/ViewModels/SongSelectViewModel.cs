@@ -77,6 +77,7 @@ public class SongSelectViewModel : ViewModelBase
     public ICommand DeleteSongCommand { get; }
     public ICommand EditSongCommand { get; }
     public ICommand ToggleSortOrderCommand { get; }
+    public ICommand ClearSearchCommand { get; }
 
     private Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
@@ -100,8 +101,10 @@ public class SongSelectViewModel : ViewModelBase
         _songSelected = new Subject<Song>();
         _modal = new ModalViewModel();
 
+        // Instantiate Commands
         SongClickCommand = ReactiveCommand.Create((Song song) => _songSelected.OnNext(song));
         ToggleSortOrderCommand = ReactiveCommand.Create(() => { SortDescending = !SortDescending; });
+        ClearSearchCommand = ReactiveCommand.Create(() => SearchText = string.Empty);
 
         OpenAddSongModalCommand = ReactiveCommand.Create(() =>
         {
@@ -145,6 +148,7 @@ public class SongSelectViewModel : ViewModelBase
             }
         });
 
+        // Load songs
         _ = LoadSongsAsync();
     }
 
