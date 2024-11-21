@@ -67,6 +67,13 @@ public class SongSelectViewModel : ViewModelBase
         }
     }
 
+    private SongViewType _viewType = SongViewType.Grid;
+    public SongViewType ViewType
+    {
+        get => _viewType;
+        set => this.RaiseAndSetIfChanged(ref _viewType, value);
+    }
+
     private ModalViewModel _modal;
     public ModalViewModel Modal => _modal;
 
@@ -78,6 +85,8 @@ public class SongSelectViewModel : ViewModelBase
     public ICommand EditSongCommand { get; }
     public ICommand ToggleSortOrderCommand { get; }
     public ICommand ClearSearchCommand { get; }
+    public ICommand ToggleViewCommand { get; }
+
 
     private Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
@@ -146,6 +155,11 @@ public class SongSelectViewModel : ViewModelBase
             {
                 _notificationService.ShowError($"Failed to delete song: {ex.Message}");
             }
+        });
+
+        ToggleViewCommand = ReactiveCommand.Create(() =>
+        {
+            ViewType = ViewType == SongViewType.Grid ? SongViewType.Details : SongViewType.Grid;
         });
 
         // Load songs
