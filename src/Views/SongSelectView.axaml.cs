@@ -9,7 +9,6 @@ public partial class SongSelectView : UserControl
     private const string SearchBoxName = "SearchBox";
     private IDisposable? _keyDownHandler;
     private IDisposable? _pointerPressedHandler;
-    private TextBox? _searchBox;
 
     public static readonly DirectProperty<SongSelectView, int> ColumnCountProperty =
         AvaloniaProperty.RegisterDirect<SongSelectView, int>(
@@ -43,17 +42,21 @@ public partial class SongSelectView : UserControl
         ColumnCount = Math.Max(1, (int)(Bounds.Width / targetWidth));
     }
 
-    private bool IsPartOfSearchBox(Visual visual)
+    private bool IsPartOfSearchBox(Visual visual, TextBox searchBox)
     {
-        if (_searchBox == null) return false;
+        if (searchBox == null)
+            return false;
 
         // Check if the visual is the search box or one of its visual ancestors
-        while (visual != null)
+        var currentVisual = visual;
+        while (currentVisual != null)
         {
-            if (visual == _searchBox)
+            if (currentVisual == searchBox)
                 return true;
-            visual = visual.GetVisualParent();
+
+            currentVisual = currentVisual.GetVisualParent();
         }
+
         return false;
     }
 
@@ -62,6 +65,8 @@ public partial class SongSelectView : UserControl
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel != null)
         {
+            var searchTextBox = this.FindControl<TextBox>(SearchBoxName);
+
             // Existing keyboard handler
             _keyDownHandler = Observable.FromEventPattern<KeyEventArgs>(
                 h => topLevel.KeyDown += h,
@@ -69,28 +74,37 @@ public partial class SongSelectView : UserControl
             )
             .Subscribe(x =>
             {
-                if (x.EventArgs.Key == Key.F && x.EventArgs.KeyModifiers == KeyModifiers.Control)
+                // Focus search textbox on Ctrl + F
+                if (x.EventArgs.Key == Key.F
+                    && x.EventArgs.KeyModifiers == KeyModifiers.Control
+                    && searchTextBox != null)
                 {
-                    if (this.FindControl<TextBox>(SearchBoxName) is TextBox searchBox)
-                    {
-                        searchBox.Focus();
-                        searchBox.SelectAll();
-                    }
+                    searchTextBox.Focus();
+                    searchTextBox.SelectAll();
+                }
+
+                // Clear and unfocus textbox with ESC
+                else if (x.EventArgs.Key == Key.Escape 
+                    && searchTextBox != null
+                    && searchTextBox.IsFocused)
+                {
+                    searchTextBox.Clear();
+                    topLevel.FocusManager?.ClearFocus();
                 }
             });
 
             // Add pointer pressed handler
-            _searchBox = this.FindControl<TextBox>(SearchBoxName);
             _pointerPressedHandler = Observable.FromEventPattern<PointerPressedEventArgs>(
                 h => topLevel.PointerPressed += h,
                 h => topLevel.PointerPressed -= h
             )
             .Subscribe(x =>
             {
-                if (_searchBox != null)
+                // Unfocus search textbox when clicking elsewhere
+                if (searchTextBox != null)
                 {
                     var clickedElement = x.EventArgs.Source as Visual;
-                    if (clickedElement != null && !IsPartOfSearchBox(clickedElement))
+                    if (clickedElement != null && !IsPartOfSearchBox(clickedElement, searchTextBox))
                     {
                         topLevel.FocusManager?.ClearFocus();
                     }
@@ -103,6 +117,5 @@ public partial class SongSelectView : UserControl
     {
         _keyDownHandler?.Dispose();
         _pointerPressedHandler?.Dispose();
-        _searchBox = null;
     }
 }
