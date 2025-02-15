@@ -74,9 +74,6 @@ public class SongSelectViewModel : ViewModelBase
         set => this.RaiseAndSetIfChanged(ref _viewType, value);
     }
 
-    private ModalViewModel _modal;
-    public ModalViewModel Modal => _modal;
-
     // Commands
     public ICommand OpenAddSongModalCommand { get; }
     public ICommand SongClickCommand { get; }
@@ -95,20 +92,22 @@ public class SongSelectViewModel : ViewModelBase
     private readonly IImageStorageService _imageStorageService;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
+    private readonly IModalService _modalService;
+
 
     public SongSelectViewModel(ISongDataService songDataService, IImageStorageService imageStorageService,
-        INotificationService notificationService, ILoggingService loggingService)
+        INotificationService notificationService, ILoggingService loggingService, IModalService modalService)
     {
         _songDataService = songDataService;
         _imageStorageService = imageStorageService;
         _notificationService = notificationService;
         _loggingService = loggingService;
+        _modalService = modalService;
 
         _songs = new ObservableCollection<Song>();
         _filteredSongs = new ObservableCollection<Song>();
 
         _songSelected = new Subject<Song>();
-        _modal = new ModalViewModel();
 
         // Instantiate Commands
         SongClickCommand = ReactiveCommand.Create((Song song) => _songSelected.OnNext(song));
@@ -117,14 +116,12 @@ public class SongSelectViewModel : ViewModelBase
 
         OpenAddSongModalCommand = ReactiveCommand.Create(() =>
         {
-            Modal.Content = CreateAddSongViewModel();
-            Modal.IsVisible = true;
+            _modalService.ShowModal(CreateAddSongViewModel());
         });
 
         EditSongCommand = ReactiveCommand.Create<Song>((song) =>
         {
-            Modal.Content = CreateEditSongViewModel(song);
-            Modal.IsVisible = true;
+            _modalService.ShowModal(CreateEditSongViewModel(song));
         });
 
         ToggleFavoriteCommand = ReactiveCommand.CreateFromTask<Song>(async (song) =>
@@ -234,7 +231,7 @@ public class SongSelectViewModel : ViewModelBase
     private AddSongModalViewModel CreateAddSongViewModel()
     {
         var addSongVM = new AddSongModalViewModel(_loggingService);
-        addSongVM.CancelCommand = ReactiveCommand.Create(() => Modal.IsVisible = false);
+        addSongVM.CancelCommand = ReactiveCommand.Create(() => _modalService.CloseModal());
         addSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try
@@ -251,7 +248,7 @@ public class SongSelectViewModel : ViewModelBase
                 Songs.Add(newSong);
                 ApplySearchFilters();
 
-                Modal.IsVisible = false;
+                _modalService.CloseModal();
             }
             catch (Exception ex)
             {
@@ -266,7 +263,7 @@ public class SongSelectViewModel : ViewModelBase
     private EditSongModalViewModel CreateEditSongViewModel(Song song)
     {
         var editSongVM = new EditSongModalViewModel(song);
-        editSongVM.CancelCommand = ReactiveCommand.Create(() => Modal.IsVisible = false);
+        editSongVM.CancelCommand = ReactiveCommand.Create(() => _modalService.CloseModal());
         editSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try
@@ -274,7 +271,7 @@ public class SongSelectViewModel : ViewModelBase
                 editSongVM.ApplyChanges();
                 await _songDataService.SaveSongAsync(song);
                 ApplySearchFilters();
-                Modal.IsVisible = false;
+                _modalService.CloseModal();
             }
             catch (Exception ex)
             {
@@ -285,7 +282,6 @@ public class SongSelectViewModel : ViewModelBase
 
         return editSongVM;
     }
-
     protected override void Dispose(bool disposing)
     {
         if (disposing)

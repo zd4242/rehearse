@@ -31,6 +31,7 @@ public partial class App : Application
         services.AddSingleton<INotificationService, NotificationService>();
         services.AddSingleton<ILoggingService, ConsoleLoggingService>();
         services.AddSingleton<IBackupService, BackupService>();
+        services.AddSingleton<IModalService, ModalService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();

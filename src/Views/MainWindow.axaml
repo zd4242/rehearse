@@ -49,8 +49,8 @@
         <Grid Grid.Row="0" Background="#2D2D2D">
             <Grid ColumnDefinitions="Auto,*,Auto" Height="30">
                 <!-- App Icon and Title -->
-                <StackPanel Grid.Column="0" 
-                          Orientation="Horizontal" 
+                <StackPanel Grid.Column="0"
+                          Orientation="Horizontal"
                           Spacing="8"
                           Margin="8,0"
                           Height="30"
@@ -58,8 +58,8 @@
                           VerticalAlignment="Center"
                           PointerPressed="OnTitleBarPointerPressed"
                           DoubleTapped="OnTitleBarDoubleTapped">
-                    <Image Source="/src/Assets/avalonia-logo.ico" 
-                           Width="16" 
+                    <Image Source="/src/Assets/avalonia-logo.ico"
+                           Width="16"
                            Height="16"
                            VerticalAlignment="Center"/>
                     <TextBlock Text="Song Library"
@@ -68,13 +68,13 @@
                 </StackPanel>
 
                 <!-- Draggable Area -->
-                <Grid Grid.Column="1" 
+                <Grid Grid.Column="1"
                       Background="Transparent"
                       PointerPressed="OnTitleBarPointerPressed"
                       DoubleTapped="OnTitleBarDoubleTapped"/>
 
                 <!-- Window Controls -->
-                <StackPanel Grid.Column="2" 
+                <StackPanel Grid.Column="2"
                           Orientation="Horizontal"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center">
@@ -102,6 +102,9 @@
         <Panel Grid.Row="1">
             <TransitioningContentControl Content="{Binding CurrentPage}" />
             <components:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
+
+             <!-- Modal -->
+            <components:Modal IsVisible="{Binding IsModalVisible}" Content="{Binding ModalContent}"/>
         </Panel>
     </Grid>
 </Window>

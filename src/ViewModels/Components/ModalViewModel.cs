@@ -8,13 +8,20 @@ public class ModalViewModel : ViewModelBase
     public bool IsVisible
     {
         get => _isVisible;
-        set => this.RaiseAndSetIfChanged(ref _isVisible, value);
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _isVisible, value);
+        }
     }
 
     private object? _content;
     public object? Content
     {
         get => _content;
-        set => this.RaiseAndSetIfChanged(ref _content, value);
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _content, value);
+        }
+
     }
 }

@@ -53,8 +53,8 @@
         <Panel Name="OverlayPanel" 
                Classes="overlay"
                Classes.visible="{Binding IsVisible}"
-               Background="Black"/>
-        
+               Background="Black" />
+
         <!-- Dialog Content -->
         <Border Name="ModalBorder"
                 Classes="modal"

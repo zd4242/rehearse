@@ -390,8 +390,5 @@
                 </ListBox.ItemTemplate>
             </ListBox>
         </Panel>
-
-        <!-- Modal -->
-        <components:Modal Grid.RowSpan="2" DataContext="{Binding Modal}"/>
     </Grid>
 </UserControl>
