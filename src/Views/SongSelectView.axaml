@@ -375,7 +375,7 @@
                                         Height="16"/>
                             </Button>
                             
-                            <Button ddid.Column="5"
+                            <Button Grid.Column="5"
                                     Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).DeleteSongCommand}"
                                     CommandParameter="{Binding}"
                                     Classes="danger"
