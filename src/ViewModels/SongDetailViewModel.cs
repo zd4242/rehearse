@@ -60,6 +60,7 @@ public class SongDetailViewModel : ViewModelBase
     public ICommand NavigateBackCommand { get; }
     public ICommand ToggleNotesCommand { get; }
     public ICommand SaveNotesCommand { get; }
+    public ICommand EditSongCommand { get; }
 
     private Subject<Unit> _navigateBackSubject;
     public IObservable<Unit> NavigateBack => _navigateBackSubject;
@@ -68,18 +69,21 @@ public class SongDetailViewModel : ViewModelBase
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
+    private readonly IModalService _modalService;
     private Song? _currentSong;
 
     public SongDetailViewModel(
         IImageStorageService imageStorageService,
         ISongDataService songDataService,
         INotificationService notificationService,
-        ILoggingService loggingService)
+        ILoggingService loggingService,
+        IModalService modalService)
     {
         _imageStorageService = imageStorageService;
         _songDataService = songDataService;
         _notificationService = notificationService;
         _loggingService = loggingService;
+        _modalService = modalService;
 
         TablatureDisplay = new TablatureDisplayViewModel(notificationService, loggingService);
         VideoPlayer = new VideoPlayerViewModel(new WebView());
@@ -104,6 +108,11 @@ public class SongDetailViewModel : ViewModelBase
                 _currentSong.Notes = Notes;
                 await _songDataService.SaveSongAsync(_currentSong);
             }
+        });
+
+        EditSongCommand = ReactiveCommand.Create(() =>
+        {
+            _modalService.ShowModal(CreateEditSongViewModel(_currentSong));
         });
 
         // Subscribe to all TablatureDisplay events
@@ -177,6 +186,37 @@ public class SongDetailViewModel : ViewModelBase
         {
             VideoPlayer?.LoadVideo(song.YouTubeUrl);
         }
+    }
+
+    private EditSongModalViewModel CreateEditSongViewModel(Song? song)
+    {
+        if (song == null)
+        {
+            throw new InvalidOperationException();
+        }
+
+        var editSongVM = new EditSongModalViewModel(song, false);
+        editSongVM.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
+        editSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            try
+            {
+                editSongVM.ApplyChanges();
+                await _songDataService.SaveSongAsync(song);
+
+                Title = song.Title;
+                Artist = song.Artist ?? string.Empty;
+
+                _modalService.CloseModal();
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Failed to save changes: {ex.Message}");
+                _loggingService.Error("Failed to save song changes", ex);
+            }
+        });
+
+        return editSongVM;
     }
 
     protected override void Dispose(bool disposing)

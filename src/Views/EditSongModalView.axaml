@@ -20,7 +20,7 @@
             <TextBox Text="{Binding Artist}"/>
         </StackPanel>
         
-        <StackPanel Spacing="5">
+        <StackPanel Spacing="5" IsVisible="{Binding ShowNotes}">
             <TextBlock Text="Notes:"/>
             <TextBox Text="{Binding Notes}"
                      Height="60"

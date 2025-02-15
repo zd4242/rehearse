@@ -81,16 +81,17 @@
     <Grid Margin="12" RowDefinitions="Auto,*">
         <!-- Header Section -->
         <Grid Grid.Row="0" 
-              ColumnDefinitions="Auto,*,Auto" >
-              <!-- Margin="0,0,0,8"> -->
+              ColumnDefinitions="Auto,Auto,*,Auto" >
             
             <!-- Back Button -->
             <Button Grid.Column="0"
+                    Background="Transparent"
                     Command="{Binding NavigateBackCommand}"
-                    Padding="8,4">
+                    Padding="10,10"
+                    ToolTip.Tip="Navigate Back">
                 <PathIcon Data="M16.2426 6.34317L14.8284 4.92896L7.75739 12L14.8285 19.0711L16.2427 17.6569L10.5858 12L16.2426 6.34317Z"
-                         Width="8" 
-                         Height="8"/>
+                         Width="10" 
+                         Height="10"/>
             </Button>
 
             <!-- Title and Artist -->
@@ -111,14 +112,26 @@
                           Opacity="0.5"/>
             </StackPanel>
 
-            <!-- Notes Toggle Button -->
+            <!-- Edit Song Button-->
             <Button Grid.Column="2"
+                    Command="{Binding EditSongCommand}"  
+                    Padding="10,10"
+                    Background="Transparent" 
+                    BorderThickness="0"      
+                    ToolTip.Tip="Edit Song">  
+                <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"
+                        Width="12" 
+                        Height="12"
+                        Opacity="0.6"/>
+            </Button>
+
+            <!-- Notes Toggle Button -->
+            <Button Grid.Column="3"
                     Command="{Binding ToggleNotesCommand}"
                     Padding="8,4">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Data="M14,10H19.5L14,4.5V10M5,3H15L21,9V19A2,2 0 0,1 19,21H5C3.89,21 3,20.1 3,19V5C3,3.89 3.89,3 5,3M5,12V14H19V12H5M5,16V18H14V16H5Z"/>
-                    <TextBlock Text="Notes"
-                             IsVisible="{Binding !IsNotesVisible}"/>
+                    <TextBlock Text="Notes" IsVisible="{Binding !IsNotesVisible}"/>
                 </StackPanel>
             </Button>
         </Grid>

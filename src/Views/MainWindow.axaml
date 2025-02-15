@@ -103,8 +103,8 @@
             <TransitioningContentControl Content="{Binding CurrentPage}" />
             <components:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
 
-             <!-- Modal -->
-            <components:Modal IsVisible="{Binding IsModalVisible}" Content="{Binding ModalContent}"/>
+            <!-- Modal -->
+            <components:Modal DataContext="{Binding ModalViewModel}"/>
         </Panel>
     </Grid>
 </Window>

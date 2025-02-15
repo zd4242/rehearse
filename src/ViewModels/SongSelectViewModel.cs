@@ -7,7 +7,6 @@ using System.Windows.Input;
 using SongLibrary.Enums;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
-using SongLibrary.ViewModels.Components;
 
 namespace SongLibrary.ViewModels;
 
@@ -282,6 +281,7 @@ public class SongSelectViewModel : ViewModelBase
 
         return editSongVM;
     }
+    
     protected override void Dispose(bool disposing)
     {
         if (disposing)

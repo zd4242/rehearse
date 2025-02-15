@@ -27,15 +27,24 @@ public class EditSongModalViewModel : ViewModelBase
         set => this.RaiseAndSetIfChanged(ref _notes, value);
     }
 
+    private bool _showNotes = false;
+    public bool ShowNotes
+    {
+        get => _showNotes;
+        set => this.RaiseAndSetIfChanged(ref _showNotes, value);
+    }
+
     private readonly Song _song;
 
     public ICommand? ConfirmCommand { get; set; }
     public ICommand? CancelCommand { get; set; }
 
-    public EditSongModalViewModel(Song song)
+
+    public EditSongModalViewModel(Song song, bool showNotes = true)
     {
         _song = song;
 
+        ShowNotes = showNotes;
         Title = song.Title;
         Artist = song.Artist ?? string.Empty;
         Notes = song.Notes;
@@ -45,6 +54,10 @@ public class EditSongModalViewModel : ViewModelBase
     {
         _song.Title = Title;
         _song.Artist = Artist;
-        _song.Notes = Notes;
+
+        if (_showNotes)
+        {
+            _song.Notes = Notes;
+        }
     }
 }
