@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using SongLibrary.Services;
@@ -8,6 +10,8 @@ using SongLibrary.ViewModels;
 using SongLibrary.Views;
 using SongLibrary.ViewModels.Components;
 using System;
+using System.Reactive.Linq;
+using Avalonia.Interactivity;
 
 namespace SongLibrary;
 
@@ -51,6 +55,20 @@ public partial class App : Application
             {
                 DataContext = _serviceProvider?.GetRequiredService<MainWindowViewModel>(),
             };
+
+            // Add global keydown handler here
+            desktop.MainWindow.AddHandler(InputElement.KeyDownEvent, (s, e) =>
+            {
+                if (e.Key == Key.Escape)
+                {
+                    var modalService = _serviceProvider?.GetRequiredService<IModalService>();
+                    if (modalService?.IsModalOpen == true)
+                    {
+                        modalService.CloseModal();
+                        e.Handled = true; // Prevent further processing of the event
+                    }
+                }
+            }, RoutingStrategies.Tunnel);  // Use Tunneling to ensure the event is handled first
         }
 
         base.OnFrameworkInitializationCompleted();

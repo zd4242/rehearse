@@ -115,7 +115,10 @@ public class SongSelectViewModel : ViewModelBase
 
         OpenAddSongModalCommand = ReactiveCommand.Create(() =>
         {
-            _modalService.ShowModal(CreateAddSongViewModel());
+            if (!_modalService.IsModalOpen)
+            {
+                _modalService.ShowModal(CreateAddSongViewModel());
+            }
         });
 
         EditSongCommand = ReactiveCommand.Create<Song>((song) =>
@@ -281,7 +284,7 @@ public class SongSelectViewModel : ViewModelBase
 
         return editSongVM;
     }
-    
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)

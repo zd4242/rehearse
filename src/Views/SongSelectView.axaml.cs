@@ -1,6 +1,7 @@
 using System.Reactive.Linq;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using SongLibrary.ViewModels;
 
 namespace SongLibrary.Views;
 
@@ -84,12 +85,20 @@ public partial class SongSelectView : UserControl
                 }
 
                 // Clear and unfocus textbox with ESC
-                else if (x.EventArgs.Key == Key.Escape 
+                else if (x.EventArgs.Key == Key.Escape
                     && searchTextBox != null
                     && searchTextBox.IsFocused)
                 {
                     searchTextBox.Clear();
                     topLevel.FocusManager?.ClearFocus();
+                }
+
+                else if (x.EventArgs.Key == Key.N
+                    && x.EventArgs.KeyModifiers == KeyModifiers.Control
+                    && DataContext is SongSelectViewModel viewModel
+                    && viewModel.OpenAddSongModalCommand.CanExecute(null))
+                {
+                    viewModel.OpenAddSongModalCommand.Execute(null);
                 }
             });
 
