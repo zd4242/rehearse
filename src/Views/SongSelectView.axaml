@@ -117,7 +117,6 @@
             <!-- Spacer -->
             <Grid Grid.Column="1"/>
 
-
             <!-- Search and Filter Controls -->
             <StackPanel Grid.Column="2" 
                         Orientation="Horizontal" 
@@ -127,7 +126,8 @@
 
                 <!-- Toggle View Button -->
                 <Button Command="{Binding ToggleViewCommand}"
-                        Margin="0,0,8,0">
+                        Margin="0,0,8,0"
+                        Background="Transparent">
                     <PathIcon Data="{Binding ViewType, Converter={StaticResource ViewTypeToIconConverter}}"
                             Width="16"
                             Height="16"/>
@@ -173,7 +173,8 @@
                 </ComboBox>
 
                 <!-- Sort Direction Toggle -->
-                <Button Command="{Binding ToggleSortOrderCommand}">
+                <Button Command="{Binding ToggleSortOrderCommand}"
+                        Background="Transparent">
                     <PathIcon Data="{Binding SortDescending, Converter={StaticResource SortDirectionIconConverter}}"
                         Width="16"
                         Height="16"/>
