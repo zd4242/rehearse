@@ -6,7 +6,6 @@
              xmlns:vm="using:SongLibrary.ViewModels"
              xmlns:converters="using:SongLibrary.Views.Converters"
              xmlns:views="using:SongLibrary.Views"
-             xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
              d:DesignHeight="450"
              d:DesignWidth="800"
              x:CompileBindings="True"
@@ -144,14 +143,14 @@
         <!-- Main Content Grid -->
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
             <TabControl Grid.Column="0">
-                <!-- Tablature Tab -->
-                <TabItem Header="Tablature">
-                    <views:TablatureDisplayView DataContext="{Binding TablatureDisplay}"/>
-                </TabItem>
-
                 <!-- Video Player Tab -->
                 <TabItem Header="Video Player">
                     <views:VideoPlayerView DataContext="{Binding VideoPlayer}"/>
+                </TabItem>
+
+                <!-- Tablature Tab -->
+                <TabItem Header="Tablature">
+                    <views:TablatureDisplayView DataContext="{Binding TablatureDisplay}"/>
                 </TabItem>
             </TabControl>
 

@@ -1,44 +1,20 @@
 using System.Windows.Input;
-using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 
 namespace SongLibrary.ViewModels;
 
 public class EditSongModalViewModel : ViewModelBase
 {
-    private string _title = string.Empty;
-    public string Title
-    {
-        get => _title;
-        set => this.RaiseAndSetIfChanged(ref _title, value);
-    }
-
-    private string _artist = string.Empty;
-    public string Artist
-    {
-        get => _artist;
-        set => this.RaiseAndSetIfChanged(ref _artist, value);
-    }
-
-    private string _notes = string.Empty;
-    public string Notes
-    {
-        get => _notes;
-        set => this.RaiseAndSetIfChanged(ref _notes, value);
-    }
-
-    private bool _showNotes = false;
-    public bool ShowNotes
-    {
-        get => _showNotes;
-        set => this.RaiseAndSetIfChanged(ref _showNotes, value);
-    }
+    [Reactive] public string Title { get; set; }
+    [Reactive] public string Artist { get; set; }
+    [Reactive] public string Notes { get; set; }
+    [Reactive] public bool ShowNotes { get; set; }
 
     private readonly Song _song;
 
     public ICommand? ConfirmCommand { get; set; }
     public ICommand? CancelCommand { get; set; }
-
 
     public EditSongModalViewModel(Song song, bool showNotes = true)
     {
@@ -55,7 +31,7 @@ public class EditSongModalViewModel : ViewModelBase
         _song.Title = Title;
         _song.Artist = Artist;
 
-        if (_showNotes)
+        if (ShowNotes)
         {
             _song.Notes = Notes;
         }

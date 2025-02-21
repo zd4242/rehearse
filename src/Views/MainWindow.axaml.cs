@@ -5,12 +5,17 @@ namespace SongLibrary.Views;
 
 public partial class MainWindow : Window
 {
-    private PathIcon? maximizeIcon;
+    private PathIcon? _maximizeIcon;
 
     public MainWindow()
     {
         InitializeComponent();
-        maximizeIcon = this.FindControl<PathIcon>("MaximizeIcon");
+
+#if DEBUG
+        this.AttachDevTools();
+#endif
+
+        _maximizeIcon = this.FindControl<PathIcon>("MaximizeIcon");
         UpdateMaximizeRestoreButton();
 
         this.GetObservable(WindowStateProperty)
@@ -19,16 +24,16 @@ public partial class MainWindow : Window
 
     private void UpdateMaximizeRestoreButton()
     {
-        if (maximizeIcon != null)
+        if (_maximizeIcon != null)
         {
             if (WindowState == WindowState.Maximized)
             {
-                maximizeIcon.Data = Avalonia.Media.Geometry.Parse(
+                _maximizeIcon.Data = Avalonia.Media.Geometry.Parse(
                     "M4,8H8V4H20V16H16V20H4V8M16,8V14H18V6H10V8H16M6,12V18H14V12H6Z");
             }
             else
             {
-                maximizeIcon.Data = Avalonia.Media.Geometry.Parse(
+                _maximizeIcon.Data = Avalonia.Media.Geometry.Parse(
                     "M4,4H20V20H4V4M6,8V18H18V8H6Z");
             }
         }

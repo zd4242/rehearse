@@ -1,5 +1,7 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using LibVLCSharp.Shared;
+using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using SongLibrary.ViewModels.Components;
@@ -10,19 +12,8 @@ public class MainWindowViewModel : ViewModelBase
 {
     public NotificationOverlayViewModel NotificationOverlay { get; }
 
-    private ViewModelBase? _currentPage;
-    public ViewModelBase? CurrentPage
-    {
-        get { return _currentPage; }
-        private set { this.RaiseAndSetIfChanged(ref _currentPage, value); }
-    }
-
-    private ModalViewModel _modalViewModel;
-    public ModalViewModel ModalViewModel
-    {
-        get => _modalViewModel;
-        private set => this.RaiseAndSetIfChanged(ref _modalViewModel, value);
-    }
+    [Reactive] public ViewModelBase? CurrentPage { get; set; }
+    [Reactive] public ModalViewModel ModalViewModel { get; set; }
 
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly IServiceProvider _serviceProvider;
@@ -38,22 +29,26 @@ public class MainWindowViewModel : ViewModelBase
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;
 
-        _modalViewModel = new ModalViewModel();
+        ModalViewModel = new ModalViewModel();
 
-        Disposables.Add(_songSelectViewModel.SongSelected.Subscribe(LoadSong));
-        Disposables.Add(_modalService.ShowModalObservable.Subscribe(vm =>
+        Disposables.Add(_songSelectViewModel.SongSelected.Subscribe(async (song) =>
         {
-            _modalViewModel.Content = vm;
-            _modalViewModel.IsVisible = true;
+            await LoadSong(song);
         }));
-        Disposables.Add(_modalService.CloseModalObservable.Subscribe(_ =>
+
+        Disposables.Add(_modalService.ShowModalObservable.Subscribe((Action<object>)(vm =>
         {
-            _modalViewModel.Content = null;
-            _modalViewModel.IsVisible = false;
-        }));
+            this.ModalViewModel.Content = vm;
+            this.ModalViewModel.IsVisible = true;
+        })));
+        Disposables.Add(_modalService.CloseModalObservable.Subscribe((Action<System.Reactive.Unit>)(_ =>
+        {
+            this.ModalViewModel.Content = null;
+            this.ModalViewModel.IsVisible = false;
+        })));
     }
 
-    private void LoadSong(Song song)
+    private async Task LoadSong(Song song)
     {
         var songDetailVM = _serviceProvider.GetRequiredService<SongDetailViewModel>();
 
@@ -62,7 +57,7 @@ public class MainWindowViewModel : ViewModelBase
             CurrentPage = _songSelectViewModel;
         }));
 
-        songDetailVM.LoadSong(song);
+        await songDetailVM.LoadSong(song);
         CurrentPage = songDetailVM;
     }
 }

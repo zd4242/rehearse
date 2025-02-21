@@ -1,60 +1,62 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SongLibrary.ViewModels"
-             xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
+             xmlns:libvlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
+             xmlns:converters="using:SongLibrary.Views.Converters"
              x:Class="SongLibrary.Views.VideoPlayerView"
              x:DataType="vm:VideoPlayerViewModel">
              
+
+    <UserControl.Resources>
+        <converters:BoolToPlayPauseConverter x:Key="PlayPauseConverter"/>
+    </UserControl.Resources>
+
     <Grid RowDefinitions="*,Auto">
         <!-- Video Player -->
         <Border Grid.Row="0" 
                 Background="#1A1A1A" 
                 CornerRadius="4" 
                 Padding="2">
-            <webView:WebView Name="WebView"/>
+
+            <libvlc:VideoView MediaPlayer="{Binding MediaPlayer}"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"/>
         </Border>
 
+
+        <!-- Controls Section -->
+        <StackPanel Grid.Row="1" Orientation="Vertical" Margin="5">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button Command="{Binding PlayPauseCommand}" Content="{Binding IsPlaying, Converter={StaticResource PlayPauseConverter}}" Width="80" Margin="5"/>
+                <Button Command="{Binding SkipBackwardCommand}" Content="[" Width="50" Margin="5"/>
+                <NumericUpDown Value="{Binding SkipSeconds, Mode=TwoWay}" Width="50" Increment="5" Minimum="5" Maximum="60" Margin="5"/>
+                <Button Command="{Binding SkipForwardCommand}" Content="]" Width="50" Margin="5"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="5">
+                <TextBlock Text="{Binding CurrentTime}" VerticalAlignment="Center"/>
+                <Slider Width="300" Margin="5"
+                        Minimum="0" Maximum="1"
+                        Value="{Binding Position, Mode=TwoWay}"
+                        IsEnabled="{Binding IsMediaLoaded}" />
+                <TextBlock Text="{Binding TotalTime}" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="Volume:" VerticalAlignment="Center" Margin="5"/>
+                <Slider Width="150" Margin="5" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" />
+
+                <TextBlock Text="Speed:" VerticalAlignment="Center" Margin="5"/>
+                <NumericUpDown Width="60" Increment="0.25" Minimum="0.25" Maximum="2.0" Value="{Binding PlaybackSpeed, Mode=TwoWay}"/>
+            </StackPanel>
+        </StackPanel>
+        
         <!-- Video Controls Panel -->
-        <Border Grid.Row="1" 
+        <!-- <Border Grid.Row="1" 
                 Background="#2D2D2D" 
                 CornerRadius="4" 
                 Padding="16" 
                 Margin="0,16,0,0">
-            <StackPanel Spacing="12">
-                <!-- Playback Speed -->
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Playback Speed" 
-                              Opacity="0.7"/>
-                    <Slider Minimum="0.25" 
-                            Maximum="2.0" 
-                            Value="{Binding PlaybackSpeed}"
-                            TickFrequency="0.25"
-                            TickPlacement="BottomRight"/>
-                </StackPanel>
-
-                <!-- Volume -->
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Volume" 
-                              Opacity="0.7"/>
-                    <Slider Minimum="0" 
-                            Maximum="100" 
-                            Value="{Binding Volume}"
-                            TickFrequency="10"
-                            TickPlacement="BottomRight"/>
-                </StackPanel>
-
-                <!-- Transport Controls -->
-                <StackPanel Orientation="Horizontal" 
-                          HorizontalAlignment="Center" 
-                          Spacing="8">
-                    <Button Content="Previous Section"
-                            Command="{Binding PreviousSectionCommand}"/>
-                    <Button Content="Play/Pause"
-                            Command="{Binding PlayPauseCommand}"/>
-                    <Button Content="Next Section"
-                            Command="{Binding NextSectionCommand}"/>
-                </StackPanel>
-            </StackPanel>
-        </Border>
+        </Border> -->
     </Grid>
 </UserControl>

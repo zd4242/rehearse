@@ -1,6 +1,7 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 using SongLibrary.Services.Contracts;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -14,12 +15,7 @@ public class TablatureDisplayViewModel : ViewModelBase
     private ObservableCollection<(Guid Id, Bitmap Image)> _images;
     public ObservableCollection<Bitmap> Images => new(_images.Select(x => x.Image));
 
-    private bool _hasImages;
-    public bool HasImages
-    {
-        get => _hasImages;
-        private set => this.RaiseAndSetIfChanged(ref _hasImages, value);
-    }
+    [Reactive] public bool HasImages { get; set; }
 
     private bool _isManagingImages;
     public bool IsManagingImages

@@ -7,24 +7,15 @@ using System.Windows.Input;
 using SongLibrary.Enums;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
+using ReactiveUI.Fody.Helpers;
 
 namespace SongLibrary.ViewModels;
 
 public class SongSelectViewModel : ViewModelBase
 {
-    private ObservableCollection<Song> _songs;
-    public ObservableCollection<Song> Songs
-    {
-        get => _songs;
-        set => this.RaiseAndSetIfChanged(ref _songs, value);
-    }
-
-    private ObservableCollection<Song> _filteredSongs;
-    public ObservableCollection<Song> FilteredSongs
-    {
-        get => _filteredSongs;
-        private set => this.RaiseAndSetIfChanged(ref _filteredSongs, value);
-    }
+    [Reactive] public ObservableCollection<Song> Songs { get; set; }
+    [Reactive] public ObservableCollection<Song> FilteredSongs { get; set; }
+    [Reactive] public SongViewType ViewType { get; set; } = SongViewType.Grid;
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -48,13 +39,6 @@ public class SongSelectViewModel : ViewModelBase
         }
     }
 
-    public IReadOnlyList<SongSortOption> SortOptions { get; } =
-    [
-        SongSortOption.LastPracticed,
-        SongSortOption.Title,
-        SongSortOption.Artist
-    ];
-
     private bool _sortDescending = true;
     public bool SortDescending
     {
@@ -66,12 +50,12 @@ public class SongSelectViewModel : ViewModelBase
         }
     }
 
-    private SongViewType _viewType = SongViewType.Grid;
-    public SongViewType ViewType
-    {
-        get => _viewType;
-        set => this.RaiseAndSetIfChanged(ref _viewType, value);
-    }
+    public IReadOnlyList<SongSortOption> SortOptions { get; } =
+    [
+        SongSortOption.LastPracticed,
+        SongSortOption.Title,
+        SongSortOption.Artist
+    ];
 
     // Commands
     public ICommand OpenAddSongModalCommand { get; }
@@ -103,8 +87,8 @@ public class SongSelectViewModel : ViewModelBase
         _loggingService = loggingService;
         _modalService = modalService;
 
-        _songs = new ObservableCollection<Song>();
-        _filteredSongs = new ObservableCollection<Song>();
+        Songs = new ObservableCollection<Song>();
+        FilteredSongs = new ObservableCollection<Song>();
 
         _songSelected = new Subject<Song>();
 
@@ -182,7 +166,7 @@ public class SongSelectViewModel : ViewModelBase
 
     private void ApplySearchFilters()
     {
-        var songs = _songs.AsEnumerable();
+        var songs = Songs.AsEnumerable();
 
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
@@ -232,7 +216,7 @@ public class SongSelectViewModel : ViewModelBase
 
     private AddSongModalViewModel CreateAddSongViewModel()
     {
-        var addSongVM = new AddSongModalViewModel(_loggingService);
+        var addSongVM = new AddSongModalViewModel();
         addSongVM.CancelCommand = ReactiveCommand.Create(() => _modalService.CloseModal());
         addSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {

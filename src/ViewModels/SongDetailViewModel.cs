@@ -6,53 +6,18 @@ using System.Reactive.Subjects;
 using System.Windows.Input;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
-using WebViewControl;
+using ReactiveUI.Fody.Helpers;
 
 namespace SongLibrary.ViewModels;
 
 public class SongDetailViewModel : ViewModelBase
 {
-    private string _title = string.Empty;
-    public string Title
-    {
-        get => _title;
-        private set => this.RaiseAndSetIfChanged(ref _title, value);
-    }
-
-    private string _artist = string.Empty;
-    public string Artist
-    {
-        get => _artist;
-        private set => this.RaiseAndSetIfChanged(ref _artist, value);
-    }
-
-    private string _lastPracticedText = string.Empty;
-    public string LastPracticedText
-    {
-        get => _lastPracticedText;
-        private set => this.RaiseAndSetIfChanged(ref _lastPracticedText, value);
-    }
-
-    private string _notes = string.Empty;
-    public string Notes
-    {
-        get => _notes;
-        set => this.RaiseAndSetIfChanged(ref _notes, value);
-    }
-
-    private bool _isNotesVisible;
-    public bool IsNotesVisible
-    {
-        get => _isNotesVisible;
-        set => this.RaiseAndSetIfChanged(ref _isNotesVisible, value);
-    }
-
-    private bool _hasInitialized;
-    public bool HasInitialized
-    {
-        get => _hasInitialized;
-        private set => this.RaiseAndSetIfChanged(ref _hasInitialized, value);
-    }
+    [Reactive] public string? Title { get; set; }
+    [Reactive] public string? Artist { get; set; }
+    [Reactive] public string? LastPracticedText { get; set; }
+    [Reactive] public string? Notes { get; set; }
+    [Reactive] public bool IsNotesVisible { get; set; }
+    [Reactive] public bool HasInitialized { get; set; }
 
     public TablatureDisplayViewModel TablatureDisplay { get; }
     public VideoPlayerViewModel VideoPlayer { get; }
@@ -70,6 +35,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
+
     private Song? _currentSong;
 
     public SongDetailViewModel(
@@ -86,7 +52,7 @@ public class SongDetailViewModel : ViewModelBase
         _modalService = modalService;
 
         TablatureDisplay = new TablatureDisplayViewModel(notificationService, loggingService);
-        VideoPlayer = new VideoPlayerViewModel(new WebView());
+        VideoPlayer = new VideoPlayerViewModel();
 
         _navigateBackSubject = new Subject<Unit>();
 
@@ -167,7 +133,7 @@ public class SongDetailViewModel : ViewModelBase
         }));
     }
 
-    public void LoadSong(Song song)
+    public async Task LoadSong(Song song)
     {
         _currentSong = song;
         Title = song.Title;
@@ -182,9 +148,12 @@ public class SongDetailViewModel : ViewModelBase
 
         TablatureDisplay.LoadImages(images);
 
+        // VideoPlayer.LoadVideo("https://www3.cde.ca.gov/download/rod/big_buck_bunny.mp4");
+        // await VideoPlayer.LoadVideo("https://www.youtube.com/watch?v=CGK9hp1srx4");
+
         if (!string.IsNullOrEmpty(song.YouTubeUrl))
         {
-            VideoPlayer?.LoadVideo(song.YouTubeUrl);
+            await VideoPlayer.LoadVideo(song.YouTubeUrl);
         }
     }
 
