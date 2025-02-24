@@ -7,6 +7,7 @@ using System.Windows.Input;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using ReactiveUI.Fody.Helpers;
+using LibVLCSharp.Shared;
 
 namespace SongLibrary.ViewModels;
 
@@ -52,7 +53,7 @@ public class SongDetailViewModel : ViewModelBase
         _modalService = modalService;
 
         TablatureDisplay = new TablatureDisplayViewModel(notificationService, loggingService);
-        VideoPlayer = new VideoPlayerViewModel();
+        VideoPlayer = new VideoPlayerViewModel(loggingService);
 
         _navigateBackSubject = new Subject<Unit>();
 
@@ -133,8 +134,28 @@ public class SongDetailViewModel : ViewModelBase
         }));
     }
 
+    private async Task InitializeVLCAsync()
+    {
+        try
+        {
+            await Task.Run(() =>
+            {
+                Core.Initialize();
+                Console.WriteLine("LibVLCSharp initialized in the background.");
+            });
+
+            Console.WriteLine("LibVLCSharp initialization complete.");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error initializing LibVLCSharp: {ex}");
+        }
+    }
+
     public async Task LoadSong(Song song)
     {
+        await InitializeVLCAsync();
+        
         _currentSong = song;
         Title = song.Title;
         Artist = song.Artist ?? string.Empty;

@@ -1,0 +1,39 @@
+<UserControl x:Class="SongLibrary.Views.TestView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:SongLibrary.ViewModels"
+             xmlns:models="using:SongLibrary.Models"
+             xmlns:local="using:SongLibrary.Views"
+             xmlns:enums="using:SongLibrary.Enums"
+             xmlns:components="using:SongLibrary.Views.Components"
+             xmlns:converters="using:SongLibrary.Views.Converters"
+             xmlns:webview="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
+             d:DesignHeight="450"
+             d:DesignWidth="800"
+             x:CompileBindings="True"
+             x:DataType="vm:TestViewModel"
+             mc:Ignorable="d">
+    
+    <Grid RowDefinitions="*, Auto">
+        <Border Margin="5" Padding="5" Grid.Row="0">
+                <webview:WebView x:Name="webView" Focusable="True" Address="{Binding Address}" />
+        </Border>
+        
+        <StackPanel Grid.Row="1" 
+                    Orientation="Horizontal" 
+                    Spacing="10" 
+                    Margin="10">
+            <Button Content="Play" 
+                    Command="{Binding PlayCommand}"/>
+            <Button Content="Pause" 
+                    Command="{Binding PauseCommand}"/>
+            <Button Content="Stop" 
+                    Command="{Binding StopCommand}"/>
+            <TextBlock Text="{Binding PlayerState}" 
+                      VerticalAlignment="Center"
+                      Margin="10,0,0,0"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

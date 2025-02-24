@@ -28,6 +28,7 @@ public class MainWindowViewModel : ViewModelBase
 
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;
+        CurrentPage = new TestViewModel();
 
         ModalViewModel = new ModalViewModel();
 
