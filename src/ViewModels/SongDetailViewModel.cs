@@ -7,7 +7,6 @@ using System.Windows.Input;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using ReactiveUI.Fody.Helpers;
-using LibVLCSharp.Shared;
 
 namespace SongLibrary.ViewModels;
 
@@ -53,10 +52,13 @@ public class SongDetailViewModel : ViewModelBase
         _modalService = modalService;
 
         TablatureDisplayViewModel = new TablatureDisplayViewModel(notificationService, loggingService);
+        Disposables.Add(TablatureDisplayViewModel);
+
         VideoPlayerViewModel = new VideoPlayerViewModel(loggingService);
+        Disposables.Add(VideoPlayerViewModel);
 
         _navigateBackSubject = new Subject<Unit>();
-
+        Disposables.Add(_navigateBackSubject);
         NavigateBackCommand = ReactiveCommand.Create(() =>
         {
             _navigateBackSubject.OnNext(Unit.Default);
@@ -106,35 +108,35 @@ public class SongDetailViewModel : ViewModelBase
 
         Disposables.Add(TablatureDisplayViewModel.ImageAddRequested.Subscribe(async args =>
         {
-            if (_currentSong != null)
+            if (_currentSong == null)
+                return;
+
+            try
             {
-                try
-                {
-                    // Create new image in storage
-                    var newImageId = Guid.NewGuid();
-                    await _imageStorageService.SaveImageAsync(args.ImageData, newImageId, "png");
+                // Create new image in storage
+                var newImageId = Guid.NewGuid();
+                await _imageStorageService.SaveImageAsync(args.ImageData, newImageId, "png");
 
-                    // Add to song
-                    _currentSong.ImageIds.Add(newImageId);
-                    await _songDataService.SaveSongAsync(_currentSong);
+                // Add to song
+                _currentSong.ImageIds.Add(newImageId);
+                await _songDataService.SaveSongAsync(_currentSong);
 
-                    // Add to viewer
-                    using var stream = new MemoryStream(args.ImageData);
-                    var bitmap = new Bitmap(stream);
-                    TablatureDisplayViewModel.AddImage(newImageId, bitmap);
+                // Add to viewer
+                using var stream = new MemoryStream(args.ImageData);
+                var bitmap = new Bitmap(stream);
+                TablatureDisplayViewModel.AddImage(newImageId, bitmap);
 
-                    notificationService.ShowSuccess("Image added successfully");
-                }
-                catch (Exception ex)
-                {
-                    loggingService.Error("Failed to add new image", ex);
-                    notificationService.ShowError("Failed to add image. Please try again.");
-                }
+                notificationService.ShowSuccess("Image added successfully");
+            }
+            catch (Exception ex)
+            {
+                loggingService.Error("Failed to add new image", ex);
+                notificationService.ShowError("Failed to add image. Please try again.");
             }
         }));
     }
 
-    public async Task LoadSong(Song song)
+    public void LoadSong(Song song)
     {
         _currentSong = song;
         Title = song.Title;
@@ -144,15 +146,13 @@ public class SongDetailViewModel : ViewModelBase
         HasInitialized = false;
         IsNotesVisible = false;
 
-        var images = song.ImageIds
-            .Select(id => (id, _imageStorageService.LoadImage(id, "png")));
-
-        TablatureDisplayViewModel.LoadImages(images);
-
         if (!string.IsNullOrEmpty(song.YouTubeUrl))
         {
             VideoPlayerViewModel.VideoUrl = song.YouTubeUrl;
         }
+
+        var images = song.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png")));
+        TablatureDisplayViewModel.LoadImages(images);
     }
 
     private EditSongModalViewModel CreateEditSongViewModel(Song? song)
@@ -188,6 +188,8 @@ public class SongDetailViewModel : ViewModelBase
 
     protected override void Dispose(bool disposing)
     {
+        Console.WriteLine("TEST DETAIL VIEW DISPOSE CALLED");
+
         if (disposing)
         {
             _navigateBackSubject.Dispose();

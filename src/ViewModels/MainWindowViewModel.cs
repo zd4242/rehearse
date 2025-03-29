@@ -1,6 +1,4 @@
-﻿using LibVLCSharp.Shared;
-using Microsoft.Extensions.DependencyInjection;
-using ReactiveUI;
+﻿using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
@@ -31,17 +29,13 @@ public class MainWindowViewModel : ViewModelBase
 
         ModalViewModel = new ModalViewModel();
 
-        Disposables.Add(_songSelectViewModel.SongSelected.Subscribe(async (song) =>
-        {
-            await LoadSong(song);
-        }));
-
+        Disposables.Add(_songSelectViewModel.SongSelected.Subscribe(LoadSong));
         Disposables.Add(_modalService.ShowModalObservable.Subscribe(vm =>
         {
             ModalViewModel.Content = vm;
             ModalViewModel.IsVisible = true;
         }));
-        
+
         Disposables.Add(_modalService.CloseModalObservable.Subscribe(_ =>
         {
             ModalViewModel.Content = null;
@@ -49,16 +43,17 @@ public class MainWindowViewModel : ViewModelBase
         }));
     }
 
-    private async Task LoadSong(Song song)
+    private void LoadSong(Song song)
     {
         var songDetailVM = _serviceProvider.GetRequiredService<SongDetailViewModel>();
 
         Disposables.Add(songDetailVM.NavigateBack.Subscribe(_ =>
         {
             CurrentPage = _songSelectViewModel;
+            songDetailVM.Dispose();
         }));
 
-        await songDetailVM.LoadSong(song);
+        songDetailVM.LoadSong(song);
         CurrentPage = songDetailVM;
     }
 }
