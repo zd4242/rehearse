@@ -20,8 +20,8 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public bool IsNotesVisible { get; set; }
     [Reactive] public bool HasInitialized { get; set; }
 
-    public TablatureDisplayViewModel TablatureDisplay { get; }
-    public VideoPlayerViewModel VideoPlayer { get; }
+    public TablatureDisplayViewModel TablatureDisplayViewModel { get; }
+    public VideoPlayerViewModel VideoPlayerViewModel { get; }
 
     public ICommand NavigateBackCommand { get; }
     public ICommand ToggleNotesCommand { get; }
@@ -52,8 +52,8 @@ public class SongDetailViewModel : ViewModelBase
         _loggingService = loggingService;
         _modalService = modalService;
 
-        TablatureDisplay = new TablatureDisplayViewModel(notificationService, loggingService);
-        VideoPlayer = new VideoPlayerViewModel(loggingService);
+        TablatureDisplayViewModel = new TablatureDisplayViewModel(notificationService, loggingService);
+        VideoPlayerViewModel = new VideoPlayerViewModel(loggingService);
 
         _navigateBackSubject = new Subject<Unit>();
 
@@ -83,7 +83,7 @@ public class SongDetailViewModel : ViewModelBase
         });
 
         // Subscribe to all TablatureDisplay events
-        Disposables.Add(TablatureDisplay.ImageReordered.Subscribe(async args =>
+        Disposables.Add(TablatureDisplayViewModel.ImageReordered.Subscribe(async args =>
         {
             if (_currentSong != null)
             {
@@ -94,7 +94,7 @@ public class SongDetailViewModel : ViewModelBase
             }
         }));
 
-        Disposables.Add(TablatureDisplay.ImageDeleted.Subscribe(async args =>
+        Disposables.Add(TablatureDisplayViewModel.ImageDeleted.Subscribe(async args =>
         {
             if (_currentSong != null)
             {
@@ -104,7 +104,7 @@ public class SongDetailViewModel : ViewModelBase
             }
         }));
 
-        Disposables.Add(TablatureDisplay.ImageAddRequested.Subscribe(async args =>
+        Disposables.Add(TablatureDisplayViewModel.ImageAddRequested.Subscribe(async args =>
         {
             if (_currentSong != null)
             {
@@ -121,7 +121,7 @@ public class SongDetailViewModel : ViewModelBase
                     // Add to viewer
                     using var stream = new MemoryStream(args.ImageData);
                     var bitmap = new Bitmap(stream);
-                    TablatureDisplay.AddImage(newImageId, bitmap);
+                    TablatureDisplayViewModel.AddImage(newImageId, bitmap);
 
                     notificationService.ShowSuccess("Image added successfully");
                 }
@@ -134,28 +134,8 @@ public class SongDetailViewModel : ViewModelBase
         }));
     }
 
-    private async Task InitializeVLCAsync()
-    {
-        try
-        {
-            await Task.Run(() =>
-            {
-                Core.Initialize();
-                Console.WriteLine("LibVLCSharp initialized in the background.");
-            });
-
-            Console.WriteLine("LibVLCSharp initialization complete.");
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"Error initializing LibVLCSharp: {ex}");
-        }
-    }
-
     public async Task LoadSong(Song song)
     {
-        await InitializeVLCAsync();
-        
         _currentSong = song;
         Title = song.Title;
         Artist = song.Artist ?? string.Empty;
@@ -167,14 +147,11 @@ public class SongDetailViewModel : ViewModelBase
         var images = song.ImageIds
             .Select(id => (id, _imageStorageService.LoadImage(id, "png")));
 
-        TablatureDisplay.LoadImages(images);
-
-        // VideoPlayer.LoadVideo("https://www3.cde.ca.gov/download/rod/big_buck_bunny.mp4");
-        // await VideoPlayer.LoadVideo("https://www.youtube.com/watch?v=CGK9hp1srx4");
+        TablatureDisplayViewModel.LoadImages(images);
 
         if (!string.IsNullOrEmpty(song.YouTubeUrl))
         {
-            await VideoPlayer.LoadVideo(song.YouTubeUrl);
+            VideoPlayerViewModel.VideoUrl = song.YouTubeUrl;
         }
     }
 

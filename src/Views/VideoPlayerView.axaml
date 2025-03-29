@@ -1,57 +1,38 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SongLibrary.ViewModels"
-             xmlns:libvlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
              xmlns:converters="using:SongLibrary.Views.Converters"
              x:Class="SongLibrary.Views.VideoPlayerView"
+             xmlns:webview="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
              x:DataType="vm:VideoPlayerViewModel">
     <UserControl.Resources>
         <converters:BoolToPlayPauseConverter x:Key="PlayPauseConverter"/>
     </UserControl.Resources>
 
-    <Grid RowDefinitions="*,Auto">
-        <!-- Video Player -->
-        <Border Grid.Row="0" 
-                Background="#1A1A1A" 
-                CornerRadius="4" 
-                Padding="2">
-
-            <libvlc:VideoView MediaPlayer="{Binding MediaPlayer}"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Stretch">
-
-                <!-- <Border>
-                    <Button Content="ASDF"/>
-                </Border> -->
-
-            </libvlc:VideoView>
+    <Grid RowDefinitions="*, Auto">
+        <Border Margin="5" Padding="5" Grid.Row="0">
+                <webview:WebView x:Name="webView" Focusable="True" /> 
+                <!-- Address="{Binding Address}" -->
         </Border>
-
-        <!-- Controls Section -->
-        <StackPanel Grid.Row="1" Orientation="Vertical" Margin="5">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button Command="{Binding PlayPauseCommand}" Content="{Binding IsPlaying, Converter={StaticResource PlayPauseConverter}}" Width="80" Margin="5"/>
-                <Button Command="{Binding SkipBackwardCommand}" Content="[" Width="50" Margin="5"/>
-                <NumericUpDown Value="{Binding SkipSeconds, Mode=TwoWay}" Width="50" Increment="5" Minimum="5" Maximum="60" Margin="5"/>
-                <Button Command="{Binding SkipForwardCommand}" Content="]" Width="50" Margin="5"/>
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="5">
-                <TextBlock Text="{Binding CurrentTime}" VerticalAlignment="Center"/>
-                <Slider Width="300" Margin="5"
-                        Minimum="0" Maximum="1"
-                        Value="{Binding Position, Mode=TwoWay}"
-                        IsEnabled="{Binding IsMediaLoaded}" />
-                <TextBlock Text="{Binding TotalTime}" VerticalAlignment="Center"/>
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <TextBlock Text="Volume:" VerticalAlignment="Center" Margin="5"/>
-                <Slider Width="150" Margin="5" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" />
-
-                <TextBlock Text="Speed:" VerticalAlignment="Center" Margin="5"/>
-                <NumericUpDown Width="60" Increment="0.25" Minimum="0.25" Maximum="2.0" Value="{Binding PlaybackSpeed, Mode=TwoWay}"/>
-            </StackPanel>
-        </StackPanel>
+        
+        <!-- <StackPanel Grid.Row="1" 
+                    Orientation="Horizontal" 
+                    Spacing="10" 
+                    Margin="10">
+            <Button Content="Play" 
+                    Command="{Binding PlayCommand}"/>
+            <Button Content="Pause" 
+                    Command="{Binding PauseCommand}"/>
+            <Button Content="Stop" 
+                    Command="{Binding StopCommand}"/>
+            <Button Content="Skip forward" 
+                    Command="{Binding SkipCommand}"/>
+            <TextBlock Text="{Binding PlayerState}" 
+                      VerticalAlignment="Center"
+                      Margin="10,0,0,0"/>
+            <TextBlock Text="{Binding CurrentTime}" 
+                      VerticalAlignment="Center"
+                      Margin="10,0,0,0"/>
+        </StackPanel> -->
     </Grid>
 </UserControl>

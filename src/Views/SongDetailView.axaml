@@ -145,12 +145,12 @@
             <TabControl Grid.Column="0">
                 <!-- Video Player Tab -->
                 <TabItem Header="Video Player">
-                    <views:VideoPlayerView DataContext="{Binding VideoPlayer}"/>
+                    <views:VideoPlayerView DataContext="{Binding VideoPlayerViewModel}"/>
                 </TabItem>
 
                 <!-- Tablature Tab -->
                 <TabItem Header="Tablature">
-                    <views:TablatureDisplayView DataContext="{Binding TablatureDisplay}"/>
+                    <views:TablatureDisplayView DataContext="{Binding TablatureDisplayViewModel}"/>
                 </TabItem>
             </TabControl>
 
