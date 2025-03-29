@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SongLibrary.Utils;
 using WebViewControl;
 
 namespace SongLibrary.ViewModels;
@@ -8,11 +9,18 @@ namespace SongLibrary.ViewModels;
 public class TestViewModel : ViewModelBase
 {
     private string _videoId;
-    private WebView _webView;
+    private WebView? _webView;
+    private const string BRIDGE_NAME = "bridge";
 
-    [Reactive] public string Address { get; set; }
+    [Reactive] public string? Address { get; set; }
     [Reactive] public double CurrentTime { get; set; }
     [Reactive] public double Duration { get; set; }
+    [Reactive] public string PlayerState { get; set; }
+
+    public ICommand PlayCommand { get; }
+    public ICommand PauseCommand { get; }
+    public ICommand StopCommand { get; }
+    public ICommand SkipCommand { get; }
 
     public TestViewModel()
     {
@@ -20,7 +28,10 @@ public class TestViewModel : ViewModelBase
         PlayCommand = ReactiveCommand.Create(PlayVideo);
         PauseCommand = ReactiveCommand.Create(PauseVideo);
         StopCommand = ReactiveCommand.Create(StopVideo);
-        SeekCommand = ReactiveCommand.Create<double>(SeekTo);
+        SkipCommand = ReactiveCommand.Create(() =>
+        {
+            SeekTo(CurrentTime + 15);
+        });
 
         _videoId = "QEJpZjg8GuA";
     }
@@ -28,41 +39,13 @@ public class TestViewModel : ViewModelBase
     public void Initialize(WebView webView)
     {
         _webView = webView;
-        
-        // Load an empty page first
-        _webView.Address = "about:blank";
-        
+
         // Register the bridge
-        Console.WriteLine("Initializing JavaScript bridge...");
-        _webView.RegisterJavascriptObject("bridge", new
-        {
-            notifyState = new Action<int>(state =>
-            {
-                Console.WriteLine($"notifyState called with state: {state}");
-                HandleStateChange(state);
-            }),
-            notifyTime = new Action<double, double>((time, duration) =>
-            {
-                Console.WriteLine($"notifyTime called with time: {time}, duration: {duration}");
-                CurrentTime = time;
-                Duration = duration;
-            }),
-            notifyError = new Action<string>(error =>
-            {
-                Console.WriteLine($"notifyError called with: {error}");
-            })
-        });
+        _webView.RegisterJavascriptObject(BRIDGE_NAME, new JavascriptBridge(this));
 
         // Wait a bit for the bridge to be ready before loading content
-        Task.Delay(500).ContinueWith(_ => LoadContent());
+        Task.Delay(250).ContinueWith(_ => LoadContent());
     }
-
-    [Reactive] public string PlayerState { get; set; }
-
-    public ICommand PlayCommand { get; }
-    public ICommand PauseCommand { get; }
-    public ICommand StopCommand { get; }
-    public ICommand SeekCommand { get; }
 
     public void LoadContent()
     {
@@ -84,7 +67,7 @@ public class TestViewModel : ViewModelBase
                     <script>
                         // Wait for bridge to be available
                         function waitForBridge(callback) {{
-                            if (typeof bridge !== 'undefined') {{
+                            if (typeof {BRIDGE_NAME} !== 'undefined') {{
                                 console.log('Bridge found immediately');
                                 callback();
                             }} else {{
@@ -122,22 +105,25 @@ public class TestViewModel : ViewModelBase
                         }}
 
                         function onPlayerReady(event) {{
-                            console.log('Player is ready');
+                            console.log('Player is ready', player);
+                            console.log('Player functions available:', 
+                                typeof player.playVideo === 'function',
+                                typeof player.pauseVideo === 'function');
                             updatePlayerInfo();
                         }}
 
                         function onPlayerStateChange(event) {{
-                            if (typeof bridge === 'undefined') {{
+                            if (typeof {BRIDGE_NAME} === 'undefined') {{
                                 console.error('Bridge not available in state change');
                                 return;
                             }}
                             console.log('Player state changed:', event.data);
-                            bridge.notifyState(event.data);
+                            {BRIDGE_NAME}.notifyState(event.data);
                             updatePlayerInfo();
                         }}
 
                         function updatePlayerInfo() {{
-                            if (typeof bridge === 'undefined') {{
+                            if (typeof {BRIDGE_NAME} === 'undefined') {{
                                 console.error('Bridge not available in updatePlayerInfo');
                                 return;
                             }}
@@ -145,36 +131,64 @@ public class TestViewModel : ViewModelBase
                                 let currentTime = player.getCurrentTime();
                                 let duration = player.getDuration();
                                 console.log('Updating player info:', currentTime, duration);
-                                bridge.notifyTime(currentTime, duration);
+                                {BRIDGE_NAME}.notifyTime(currentTime, duration);
                             }}
                         }}
 
                         // Update time every second when playing
                         setInterval(function() {{
-                            if (typeof bridge !== 'undefined') {{
+                            if (typeof {BRIDGE_NAME} !== 'undefined') {{
                                 updatePlayerInfo();
                             }}
                         }}, 1000);
 
-                        function playVideo() {{
-                            player.playVideo();
-                        }}
+                        window.playVideo = function() {{
+                            console.log('window.playVideo called');
+                            if (player && typeof player.playVideo === 'function') {{
+                                player.playVideo();
+                                return true;
+                            }} else {{
+                                console.error('Player not ready for playVideo');
+                                return false;
+                            }}
+                        }};
 
-                        function pauseVideo() {{
-                            player.pauseVideo();
-                        }}
+                        window.pauseVideo = function() {{
+                            console.log('window.pauseVideo called');
+                            if (player && typeof player.pauseVideo === 'function') {{
+                                player.pauseVideo();
+                                return true;
+                            }} else {{
+                                console.error('Player not ready for pauseVideo');
+                                return false;
+                            }}
+                        }};
 
-                        function stopVideo() {{
-                            player.stopVideo();
-                        }}
+                        window.stopVideo = function() {{
+                            console.log('window.stopVideo called');
+                            if (player && typeof player.stopVideo === 'function') {{
+                                player.stopVideo();
+                                return true;
+                            }} else {{
+                                console.error('Player not ready for stopVideo');
+                                return false;
+                            }}
+                        }};
 
-                        function seekTo(seconds) {{
-                            player.seekTo(seconds, true);
-                        }}
+                        window.seekTo = function(seconds) {{
+                            console.log('window.seekTo called with:', seconds);
+                            if (player && typeof player.seekTo === 'function') {{
+                                player.seekTo(seconds, true);
+                                return true;
+                            }} else {{
+                                console.error('Player not ready for seekTo');
+                                return false;
+                            }}
+                        }};
 
                         window.onerror = function(msg, url, line) {{
-                            if (typeof bridge !== 'undefined') {{
-                                bridge.notifyError(msg + ' at line ' + line);
+                            if (typeof {BRIDGE_NAME} !== 'undefined') {{
+                                {BRIDGE_NAME}.notifyError(msg + ' at line ' + line);
                             }}
                             console.error('Error:', msg, 'at line:', line);
                             return false;
@@ -182,11 +196,11 @@ public class TestViewModel : ViewModelBase
                     </script>
                 </body>
                 </html>";
+
         try
         {
             _webView.LoadHtml(htmlContent);
             _webView.ShowDeveloperTools();
-            Console.WriteLine("Content loaded successfully");
         }
         catch (Exception ex)
         {
@@ -194,25 +208,32 @@ public class TestViewModel : ViewModelBase
         }
     }
 
-    private void PlayVideo() => ExecutePlayerCommand("playVideo()");
-    private void PauseVideo() => ExecutePlayerCommand("pauseVideo()");
-    private void StopVideo() => ExecutePlayerCommand("stopVideo()");
-    private void SeekTo(double seconds) => ExecutePlayerCommand($"seekTo({seconds})");
+    private void PlayVideo() => ExecutePlayerCommand("playVideo");
+    private void PauseVideo() => ExecutePlayerCommand("pauseVideo");
+    private void StopVideo() => ExecutePlayerCommand("stopVideo");
+    private void SeekTo(double seconds) => ExecutePlayerCommand("seekTo", $"{seconds}");
 
-    private void ExecutePlayerCommand(string command)
+    private void ExecutePlayerCommand(string functionName, string argsString = "")
     {
+        if (_webView == null)
+        {
+            Console.WriteLine($"Error: WebView is null when trying to execute {functionName}");
+            return;
+        }
+
         try
         {
-            _webView?.ExecuteScript(command);
+            _webView.ExecuteScript($"window.{functionName}({argsString});");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error executing command {command}: {ex.Message}");
+            Console.WriteLine($"Error executing {functionName} command: {ex}");
         }
     }
 
     public void HandleStateChange(int state)
     {
+        Console.WriteLine($"HandleStateChange- {state}");
         PlayerState = state switch
         {
             -1 => "Unstarted",

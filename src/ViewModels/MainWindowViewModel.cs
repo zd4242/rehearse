@@ -37,16 +37,17 @@ public class MainWindowViewModel : ViewModelBase
             await LoadSong(song);
         }));
 
-        Disposables.Add(_modalService.ShowModalObservable.Subscribe((Action<object>)(vm =>
+        Disposables.Add(_modalService.ShowModalObservable.Subscribe(vm =>
         {
-            this.ModalViewModel.Content = vm;
-            this.ModalViewModel.IsVisible = true;
-        })));
-        Disposables.Add(_modalService.CloseModalObservable.Subscribe((Action<System.Reactive.Unit>)(_ =>
+            ModalViewModel.Content = vm;
+            ModalViewModel.IsVisible = true;
+        }));
+        
+        Disposables.Add(_modalService.CloseModalObservable.Subscribe(_ =>
         {
-            this.ModalViewModel.Content = null;
-            this.ModalViewModel.IsVisible = false;
-        })));
+            ModalViewModel.Content = null;
+            ModalViewModel.IsVisible = false;
+        }));
     }
 
     private async Task LoadSong(Song song)

@@ -31,9 +31,15 @@
                     Command="{Binding PauseCommand}"/>
             <Button Content="Stop" 
                     Command="{Binding StopCommand}"/>
+            <Button Content="Skip forward" 
+                    Command="{Binding SkipCommand}"/>
             <TextBlock Text="{Binding PlayerState}" 
                       VerticalAlignment="Center"
                       Margin="10,0,0,0"/>
+            <TextBlock Text="{Binding CurrentTime}" 
+                      VerticalAlignment="Center"
+                      Margin="10,0,0,0"/>
+
         </StackPanel>
     </Grid>
 </UserControl>
