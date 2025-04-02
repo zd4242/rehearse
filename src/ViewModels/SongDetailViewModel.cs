@@ -54,7 +54,7 @@ public class SongDetailViewModel : ViewModelBase
         TablatureDisplayViewModel = new TablatureDisplayViewModel(notificationService, loggingService);
         Disposables.Add(TablatureDisplayViewModel);
 
-        VideoPlayerViewModel = new VideoPlayerViewModel(loggingService);
+        VideoPlayerViewModel = new VideoPlayerViewModel(modalService, loggingService);
         Disposables.Add(VideoPlayerViewModel);
 
         _navigateBackSubject = new Subject<Unit>();

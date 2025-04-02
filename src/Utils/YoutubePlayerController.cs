@@ -80,6 +80,7 @@ public class YoutubePlayerController
                         }}
 
                         function onPlayerReady(event) {{
+                            event.target.setVolume(10); // Set volume to 50% when ready
                             updatePlayerInfo();
                         }}
 
@@ -110,31 +111,25 @@ public class YoutubePlayerController
                             }}
                         }}, 1000);
 
+                        // --- Player Control Functions ---
                         window.playVideo = function() {{
-                            if (!player)
-                                return;
-
-                            player.playVideo();
+                            if (player) player.playVideo();
                         }};
 
                         window.pauseVideo = function() {{
-                            if (!player)
-                                return;
-                            
-                            player.pauseVideo();
+                            if (player) player.pauseVideo();
                         }};
 
                         window.stopVideo = function() {{
-                            if (player) {{
-                                player.stopVideo();
-                            }}
+                            if (player) player.stopVideo();
                         }};
 
                         window.seekTo = function(seconds) {{
-                            if (!player)
-                                return;
+                           if (player) player.seekTo(seconds, true);
+                        }};
 
-                            player.seekTo(seconds, true);
+                        window.setVolume = function(volume) {{
+                           if (player) player.setVolume(volume);
                         }};
 
                         window.onerror = function(msg, url, line) {{
@@ -151,7 +146,6 @@ public class YoutubePlayerController
         try
         {
             _webView.LoadHtml(htmlContent);
-            // _webView.ShowDeveloperTools();
         }
         catch (Exception ex)
         {
@@ -189,12 +183,12 @@ public class YoutubePlayerController
         Console.WriteLine($"HandleStateChange- {state}");
         PlayerState = state switch
         {
-            -1 => "Unstarted",
-            0 => "Ended",
-            1 => "Playing",
-            2 => "Paused",
-            3 => "Buffering",
-            5 => "Video Cued",
+            -1 => "Unstarted", // YT.PlayerState.UNSTARTED
+            0 => "Ended",      // YT.PlayerState.ENDED
+            1 => "Playing",    // YT.PlayerState.PLAYING
+            2 => "Paused",     // YT.PlayerState.PAUSED
+            3 => "Buffering",  // YT.PlayerState.BUFFERING
+            5 => "Video Cued", // YT.PlayerState.CUED
             _ => "Unknown"
         };
     }

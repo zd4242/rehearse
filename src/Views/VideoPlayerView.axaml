@@ -10,9 +10,8 @@
     </UserControl.Resources>
 
     <Grid RowDefinitions="*, Auto">
-        <Border Margin="5" Padding="5" Grid.Row="0">
-                <webview:WebView x:Name="webView" Focusable="True" /> 
-                <!-- Address="{Binding Address}" -->
+        <Border Margin="5" Padding="5" Grid.Row="0" IsVisible="{Binding IsWebViewVisible}">
+                <webview:WebView x:Name="webView" Focusable="True" />
         </Border>
         
         <!-- <StackPanel Grid.Row="1" 

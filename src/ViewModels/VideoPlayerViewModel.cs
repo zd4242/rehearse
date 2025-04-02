@@ -1,4 +1,7 @@
+using System.Reactive.Linq;
 using System.Text.RegularExpressions;
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 using SongLibrary.Services.Contracts;
 using WebViewControl;
 
@@ -6,9 +9,13 @@ namespace SongLibrary.ViewModels;
 
 public class VideoPlayerViewModel : ViewModelBase
 {
+    private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
     private YoutubePlayerController? _youtubeVideoController;
     private bool _initialized = false;
+    private bool _isDisposed = false;
+
+    [Reactive] public bool IsWebViewVisible { get; private set; } = true;
 
     private WebView? _webView;
     public WebView? WebView
@@ -37,14 +44,25 @@ public class VideoPlayerViewModel : ViewModelBase
     // public ReactiveCommand<Unit, Unit> SkipForwardCommand { get; }
     // public ReactiveCommand<Unit, Unit> SkipBackwardCommand { get; }
 
-    public VideoPlayerViewModel(ILoggingService loggingService)
+    public VideoPlayerViewModel(IModalService modalService, ILoggingService loggingService)
     {
+        _modalService = modalService;
         _loggingService = loggingService;
+
+        Disposables.Add(
+            _modalService.WhenAnyValue(x => x.IsModalOpen)
+                .ObserveOn(RxApp.MainThreadScheduler) // Ensure updates happen on UI thread
+                .Subscribe(isModalOpen =>
+                {
+                    IsWebViewVisible = !isModalOpen;
+                    _loggingService.Debug($"WebView visibility set to: {IsWebViewVisible}");
+                })
+        );
     }
 
     public void TryInitialize()
     {
-        if (_initialized || WebView == null || string.IsNullOrEmpty(VideoUrl))
+        if (_isDisposed || _initialized || WebView == null || string.IsNullOrEmpty(VideoUrl))
             return;
 
         var videoId = GetYoutubeVideoId(VideoUrl);
@@ -54,9 +72,17 @@ public class VideoPlayerViewModel : ViewModelBase
             return;
         }
 
-        // _youtubeVideoController = new YoutubePlayerController(WebView, videoId); 
-        _youtubeVideoController = new YoutubePlayerController(WebView, "QEJpZjg8GuA");
-        _initialized = true;
+        try
+        {
+            //_youtubeVideoController = new YoutubePlayerController(WebView, videoId);
+            _youtubeVideoController = new YoutubePlayerController(WebView, "QEJpZjg8GuA"); // Using test ID for now
+            _initialized = true;
+            _loggingService.Information($"YoutubePlayerController initialized for video ID: {videoId}");
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Failed to initialize YoutubePlayerController: {ex.Message}", ex);
+        }
     }
 
     private string? GetYoutubeVideoId(string url)
@@ -71,5 +97,42 @@ public class VideoPlayerViewModel : ViewModelBase
             return match.Groups[1].Value;
         }
         return null;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (!_isDisposed)
+        {
+            if (disposing)
+            {
+                // Stop the video playback
+                _youtubeVideoController?.StopVideo();
+
+                // Clear WebView content
+                try
+                {
+                    if (_webView != null)
+                    {
+                        _webView.LoadHtml("<html><body></body></html>");
+                        _loggingService.Debug("WebView content cleared.");
+                    }
+                }
+                catch (ObjectDisposedException ode)
+                {
+                    _loggingService.Warning($"WebView was already disposed during cleanup: {ode.Message}");
+                }
+                catch (Exception ex)
+                {
+                    _loggingService.Error($"Error clearing WebView content during Dispose: {ex.Message}", ex);
+                }
+
+                _youtubeVideoController = null;
+                _webView = null;
+            }
+
+            _isDisposed = true;
+            base.Dispose(disposing);
+            _loggingService.Debug("VideoPlayerViewModel disposed.");
+        }
     }
 }
