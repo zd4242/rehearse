@@ -1,5 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
@@ -9,8 +7,6 @@ using SongLibrary.Services.Contracts;
 using SongLibrary.ViewModels;
 using SongLibrary.Views;
 using SongLibrary.ViewModels.Components;
-using System;
-using System.Reactive.Linq;
 using Avalonia.Interactivity;
 
 namespace SongLibrary;
@@ -43,6 +39,12 @@ public partial class App : Application
         services.AddTransient<SongDetailViewModel>();
         services.AddTransient<AddSongModalViewModel>();
         services.AddSingleton<NotificationOverlayViewModel>();
+
+        // child VMs
+        services.AddTransient<TablatureDisplayViewModel>();
+        services.AddTransient<VideoPlayerViewModel>();
+        services.AddTransient<Func<TablatureDisplayViewModel>>(sp => sp.GetRequiredService<TablatureDisplayViewModel>);
+        services.AddTransient<Func<VideoPlayerViewModel>>(sp => sp.GetRequiredService<VideoPlayerViewModel>);
 
         _serviceProvider = services.BuildServiceProvider();
     }

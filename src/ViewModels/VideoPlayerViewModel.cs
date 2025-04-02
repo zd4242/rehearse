@@ -11,7 +11,7 @@ public class VideoPlayerViewModel : ViewModelBase
 {
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
-    private YoutubePlayerController? _youtubeVideoController;
+    private YoutubePlayerController? _youtubePlayerController;
     private bool _initialized = false;
     private bool _isDisposed = false;
 
@@ -74,8 +74,8 @@ public class VideoPlayerViewModel : ViewModelBase
 
         try
         {
-            //_youtubeVideoController = new YoutubePlayerController(WebView, videoId);
-            _youtubeVideoController = new YoutubePlayerController(WebView, "QEJpZjg8GuA"); // Using test ID for now
+            //_youtubePlayerController = new YoutubePlayerController(WebView, videoId);
+            _youtubePlayerController = new YoutubePlayerController(WebView, "QEJpZjg8GuA"); // Using test ID for now
             _initialized = true;
             _loggingService.Information($"YoutubePlayerController initialized for video ID: {videoId}");
         }
@@ -106,7 +106,7 @@ public class VideoPlayerViewModel : ViewModelBase
             if (disposing)
             {
                 // Stop the video playback
-                _youtubeVideoController?.StopVideo();
+                _youtubePlayerController?.StopVideo();
 
                 // Clear WebView content
                 try
@@ -126,7 +126,7 @@ public class VideoPlayerViewModel : ViewModelBase
                     _loggingService.Error($"Error clearing WebView content during Dispose: {ex.Message}", ex);
                 }
 
-                _youtubeVideoController = null;
+                _youtubePlayerController = null;
                 _webView = null;
             }
 

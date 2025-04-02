@@ -43,7 +43,9 @@ public class SongDetailViewModel : ViewModelBase
         ISongDataService songDataService,
         INotificationService notificationService,
         ILoggingService loggingService,
-        IModalService modalService)
+        IModalService modalService,
+        Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
+        Func<VideoPlayerViewModel> videoPlayerVmFactory)
     {
         _imageStorageService = imageStorageService;
         _songDataService = songDataService;
@@ -51,10 +53,10 @@ public class SongDetailViewModel : ViewModelBase
         _loggingService = loggingService;
         _modalService = modalService;
 
-        TablatureDisplayViewModel = new TablatureDisplayViewModel(notificationService, loggingService);
+        TablatureDisplayViewModel = tablatureDisplayVmFactory();
         Disposables.Add(TablatureDisplayViewModel);
 
-        VideoPlayerViewModel = new VideoPlayerViewModel(modalService, loggingService);
+        VideoPlayerViewModel = videoPlayerVmFactory();
         Disposables.Add(VideoPlayerViewModel);
 
         _navigateBackSubject = new Subject<Unit>();
