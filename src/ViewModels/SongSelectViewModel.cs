@@ -67,22 +67,18 @@ public class SongSelectViewModel : ViewModelBase
     public ICommand ClearSearchCommand { get; }
     public ICommand ToggleViewCommand { get; }
 
-
     private Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
 
     private readonly ISongDataService _songDataService;
-    private readonly IImageStorageService _imageStorageService;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
 
-
-    public SongSelectViewModel(ISongDataService songDataService, IImageStorageService imageStorageService,
-        INotificationService notificationService, ILoggingService loggingService, IModalService modalService)
+    public SongSelectViewModel(ISongDataService songDataService, INotificationService notificationService,
+        ILoggingService loggingService, IModalService modalService)
     {
         _songDataService = songDataService;
-        _imageStorageService = imageStorageService;
         _notificationService = notificationService;
         _loggingService = loggingService;
         _modalService = modalService;
@@ -249,7 +245,7 @@ public class SongSelectViewModel : ViewModelBase
     private EditSongModalViewModel CreateEditSongViewModel(Song song)
     {
         var editSongVM = new EditSongModalViewModel(song);
-        editSongVM.CancelCommand = ReactiveCommand.Create(() => _modalService.CloseModal());
+        editSongVM.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
         editSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try
