@@ -1,5 +1,4 @@
 ﻿using System.Reactive.Disposables;
-using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
@@ -15,16 +14,18 @@ public class MainWindowViewModel : ViewModelBase
     [Reactive] public ModalViewModel ModalViewModel { get; set; }
 
     private readonly SongSelectViewModel _songSelectViewModel;
-    private readonly IServiceProvider _serviceProvider;
+    private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
     private readonly IModalService _modalService;
 
-    public MainWindowViewModel(SongSelectViewModel songSelectViewModel, IServiceProvider serviceProvider,
-        NotificationOverlayViewModel notificationOverlay, IModalService modalService)
+    public MainWindowViewModel(
+        Func<SongSelectViewModel> songSelectViewModelFactory,
+        Func<SongDetailViewModel> songDetailViewModelFactory,
+        NotificationOverlayViewModel notificationOverlay,
+        IModalService modalService)
     {
-        _songSelectViewModel = songSelectViewModel;
-        _serviceProvider = serviceProvider;
+        _songSelectViewModel = songSelectViewModelFactory();
         _modalService = modalService;
-
+        _songDetailViewModelFactory = songDetailViewModelFactory;
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;
 
@@ -46,7 +47,7 @@ public class MainWindowViewModel : ViewModelBase
 
     private void LoadSong(Song song)
     {
-        var songDetailVM = _serviceProvider.GetRequiredService<SongDetailViewModel>();
+        var songDetailVM = _songDetailViewModelFactory();
 
         songDetailVM.NavigateBack.Subscribe(_ =>
         {

@@ -36,11 +36,12 @@ public partial class App : Application
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<SongSelectViewModel>();
+        services.AddTransient<Func<SongSelectViewModel>>(sp => sp.GetRequiredService<SongSelectViewModel>);
         services.AddTransient<SongDetailViewModel>();
+        services.AddTransient<Func<SongDetailViewModel>>(sp => sp.GetRequiredService<SongDetailViewModel>);
         services.AddTransient<AddSongModalViewModel>();
         services.AddSingleton<NotificationOverlayViewModel>();
-
-        // child VMs
+        
         services.AddTransient<TablatureDisplayViewModel>();
         services.AddTransient<VideoPlayerViewModel>();
         services.AddTransient<Func<TablatureDisplayViewModel>>(sp => sp.GetRequiredService<TablatureDisplayViewModel>);
