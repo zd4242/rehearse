@@ -1,3 +1,4 @@
+using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Text.RegularExpressions;
 using ReactiveUI;
@@ -11,33 +12,18 @@ public class VideoPlayerViewModel : ViewModelBase
 {
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
-    private YoutubePlayerController? _youtubePlayerController;
-    private bool _initialized = false;
+    private bool _isInitializing = false;
     private bool _isDisposed = false;
 
+    [Reactive] public WebView? WebView { get; set; }
+    [Reactive] private YoutubePlayerController? YoutubePlayerController { get; set; }
+    [Reactive] public string? VideoUrl { get; set; }
     [Reactive] public bool IsWebViewVisible { get; private set; } = true;
 
-    private WebView? _webView;
-    public WebView? WebView
-    {
-        get => _webView;
-        set
-        {
-            _webView = value;
-            TryInitialize();
-        }
-    }
-
-    public string? _videoUrl;
-    public string? VideoUrl
-    {
-        get => _videoUrl;
-        set
-        {
-            _videoUrl = value;
-            TryInitialize();
-        }
-    }
+    [Reactive] public double CurrentTime { get; private set; }
+    [Reactive] public double Duration { get; private set; }
+    [Reactive] public string? PlayerState { get; private set; }
+    [Reactive] public bool IsPlaying { get; private set; } // Derived state for convenience
 
     // Commands
     // public ReactiveCommand<Unit, Unit> PlayPauseCommand { get; }
@@ -49,39 +35,83 @@ public class VideoPlayerViewModel : ViewModelBase
         _modalService = modalService;
         _loggingService = loggingService;
 
-        Disposables.Add(
-            _modalService.WhenAnyValue(x => x.IsModalOpen)
-                .ObserveOn(RxApp.MainThreadScheduler) // Ensure updates happen on UI thread
-                .Subscribe(isModalOpen =>
-                {
-                    IsWebViewVisible = !isModalOpen;
-                    _loggingService.Debug($"WebView visibility set to: {IsWebViewVisible}");
-                })
-        );
+        _modalService.WhenAnyValue(x => x.IsModalOpen)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(isModalOpen => IsWebViewVisible = !isModalOpen)
+            .DisposeWith(Disposables);
+
+        // Call `InitializeVideoPlayer` when we have both the WebView component and the video URL
+        this.WhenAnyValue(x => x.WebView, x => x.VideoUrl)
+            .Where(tuple => tuple.Item1 != null && !string.IsNullOrWhiteSpace(tuple.Item2))
+            .Take(1) // Only initialize once
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(tuple => InitializeVideoPlayer(tuple.Item1!, tuple.Item2!)) // Non-null asserted due to Where filter
+            .DisposeWith(Disposables);
+
+        // Synchronize viewmodel's properties with the youtube player controller
+        this.WhenAnyValue(x => x.YoutubePlayerController)
+            .WhereNotNull()
+            .Subscribe(controller =>
+            {
+                _loggingService.Debug("YoutubePlayerController detected. Setting up bindings.");
+
+                controller.WhenAnyValue(x => x.CurrentTime)
+                          .ObserveOn(RxApp.MainThreadScheduler)
+                          .BindTo(this, vm => vm.CurrentTime)
+                          .DisposeWith(Disposables);
+
+                controller.WhenAnyValue(x => x.Duration)
+                          .ObserveOn(RxApp.MainThreadScheduler)
+                          .BindTo(this, vm => vm.Duration)
+                          .DisposeWith(Disposables);
+
+                controller.WhenAnyValue(x => x.PlayerState)
+                          .ObserveOn(RxApp.MainThreadScheduler)
+                          .Do(state => _loggingService.Information($"Player state changed: {state}")) // Add logging (remove later?)
+                          .BindTo(this, vm => vm.PlayerState)
+                          .DisposeWith(Disposables);
+
+                // Derived state
+                controller.WhenAnyValue(x => x.PlayerState)
+                          .Select(state => state == "Playing")
+                          .ObserveOn(RxApp.MainThreadScheduler)
+                          .BindTo(this, vm => vm.IsPlaying)
+                          .DisposeWith(Disposables);
+            })
+            .DisposeWith(Disposables);
     }
 
-    public void TryInitialize()
+    private void InitializeVideoPlayer(WebView webView, string videoUrl)
     {
-        if (_isDisposed || _initialized || WebView == null || string.IsNullOrEmpty(VideoUrl))
-            return;
+        if (_isInitializing || YoutubePlayerController != null)
+            return; // Already initialized or initializing
 
-        var videoId = GetYoutubeVideoId(VideoUrl);
+        _isInitializing = true;
+
+        var videoId = GetYoutubeVideoId(videoUrl);
         if (string.IsNullOrWhiteSpace(videoId))
         {
-            _loggingService.Warning("Couldn't find youtube video ID from given video URL.");
+            _loggingService.Warning($"Couldn't find youtube video ID from URL: {videoUrl}");
+            _isInitializing = false;
             return;
         }
 
         try
         {
-            //_youtubePlayerController = new YoutubePlayerController(WebView, videoId);
-            _youtubePlayerController = new YoutubePlayerController(WebView, "QEJpZjg8GuA"); // Using test ID for now
-            _initialized = true;
-            _loggingService.Information($"YoutubePlayerController initialized for video ID: {videoId}");
+            videoId = "QEJpZjg8GuA"; // TODO: Use test ID for now, remove latter
+
+            YoutubePlayerController = new YoutubePlayerController(webView, videoId);
+
+            _loggingService.Information($"YoutubePlayerController assigned for video ID: {videoId}");
         }
         catch (Exception ex)
         {
             _loggingService.Error($"Failed to initialize YoutubePlayerController: {ex.Message}", ex);
+            YoutubePlayerController = null; // Ensure it's null on failure
+        }
+        finally
+        {
+            _isInitializing = false;
         }
     }
 
@@ -92,10 +122,9 @@ public class VideoPlayerViewModel : ViewModelBase
         var regex = new Regex(pattern, RegexOptions.Compiled);
         var match = regex.Match(url);
 
-        if (match.Success)
-        {
+        if (match.Success && match.Groups.Count > 1)
             return match.Groups[1].Value;
-        }
+
         return null;
     }
 
@@ -106,15 +135,15 @@ public class VideoPlayerViewModel : ViewModelBase
             if (disposing)
             {
                 // Stop the video playback
-                _youtubePlayerController?.StopVideo();
+                YoutubePlayerController?.StopVideo();
 
-                // Clear WebView content
+                // Clear WebView content (didn't seem to do this manually)
                 try
                 {
-                    if (_webView != null)
+                    if (WebView != null)
                     {
-                        _webView.LoadHtml("<html><body></body></html>");
-                        _loggingService.Debug("WebView content cleared.");
+                        WebView.LoadHtml(string.Empty);
+                        _loggingService.Debug("WebView reference exists during ViewModel dispose.");
                     }
                 }
                 catch (ObjectDisposedException ode)
@@ -126,8 +155,8 @@ public class VideoPlayerViewModel : ViewModelBase
                     _loggingService.Error($"Error clearing WebView content during Dispose: {ex.Message}", ex);
                 }
 
-                _youtubePlayerController = null;
-                _webView = null;
+                YoutubePlayerController = null;
+                WebView = null;
             }
 
             _isDisposed = true;

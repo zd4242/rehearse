@@ -7,6 +7,7 @@ using System.Windows.Input;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using ReactiveUI.Fody.Helpers;
+using System.Reactive.Disposables;
 
 namespace SongLibrary.ViewModels;
 
@@ -54,13 +55,13 @@ public class SongDetailViewModel : ViewModelBase
         _modalService = modalService;
 
         TablatureDisplayViewModel = tablatureDisplayVmFactory();
-        Disposables.Add(TablatureDisplayViewModel);
+        TablatureDisplayViewModel.DisposeWith(Disposables);
 
         VideoPlayerViewModel = videoPlayerVmFactory();
-        Disposables.Add(VideoPlayerViewModel);
+        VideoPlayerViewModel.DisposeWith(Disposables);
 
         _navigateBackSubject = new Subject<Unit>();
-        Disposables.Add(_navigateBackSubject);
+        _navigateBackSubject.DisposeWith(Disposables);
         NavigateBackCommand = ReactiveCommand.Create(() =>
         {
             _navigateBackSubject.OnNext(Unit.Default);
@@ -87,7 +88,7 @@ public class SongDetailViewModel : ViewModelBase
         });
 
         // Subscribe to all TablatureDisplay events
-        Disposables.Add(TablatureDisplayViewModel.ImageReordered.Subscribe(async args =>
+        TablatureDisplayViewModel.ImageReordered.Subscribe(async args =>
         {
             if (_currentSong != null)
             {
@@ -96,9 +97,9 @@ public class SongDetailViewModel : ViewModelBase
                 _currentSong.ImageIds.Insert(args.NewIndex, imageId);
                 await _songDataService.SaveSongAsync(_currentSong);
             }
-        }));
+        }).DisposeWith(Disposables);
 
-        Disposables.Add(TablatureDisplayViewModel.ImageDeleted.Subscribe(async args =>
+        TablatureDisplayViewModel.ImageDeleted.Subscribe(async args =>
         {
             if (_currentSong != null)
             {
@@ -106,9 +107,9 @@ public class SongDetailViewModel : ViewModelBase
                 await _songDataService.SaveSongAsync(_currentSong);
                 _imageStorageService.DeleteImage(args.ImageId, "png");
             }
-        }));
+        }).DisposeWith(Disposables);
 
-        Disposables.Add(TablatureDisplayViewModel.ImageAddRequested.Subscribe(async args =>
+        TablatureDisplayViewModel.ImageAddRequested.Subscribe(async args =>
         {
             if (_currentSong == null)
                 return;
@@ -135,7 +136,7 @@ public class SongDetailViewModel : ViewModelBase
                 loggingService.Error("Failed to add new image", ex);
                 notificationService.ShowError("Failed to add image. Please try again.");
             }
-        }));
+        }).DisposeWith(Disposables);
     }
 
     public void LoadSong(Song song)

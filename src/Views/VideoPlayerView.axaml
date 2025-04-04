@@ -14,24 +14,24 @@
                 <webview:WebView x:Name="webView" Focusable="True" />
         </Border>
         
-        <!-- <StackPanel Grid.Row="1" 
+        <StackPanel Grid.Row="1" 
                     Orientation="Horizontal" 
                     Spacing="10" 
                     Margin="10">
-            <Button Content="Play" 
-                    Command="{Binding PlayCommand}"/>
-            <Button Content="Pause" 
-                    Command="{Binding PauseCommand}"/>
-            <Button Content="Stop" 
-                    Command="{Binding StopCommand}"/>
-            <Button Content="Skip forward" 
-                    Command="{Binding SkipCommand}"/>
+            <Button Content="Play"/>
+                <!-- Command="{Binding PlayCommand}"/> -->
+            <Button Content="Pause"/>
+                <!-- Command="{Binding PauseCommand}"/> -->
+            <Button Content="Stop"/>
+                <!-- Command="{Binding StopCommand}"/> -->
+            <Button Content="Skip forward"/>
+                <!-- Command="{Binding SkipCommand}"/> -->
             <TextBlock Text="{Binding PlayerState}" 
                       VerticalAlignment="Center"
                       Margin="10,0,0,0"/>
             <TextBlock Text="{Binding CurrentTime}" 
                       VerticalAlignment="Center"
                       Margin="10,0,0,0"/>
-        </StackPanel> -->
+        </StackPanel>
     </Grid>
 </UserControl>
