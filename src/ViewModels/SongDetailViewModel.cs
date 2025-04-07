@@ -149,11 +149,14 @@ public class SongDetailViewModel : ViewModelBase
         HasInitialized = false;
         IsNotesVisible = false;
 
+        // VideoPlayer VM
+        VideoPlayerViewModel.Song = song;
         if (!string.IsNullOrEmpty(song.YouTubeUrl))
         {
             VideoPlayerViewModel.VideoUrl = song.YouTubeUrl;
         }
 
+        // Tablature VM
         var images = song.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png")));
         TablatureDisplayViewModel.LoadImages(images);
     }

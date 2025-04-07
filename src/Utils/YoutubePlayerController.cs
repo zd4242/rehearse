@@ -1,10 +1,10 @@
+using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Utils;
 using WebViewControl;
 
-namespace SongLibrary.ViewModels;
+namespace SongLibrary.Utils;
 
-public class YoutubePlayerController
+public class YoutubePlayerController : ReactiveObject
 {
     private const string BRIDGE_NAME = "bridge";
 
@@ -15,6 +15,7 @@ public class YoutubePlayerController
     [Reactive] public double CurrentTime { get; set; }
     [Reactive] public double Duration { get; set; }
     [Reactive] public string? PlayerState { get; set; }
+    [Reactive] public bool IsPlayerReady { get; set; }
 
     public YoutubePlayerController(WebView webView, string videoId)
     {
@@ -25,7 +26,7 @@ public class YoutubePlayerController
         _webView.RegisterJavascriptObject(BRIDGE_NAME, new JavascriptBridge(this));
 
         // Wait a bit for the bridge to be ready before loading content
-        Task.Delay(200).ContinueWith(_ => LoadContent());
+        Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     public void LoadContent()
@@ -37,6 +38,7 @@ public class YoutubePlayerController
                     <style>
                         body {{ margin: 0; overflow: hidden; }}
                         #player {{ width: 100%; height: 100vh; }}
+                    }}
                     </style>
                 </head>
                 <body>
@@ -74,21 +76,31 @@ public class YoutubePlayerController
                                 }},
                                 playerVars: {{
                                     'controls': 1,
-                                    'rel': 0
+                                    'enablejsapi': 1,
                                 }}
                             }});
                         }}
 
                         function onPlayerReady(event) {{
-                            event.target.setVolume(10); // Set volume to 50% when ready
-                            updatePlayerInfo();
+                            {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyPlayerReady)}();
+
+                            event.target.setVolume(0); 
+                            event.target.playVideo();
+
+                            // // get past the thumbnail- play for a short period
+                            // setTimeout(function() {{
+                            //     event.target.pauseVideo();
+                            //     event.target.setVolume(10); 
+                            // }}, 250);
+                            
+                            updatePlayerInfo();                         
                         }}
 
                         function onPlayerStateChange(event) {{
                             if (typeof {BRIDGE_NAME} === 'undefined')
                                 return;
 
-                            {BRIDGE_NAME}.notifyState(event.data);
+                            {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyState)}(event.data);
                             updatePlayerInfo();
                         }}
 
@@ -100,7 +112,7 @@ public class YoutubePlayerController
                                 let currentTime = player.getCurrentTime();
                                 let duration = player.getDuration();
                             
-                                {BRIDGE_NAME}.notifyTime(currentTime, duration);
+                                {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyTime)}(currentTime, duration);
                             }}
                         }}
 
@@ -134,7 +146,7 @@ public class YoutubePlayerController
 
                         window.onerror = function(msg, url, line) {{
                             if (typeof {BRIDGE_NAME} !== 'undefined') {{
-                                {BRIDGE_NAME}.notifyError(msg + ' at line ' + line);
+                                {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyError)}(msg + ' at line ' + line);
                             }}
                             
                             return false;
@@ -145,6 +157,7 @@ public class YoutubePlayerController
 
         try
         {
+            // _webView.ShowDeveloperTools();
             _webView.LoadHtml(htmlContent);
         }
         catch (Exception ex)
@@ -178,9 +191,15 @@ public class YoutubePlayerController
         }
     }
 
+    public void HandlePlayerReady()
+    {
+        // System.Console.WriteLine("controller handle ready");
+        IsPlayerReady = true;
+    }
+
     public void HandleStateChange(int state)
     {
-        Console.WriteLine($"HandleStateChange- {state}");
+        // Console.WriteLine($"HandleStateChange- {state}");
         PlayerState = state switch
         {
             -1 => "Unstarted", // YT.PlayerState.UNSTARTED

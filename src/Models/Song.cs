@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using ReactiveUI;
 
@@ -6,12 +7,12 @@ namespace SongLibrary.Models;
 public class Song : ReactiveObject
 {
     private Guid _id;
-    public Guid Id 
+    public Guid Id
     {
         get => _id;
         init => _id = value;
     }
-    
+
     private string _title = string.Empty;
     public required string Title
     {
@@ -72,9 +73,12 @@ public class Song : ReactiveObject
     {
         _id = Guid.NewGuid(); // will get overwritten by value from json deserialization
     }
+
+    public IList<LoopSection> LoopSections { get; set; } = [
+        new LoopSection { Name = "1!!", StartTime = TimeSpan.FromSeconds(25), EndTime = TimeSpan.FromSeconds(30) }
+    ];
 }
 
-// public List<LoopSection> LoopSections { get; set; } = new List<LoopSection>();
 // public List<TablatureSection> TablatureSections { get; set; } = new List<TablatureSection>();
 
 // public class LoopSection

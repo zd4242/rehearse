@@ -2,23 +2,23 @@ using SongLibrary.ViewModels;
 
 namespace SongLibrary.Utils;
 
-public class JavascriptBridge(YoutubePlayerController viewModel)
+public class JavascriptBridge(YoutubePlayerController controller)
 {
     public void notifyState(int state)
     {
-        viewModel?.HandleStateChange(state);
+        controller?.HandleStateChange(state);
     }
 
     public void notifyTime(double time, double duration)
     {
-        Console.WriteLine($"notifyTime called with time: {time}, duration: {duration}");
-
-        viewModel.CurrentTime = time;
-        viewModel.Duration = duration;
+        controller.CurrentTime = time;
+        controller.Duration = duration;
     }
 
     public void notifyError(string error)
     {
         Console.WriteLine($"notifyError called with: {error}");
     }
+
+    public void notifyPlayerReady() => controller.HandlePlayerReady();
 }

@@ -1,9 +1,13 @@
+using System.Collections.ObjectModel;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Text.RegularExpressions;
+using System.Windows.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
+using SongLibrary.Utils;
 using WebViewControl;
 
 namespace SongLibrary.ViewModels;
@@ -17,27 +21,53 @@ public class VideoPlayerViewModel : ViewModelBase
 
     [Reactive] public WebView? WebView { get; set; }
     [Reactive] private YoutubePlayerController? YoutubePlayerController { get; set; }
+    [Reactive] public Song? Song { get; set; }
+    [Reactive] public LoopSection? ActiveLoopSection { get; set; }
+    [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; }
     [Reactive] public string? VideoUrl { get; set; }
-    [Reactive] public bool IsWebViewVisible { get; private set; } = true;
 
     [Reactive] public double CurrentTime { get; private set; }
     [Reactive] public double Duration { get; private set; }
     [Reactive] public string? PlayerState { get; private set; }
-    [Reactive] public bool IsPlaying { get; private set; } // Derived state for convenience
 
-    // Commands
-    // public ReactiveCommand<Unit, Unit> PlayPauseCommand { get; }
-    // public ReactiveCommand<Unit, Unit> SkipForwardCommand { get; }
-    // public ReactiveCommand<Unit, Unit> SkipBackwardCommand { get; }
+    [Reactive] public bool ModalOpen { get; private set; } = false;
+    [Reactive] public bool IsPlayerLoading { get; private set; } = true;
+    [Reactive] public bool ShowVideoPlayer { get; private set; }
+    [Reactive] public bool IsPlaying { get; private set; }
+    [Reactive] public bool LoopingActive { get; private set; }
+
+    public ICommand PlayVideoCommand { get; private set; }
+    public ICommand PauseVideoCommand { get; private set; }
+    public ICommand ToggleLoopCommand { get; private set; }
 
     public VideoPlayerViewModel(IModalService modalService, ILoggingService loggingService)
     {
         _modalService = modalService;
         _loggingService = loggingService;
 
+        PlayVideoCommand = ReactiveCommand.Create(() =>
+        {
+
+        });
+
+        PauseVideoCommand = ReactiveCommand.Create(() =>
+        {
+
+        });
+
+        ToggleLoopCommand = ReactiveCommand.Create(() =>
+        {
+            LoopingActive = !LoopingActive;
+        });
+
+        SetUpObservables();
+    }
+
+    private void SetUpObservables()
+    {
         _modalService.WhenAnyValue(x => x.IsModalOpen)
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(isModalOpen => IsWebViewVisible = !isModalOpen)
+            .BindTo(this, vm => vm.ModalOpen)
             .DisposeWith(Disposables);
 
         // Call `InitializeVideoPlayer` when we have both the WebView component and the video URL
@@ -46,6 +76,24 @@ public class VideoPlayerViewModel : ViewModelBase
             .Take(1) // Only initialize once
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(tuple => InitializeVideoPlayer(tuple.Item1!, tuple.Item2!)) // Non-null asserted due to Where filter
+            .DisposeWith(Disposables);
+
+        // Update when video player should be visible
+        this.WhenAnyValue(x => x.IsPlayerLoading, x => x.ModalOpen)
+            .Select(tuple => !tuple.Item1 && !tuple.Item2) // (!IsLoading && IsVisible)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(x => ShowVideoPlayer = x)
+            .DisposeWith(Disposables);
+
+        // Set loop sections when song is set
+        this.WhenAnyValue(x => x.Song)
+            .WhereNotNull()
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(song =>
+            {
+                LoopSections = new ObservableCollection<LoopSection>(song.LoopSections);
+                ActiveLoopSection = LoopSections.FirstOrDefault();
+            })
             .DisposeWith(Disposables);
 
         // Synchronize viewmodel's properties with the youtube player controller
@@ -77,6 +125,34 @@ public class VideoPlayerViewModel : ViewModelBase
                           .ObserveOn(RxApp.MainThreadScheduler)
                           .BindTo(this, vm => vm.IsPlaying)
                           .DisposeWith(Disposables);
+
+                controller.WhenAnyValue(x => x.IsPlayerReady)
+                    .Where(isReady => isReady) // Only react when it becomes true
+                    .Take(1) // Only need the first true signal per controller instance
+                    .ObserveOn(RxApp.MainThreadScheduler)
+                    .Subscribe(_ =>
+                    {
+                        _loggingService.Information("Youtube Player Controller reported IsPlayerReady = true.");
+                        IsPlayerLoading = false; // <-- Hide loading indicator
+                    })
+                    .DisposeWith(Disposables);
+
+            })
+            .DisposeWith(Disposables);
+
+        // Handle looping logic
+        this.WhenAnyValue(x => x.CurrentTime, x => x.LoopingActive, x => x.ActiveLoopSection)
+            .Where(tuple => tuple.Item2 && tuple.Item3 != null) // Only when looping is active and we have an active loop section
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(tuple =>
+            {
+                var (currentTime, _, activeLoopSection) = tuple;
+
+                if (currentTime > activeLoopSection?.EndTime.TotalSeconds || currentTime < activeLoopSection?.StartTime.TotalSeconds)
+                {
+                    _loggingService.Debug($"Looping back to start time: {activeLoopSection.StartTime.TotalSeconds}");
+                    YoutubePlayerController?.SeekTo(activeLoopSection.StartTime.TotalSeconds);
+                }
             })
             .DisposeWith(Disposables);
     }
@@ -97,6 +173,7 @@ public class VideoPlayerViewModel : ViewModelBase
         }
 
         try
+
         {
             videoId = "QEJpZjg8GuA"; // TODO: Use test ID for now, remove latter
 

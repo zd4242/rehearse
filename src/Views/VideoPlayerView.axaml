@@ -9,8 +9,87 @@
         <converters:BoolToPlayPauseConverter x:Key="PlayPauseConverter"/>
     </UserControl.Resources>
 
+
     <Grid RowDefinitions="*, Auto">
-        <Border Margin="5" Padding="5" Grid.Row="0" IsVisible="{Binding IsWebViewVisible}">
+
+        <!-- === Player Area (Row 0) === -->
+        <Panel Grid.Row="0">
+            <!-- Loading Indicator -->
+            <Border Background="#222" IsVisible="{Binding IsPlayerLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                    <ProgressBar IsIndeterminate="True" Width="150" />
+                    <TextBlock Text="Loading Player..." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- WebView Container -->
+            <!-- Shown when ShowPlayer is true (derived from !IsPlayerLoading && IsWebViewVisible) -->
+            <Border Name="WebViewContainer"
+                    Margin="5" Padding="5"
+                    Background="Black"
+                    IsVisible="{Binding ShowVideoPlayer}">
+                 <!-- Give the WebView reference to the ViewModel -->
+                 <webview:WebView x:Name="webView" Focusable="True" />
+                                  <!-- WebView="{Binding WebView, Mode=OneWayToSource}" -->
+                                  <!-- Initialized="{Binding WebViewInitializedCommand}" -->
+            </Border>
+        </Panel>
+
+
+        <!-- === Controls Area (Row 1) === -->
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    Spacing="10"
+                    Margin="10"
+                    IsEnabled="{Binding !IsPlayerLoading}"> <!-- Disable controls while loading -->
+
+            <!-- Add Commands to Buttons -->
+            <!-- Example using Play/Pause based on IsPlaying -->
+             <!-- <Button Content="{Binding IsPlaying, Converter={StaticResource PlayPauseConverter}}"
+                     Command="{Binding PlayPauseCommand}"
+                     MinWidth="80"/> -->
+            <Button Content="Play" Command="{Binding PlayVideoCommand}"/>
+            <Button Content="Pause" Command="{Binding PauseVideoCommand}"/>
+            <!-- <Button Content="Stop" Command="{Binding StopCommand}"/> -->
+            <!-- <Button Content="<<" Command="{Binding SkipBackwardCommand}"/> -->
+            <!-- <Button Content=">>" Command="{Binding SkipForwardCommand}"/> -->
+
+            <!-- Status Text -->
+            <TextBlock Text="{Binding PlayerState}"
+                       VerticalAlignment="Center"
+                       Margin="10,0,0,0"/>
+            <TextBlock Text="{Binding CurrentTime, StringFormat='{}{0:F0}s'}"
+                       VerticalAlignment="Center"
+                       Margin="10,0,0,0"/>
+            <TextBlock Text="/" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Duration, StringFormat='{}{0:F0}s'}" VerticalAlignment="Center"/>
+
+            
+            <ComboBox ItemsSource="{Binding LoopSections}"
+                    SelectedItem="{Binding ActiveLoopSection}"
+                    IsEnabled="{Binding LoopingActive}"
+                    Width="130">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}"
+                                   VerticalAlignment="Center"
+                                   Margin="10,0,0,0"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <CheckBox IsChecked="{Binding LoopingActive}"
+                    Command="{Binding ToggleLoopCommand}"
+                    VerticalAlignment="Center"
+                    Margin="10,0,0,0"/>
+
+        </StackPanel>
+    </Grid>
+
+
+    <!-- <Grid RowDefinitions="*, Auto">
+
+        <Border Margin="5" Padding="5" Grid.Row="0" IsVisible="{Binding IsWebViewVisible }">
                 <webview:WebView x:Name="webView" Focusable="True" />
         </Border>
         
@@ -19,13 +98,9 @@
                     Spacing="10" 
                     Margin="10">
             <Button Content="Play"/>
-                <!-- Command="{Binding PlayCommand}"/> -->
             <Button Content="Pause"/>
-                <!-- Command="{Binding PauseCommand}"/> -->
             <Button Content="Stop"/>
-                <!-- Command="{Binding StopCommand}"/> -->
             <Button Content="Skip forward"/>
-                <!-- Command="{Binding SkipCommand}"/> -->
             <TextBlock Text="{Binding PlayerState}" 
                       VerticalAlignment="Center"
                       Margin="10,0,0,0"/>
@@ -33,5 +108,5 @@
                       VerticalAlignment="Center"
                       Margin="10,0,0,0"/>
         </StackPanel>
-    </Grid>
+    </Grid> -->
 </UserControl>
