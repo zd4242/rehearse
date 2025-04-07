@@ -23,7 +23,7 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] private YoutubePlayerController? YoutubePlayerController { get; set; }
     [Reactive] public Song? Song { get; set; }
     [Reactive] public LoopSection? ActiveLoopSection { get; set; }
-    [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; }
+    [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
     [Reactive] public string? VideoUrl { get; set; }
 
     [Reactive] public double CurrentTime { get; private set; }
@@ -127,13 +127,13 @@ public class VideoPlayerViewModel : ViewModelBase
                           .DisposeWith(Disposables);
 
                 controller.WhenAnyValue(x => x.IsPlayerReady)
-                    .Where(isReady => isReady) // Only react when it becomes true
+                    .Where(isReady => isReady)
                     .Take(1) // Only need the first true signal per controller instance
                     .ObserveOn(RxApp.MainThreadScheduler)
                     .Subscribe(_ =>
                     {
                         _loggingService.Information("Youtube Player Controller reported IsPlayerReady = true.");
-                        IsPlayerLoading = false; // <-- Hide loading indicator
+                        IsPlayerLoading = false;
                     })
                     .DisposeWith(Disposables);
 

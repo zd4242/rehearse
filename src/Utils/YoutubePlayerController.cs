@@ -77,6 +77,8 @@ public class YoutubePlayerController : ReactiveObject
                                 playerVars: {{
                                     'controls': 1,
                                     'enablejsapi': 1,
+                                    'rel': 0,
+                                    'modestbranding': 1
                                 }}
                             }});
                         }}
