@@ -39,6 +39,8 @@ public class VideoPlayerViewModel : ViewModelBase
     public ICommand PlayVideoCommand { get; private set; }
     public ICommand PauseVideoCommand { get; private set; }
     public ICommand ToggleLoopCommand { get; private set; }
+    public ICommand SkipForwardCommand { get; private set; }
+    public ICommand SkipBackwardCommand { get; private set; }
 
     public VideoPlayerViewModel(IModalService modalService, ILoggingService loggingService)
     {
@@ -47,17 +49,33 @@ public class VideoPlayerViewModel : ViewModelBase
 
         PlayVideoCommand = ReactiveCommand.Create(() =>
         {
-
+            if (YoutubePlayerController != null)
+            {
+                if (IsPlaying)
+                    YoutubePlayerController.PauseVideo();
+                else
+                    YoutubePlayerController.PlayVideo();
+            }
         });
 
         PauseVideoCommand = ReactiveCommand.Create(() =>
         {
-
+            YoutubePlayerController?.PauseVideo();
         });
 
         ToggleLoopCommand = ReactiveCommand.Create(() =>
         {
             LoopingActive = !LoopingActive;
+        });
+
+        SkipForwardCommand = ReactiveCommand.Create(() =>
+        {
+            YoutubePlayerController?.SkipForwards(15);
+        });
+
+        SkipBackwardCommand = ReactiveCommand.Create(() =>
+        {
+            YoutubePlayerController?.SkipBackwards(15);
         });
 
         SetUpObservables();
@@ -85,7 +103,7 @@ public class VideoPlayerViewModel : ViewModelBase
             .Subscribe(x => ShowVideoPlayer = x)
             .DisposeWith(Disposables);
 
-        // Set loop sections when song is set
+        // Instantiate `LoopSections` when song is set
         this.WhenAnyValue(x => x.Song)
             .WhereNotNull()
             .ObserveOn(RxApp.MainThreadScheduler)
@@ -99,45 +117,7 @@ public class VideoPlayerViewModel : ViewModelBase
         // Synchronize viewmodel's properties with the youtube player controller
         this.WhenAnyValue(x => x.YoutubePlayerController)
             .WhereNotNull()
-            .Subscribe(controller =>
-            {
-                _loggingService.Debug("YoutubePlayerController detected. Setting up bindings.");
-
-                controller.WhenAnyValue(x => x.CurrentTime)
-                          .ObserveOn(RxApp.MainThreadScheduler)
-                          .BindTo(this, vm => vm.CurrentTime)
-                          .DisposeWith(Disposables);
-
-                controller.WhenAnyValue(x => x.Duration)
-                          .ObserveOn(RxApp.MainThreadScheduler)
-                          .BindTo(this, vm => vm.Duration)
-                          .DisposeWith(Disposables);
-
-                controller.WhenAnyValue(x => x.PlayerState)
-                          .ObserveOn(RxApp.MainThreadScheduler)
-                          .Do(state => _loggingService.Information($"Player state changed: {state}")) // Add logging (remove later?)
-                          .BindTo(this, vm => vm.PlayerState)
-                          .DisposeWith(Disposables);
-
-                // Derived state
-                controller.WhenAnyValue(x => x.PlayerState)
-                          .Select(state => state == "Playing")
-                          .ObserveOn(RxApp.MainThreadScheduler)
-                          .BindTo(this, vm => vm.IsPlaying)
-                          .DisposeWith(Disposables);
-
-                controller.WhenAnyValue(x => x.IsPlayerReady)
-                    .Where(isReady => isReady)
-                    .Take(1) // Only need the first true signal per controller instance
-                    .ObserveOn(RxApp.MainThreadScheduler)
-                    .Subscribe(_ =>
-                    {
-                        _loggingService.Information("Youtube Player Controller reported IsPlayerReady = true.");
-                        IsPlayerLoading = false;
-                    })
-                    .DisposeWith(Disposables);
-
-            })
+            .Subscribe(BindToYoutubePlayerController)
             .DisposeWith(Disposables);
 
         // Handle looping logic
@@ -153,6 +133,43 @@ public class VideoPlayerViewModel : ViewModelBase
                     _loggingService.Debug($"Looping back to start time: {activeLoopSection.StartTime.TotalSeconds}");
                     YoutubePlayerController?.SeekTo(activeLoopSection.StartTime.TotalSeconds);
                 }
+            })
+            .DisposeWith(Disposables);
+    }
+
+    private void BindToYoutubePlayerController(YoutubePlayerController controller)
+    {
+        controller.WhenAnyValue(x => x.CurrentTime)
+                  .ObserveOn(RxApp.MainThreadScheduler)
+                  .BindTo(this, vm => vm.CurrentTime)
+                  .DisposeWith(Disposables);
+
+        controller.WhenAnyValue(x => x.Duration)
+                  .ObserveOn(RxApp.MainThreadScheduler)
+                  .BindTo(this, vm => vm.Duration)
+                  .DisposeWith(Disposables);
+
+        controller.WhenAnyValue(x => x.PlayerState)
+                  .ObserveOn(RxApp.MainThreadScheduler)
+                  .Do(state => _loggingService.Debug($"Player state changed: {state}")) // Add logging (remove later?)
+                  .BindTo(this, vm => vm.PlayerState)
+                  .DisposeWith(Disposables);
+
+        // Derived state
+        controller.WhenAnyValue(x => x.PlayerState)
+                  .Select(state => state == "Playing")
+                  .ObserveOn(RxApp.MainThreadScheduler)
+                  .BindTo(this, vm => vm.IsPlaying)
+                  .DisposeWith(Disposables);
+
+        controller.WhenAnyValue(x => x.IsPlayerReady)
+            .Where(isReady => isReady)
+            .Take(1) // Only need the first true signal per controller instance
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(_ =>
+            {
+                _loggingService.Information("Youtube Player Controller reported IsPlayerReady = true.");
+                IsPlayerLoading = false;
             })
             .DisposeWith(Disposables);
     }
@@ -173,7 +190,6 @@ public class VideoPlayerViewModel : ViewModelBase
         }
 
         try
-
         {
             videoId = "QEJpZjg8GuA"; // TODO: Use test ID for now, remove latter
 

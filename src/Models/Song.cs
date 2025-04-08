@@ -75,7 +75,8 @@ public class Song : ReactiveObject
     }
 
     public IList<LoopSection> LoopSections { get; set; } = [
-        new LoopSection { Name = "1!!", StartTime = TimeSpan.FromSeconds(25), EndTime = TimeSpan.FromSeconds(30) }
+        new LoopSection { Name = "1!!", StartTime = TimeSpan.FromSeconds(25), EndTime = TimeSpan.FromSeconds(30) },
+        new LoopSection { Name = "section 2", StartTime = TimeSpan.FromSeconds(110), EndTime = TimeSpan.FromSeconds(113) }
     ];
 }
 

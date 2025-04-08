@@ -9,6 +9,27 @@
         <converters:BoolToPlayPauseConverter x:Key="PlayPauseConverter"/>
     </UserControl.Resources>
 
+    <UserControl.Styles>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="#333"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#444"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Button:pointerover">
+            <Setter Property="Background" Value="#444"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#333"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#444"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="CheckBox">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+    </UserControl.Styles>
+
     <Grid RowDefinitions="*, Auto">
 
         <!-- === Player Area (Row 0) === -->
@@ -31,52 +52,88 @@
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
-        <StackPanel Grid.Row="1"
-                    Orientation="Horizontal"
-                    Spacing="10"
-                    Margin="10"
-                    IsEnabled="{Binding !IsPlayerLoading}"> 
+        <Border Grid.Row="1" Background="#222" Padding="10">
+            <StackPanel Orientation="Horizontal"
+                      Spacing="10"
+                      IsEnabled="{Binding !IsPlayerLoading}"> 
 
-            <!-- Add Commands to Buttons -->
-            <!-- Example using Play/Pause based on IsPlaying -->
-             <!-- <Button Content="{Binding IsPlaying, Converter={StaticResource PlayPauseConverter}}"
-                     Command="{Binding PlayPauseCommand}"
-                     MinWidth="80"/> -->
-            <Button Content="Play" Command="{Binding PlayVideoCommand}"/>
-            <Button Content="Pause" Command="{Binding PauseVideoCommand}"/>
-            <!-- <Button Content="Stop" Command="{Binding StopCommand}"/> -->
-            <!-- <Button Content="<<" Command="{Binding SkipBackwardCommand}"/> -->
-            <!-- <Button Content=">>" Command="{Binding SkipForwardCommand}"/> -->
+                <!-- Play/Pause Button -->
+                <Button Command="{Binding PlayVideoCommand}"
+                        MinWidth="40"
+                        Height="40"
+                        Padding="5">
+                    <TextBlock Text="{Binding IsPlaying, Converter={StaticResource PlayPauseConverter}}"
+                             FontSize="16"/>
+                </Button>
 
-            <!-- Status Text -->
-            <TextBlock Text="{Binding PlayerState}"
-                       VerticalAlignment="Center"
-                       Margin="10,0,0,0"/>
-            <TextBlock Text="{Binding CurrentTime, StringFormat='{}{0:F0}s'}"
-                       VerticalAlignment="Center"
-                       Margin="10,0,0,0"/>
-            <TextBlock Text="/" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding Duration, StringFormat='{}{0:F0}s'}" VerticalAlignment="Center"/>
+                <!-- Skip Buttons -->
+                <Button Command="{Binding SkipBackwardCommand}"
+                        MinWidth="40"
+                        Height="40"
+                        Padding="5">
+                    <TextBlock Text="⏮" FontSize="16"/>
+                </Button>
 
-            
-            <ComboBox ItemsSource="{Binding LoopSections}"
-                    SelectedItem="{Binding ActiveLoopSection}"
-                    IsEnabled="{Binding LoopingActive}"
-                    Width="130">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Name}"
-                                   VerticalAlignment="Center"
-                                   Margin="10,0,0,0"/>
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+                <Button Command="{Binding SkipForwardCommand}"
+                        MinWidth="40"
+                        Height="40"
+                        Padding="5">
+                    <TextBlock Text="⏭" FontSize="16"/>
+                </Button>
 
-            <CheckBox IsChecked="{Binding LoopingActive}"
-                    Command="{Binding ToggleLoopCommand}"
-                    VerticalAlignment="Center"
-                    Margin="10,0,0,0"/>
+                <!-- Time Display -->
+                <StackPanel Orientation="Horizontal" 
+                          VerticalAlignment="Center"
+                          Margin="10,0,0,0">
+                    <TextBlock Text="{Binding CurrentTime, StringFormat='{}{0:F0}'}"
+                             Foreground="White"
+                             VerticalAlignment="Center"/>
+                    <TextBlock Text="/" 
+                             Foreground="White"
+                             VerticalAlignment="Center"
+                             Margin="5,0,5,0"/>
+                    <TextBlock Text="{Binding Duration, StringFormat='{}{0:F0}'}"
+                             Foreground="White"
+                             VerticalAlignment="Center"/>
+                    <TextBlock Text="s" 
+                             Foreground="White"
+                             VerticalAlignment="Center"
+                             Margin="5,0,0,0"/>
+                </StackPanel>
 
-        </StackPanel>
+                <!-- Loop Section Controls -->
+                <StackPanel Orientation="Horizontal" 
+                          VerticalAlignment="Center"
+                          Margin="20,0,0,0">
+                    <TextBlock Text="Loop Section:"
+                             Foreground="White"
+                             VerticalAlignment="Center"
+                             Margin="0,0,10,0"/>
+                    <ComboBox ItemsSource="{Binding LoopSections}"
+                            SelectedItem="{Binding ActiveLoopSection}"
+                            Width="130">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}"
+                                         Foreground="White"
+                                         VerticalAlignment="Center"
+                                         Margin="5,0,0,0"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <CheckBox IsChecked="{Binding LoopingActive}"
+                            Command="{Binding ToggleLoopCommand}"
+                            VerticalAlignment="Center"
+                            Margin="10,0,0,0"/>
+                </StackPanel>
+
+                <!-- Status Text -->
+                <TextBlock Text="{Binding PlayerState}"
+                         Foreground="White"
+                         VerticalAlignment="Center"
+                         Margin="20,0,0,0"/>
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>
