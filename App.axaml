@@ -5,6 +5,16 @@
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
+    <Application.Resources>
+        <Color x:Key="SystemAccentColor">#0078D4</Color>
+        <Color x:Key="SystemAccentColorLight1">#1082D9</Color>
+        <Color x:Key="SystemAccentColorLight2">#2089DF</Color>
+        <Color x:Key="SystemAccentColorLight3">#3090E4</Color>
+        <Color x:Key="SystemAccentColorDark1">#006CBF</Color>
+        <Color x:Key="SystemAccentColorDark2">#0060AA</Color>
+        <Color x:Key="SystemAccentColorDark3">#005495</Color>
+    </Application.Resources>
+
     <Application.DataTemplates>
         <local:ViewLocator/>
     </Application.DataTemplates>

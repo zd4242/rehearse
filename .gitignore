@@ -170,7 +170,8 @@ $RECYCLE.BIN/
 #################
 ## VS Code
 #################
-.vscode/
+.vscode/*
+!.vscode/launch.json
 
 #################
 ## Cake

@@ -26,8 +26,8 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
     [Reactive] public string? VideoUrl { get; set; }
 
-    [Reactive] public double CurrentTime { get; private set; }
-    [Reactive] public double Duration { get; private set; }
+    [Reactive] public TimeSpan CurrentTime { get; private set; }
+    [Reactive] public TimeSpan Duration { get; private set; }
     [Reactive] public string? PlayerState { get; private set; }
 
     [Reactive] public bool ModalOpen { get; private set; } = false;
@@ -128,9 +128,9 @@ public class VideoPlayerViewModel : ViewModelBase
             {
                 var (currentTime, _, activeLoopSection) = tuple;
 
-                if (currentTime > activeLoopSection?.EndTime.TotalSeconds || currentTime < activeLoopSection?.StartTime.TotalSeconds)
+                if (currentTime > activeLoopSection?.EndTime || currentTime < activeLoopSection?.StartTime)
                 {
-                    _loggingService.Debug($"Looping back to start time: {activeLoopSection.StartTime.TotalSeconds}");
+                    _loggingService.Debug($"Looping back to start time: {activeLoopSection.StartTime}");
                     YoutubePlayerController?.SeekTo(activeLoopSection.StartTime.TotalSeconds);
                 }
             })
@@ -140,11 +140,13 @@ public class VideoPlayerViewModel : ViewModelBase
     private void BindToYoutubePlayerController(YoutubePlayerController controller)
     {
         controller.WhenAnyValue(x => x.CurrentTime)
+                  .Select(TimeSpan.FromSeconds)
                   .ObserveOn(RxApp.MainThreadScheduler)
                   .BindTo(this, vm => vm.CurrentTime)
                   .DisposeWith(Disposables);
 
         controller.WhenAnyValue(x => x.Duration)
+                  .Select(TimeSpan.FromSeconds)
                   .ObserveOn(RxApp.MainThreadScheduler)
                   .BindTo(this, vm => vm.Duration)
                   .DisposeWith(Disposables);

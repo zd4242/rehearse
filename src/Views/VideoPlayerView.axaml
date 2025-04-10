@@ -6,7 +6,7 @@
              xmlns:webview="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
              x:DataType="vm:VideoPlayerViewModel">
     <UserControl.Resources>
-        <converters:BoolToPlayPauseConverter x:Key="PlayPauseConverter"/>
+        <converters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -27,6 +27,8 @@
         </Style>
         <Style Selector="CheckBox">
             <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
     </UserControl.Styles>
 
@@ -43,12 +45,7 @@
             </Border>
 
             <!-- WebView Container -->
-            <!-- <Border Name="WebViewContainer"
-                    Margin="5" Padding="5"
-                    Background="Black"
-                    IsVisible="{Binding ShowVideoPlayer}"> -->
-                 <webview:WebView x:Name="webView" Focusable="True" />
-            <!-- </Border> -->
+            <webview:WebView x:Name="webView" Focusable="True" />
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
@@ -57,48 +54,48 @@
                       Spacing="10"
                       IsEnabled="{Binding !IsPlayerLoading}"> 
 
+
+                <!-- Skip Back Button -->
+                <Button Command="{Binding SkipBackwardCommand}"
+                        MinWidth="40"
+                        Height="40"
+                        Padding="5">
+                    <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3ZM14,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,14,10Z"
+                        Width="14" Height="14"/>
+                </Button>
+
                 <!-- Play/Pause Button -->
                 <Button Command="{Binding PlayVideoCommand}"
                         MinWidth="40"
                         Height="40"
                         Padding="5">
-                    <TextBlock Text="{Binding IsPlaying, Converter={StaticResource PlayPauseConverter}}"
-                             FontSize="16"/>
+                    <PathIcon Data="{Binding IsPlaying, Converter={StaticResource PlayPauseIconConverter}}"
+                        Width="14" Height="14"/>
                 </Button>
 
-                <!-- Skip Buttons -->
-                <Button Command="{Binding SkipBackwardCommand}"
-                        MinWidth="40"
-                        Height="40"
-                        Padding="5">
-                    <TextBlock Text="⏮" FontSize="16"/>
-                </Button>
-
+                <!-- Skip Forward Button -->
                 <Button Command="{Binding SkipForwardCommand}"
                         MinWidth="40"
                         Height="40"
                         Padding="5">
-                    <TextBlock Text="⏭" FontSize="16"/>
+                    <PathIcon Data="M34,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,34,10ZM15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z" 
+                        Width="14" Height="14"/>
                 </Button>
 
                 <!-- Time Display -->
                 <StackPanel Orientation="Horizontal" 
                           VerticalAlignment="Center"
                           Margin="10,0,0,0">
-                    <TextBlock Text="{Binding CurrentTime, StringFormat='{}{0:F0}'}"
+                    <TextBlock Text="{Binding CurrentTime, StringFormat='{}{0:m\\:ss}'}"
                              Foreground="White"
                              VerticalAlignment="Center"/>
                     <TextBlock Text="/" 
                              Foreground="White"
                              VerticalAlignment="Center"
                              Margin="5,0,5,0"/>
-                    <TextBlock Text="{Binding Duration, StringFormat='{}{0:F0}'}"
+                    <TextBlock Text="{Binding Duration, StringFormat='{}{0:m\\:ss}'}"
                              Foreground="White"
                              VerticalAlignment="Center"/>
-                    <TextBlock Text="s" 
-                             Foreground="White"
-                             VerticalAlignment="Center"
-                             Margin="5,0,0,0"/>
                 </StackPanel>
 
                 <!-- Loop Section Controls -->
@@ -122,7 +119,9 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
 
-                    <CheckBox IsChecked="{Binding LoopingActive}"
+                    <ToggleSwitch OnContent="Enable Looping"
+                            OffContent="Enable Looping"
+                            IsChecked="{Binding LoopingActive}"
                             Command="{Binding ToggleLoopCommand}"
                             VerticalAlignment="Center"
                             Margin="10,0,0,0"/>
