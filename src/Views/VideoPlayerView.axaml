@@ -49,11 +49,10 @@
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
-        <Border Grid.Row="1" Background="#222" Padding="10">
+        <Border Grid.Row="1" Background="#333" Padding="15">
             <StackPanel Orientation="Horizontal"
                       Spacing="10"
                       IsEnabled="{Binding !IsPlayerLoading}"> 
-
 
                 <!-- Skip Back Button -->
                 <Button Command="{Binding SkipBackwardCommand}"
@@ -82,6 +81,46 @@
                         Width="14" Height="14"/>
                 </Button>
 
+                <!-- Loop Controls -->
+                <StackPanel Orientation="Vertical" 
+                          VerticalAlignment="Center"
+                          HorizontalAlignment="Center"
+                          Margin="20,0,0,0"
+                          Spacing="8">
+                    <!-- Loop Enable Section -->
+                    <StackPanel Orientation="Horizontal" 
+                              HorizontalAlignment="Left">
+                        <ToggleSwitch OnContent="Looping Enabled"
+                                    OffContent="Looping Disabled"
+                                    IsChecked="{Binding LoopingActive}"
+                                    Command="{Binding ToggleLoopCommand}"
+                                    VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Loop Section Selector -->
+                    <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Grid.Column="0"
+                                 Text="Section:"
+                                 Foreground="White"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,10,0"/>
+                        <ComboBox Grid.Column="1"
+                                ItemsSource="{Binding LoopSections}"
+                                SelectedItem="{Binding ActiveLoopSection}"
+                                Width="130"
+                                HorizontalAlignment="Left">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"
+                                             Foreground="White"
+                                             VerticalAlignment="Center"
+                                             Margin="5,0,0,0"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+
                 <!-- Time Display -->
                 <StackPanel Orientation="Horizontal" 
                           VerticalAlignment="Center"
@@ -98,33 +137,35 @@
                              VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <!-- Loop Section Controls -->
+                <!-- Playback Speed Controls -->
                 <StackPanel Orientation="Horizontal" 
                           VerticalAlignment="Center"
-                          Margin="20,0,0,0">
-                    <TextBlock Text="Loop Section:"
-                             Foreground="White"
-                             VerticalAlignment="Center"
-                             Margin="0,0,10,0"/>
-                    <ComboBox ItemsSource="{Binding LoopSections}"
-                            SelectedItem="{Binding ActiveLoopSection}"
-                            Width="130">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Name}"
-                                         Foreground="White"
-                                         VerticalAlignment="Center"
-                                         Margin="5,0,0,0"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                          Margin="20,0,0,0"
+                          Spacing="5">
+                    <Button Command="{Binding DecreasePlaybackRateCommand}"
+                            MinWidth="30"
+                            Height="30"
+                            Padding="5">
+                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3Z"
+                                Width="12" Height="12"/>
+                    </Button>
 
-                    <ToggleSwitch OnContent="Enable Looping"
-                            OffContent="Enable Looping"
-                            IsChecked="{Binding LoopingActive}"
-                            Command="{Binding ToggleLoopCommand}"
-                            VerticalAlignment="Center"
-                            Margin="10,0,0,0"/>
+                    <Border Background="#444" 
+                            Padding="10,5"
+                            CornerRadius="3"
+                            PointerWheelChanged="OnPlaybackRateWheelChanged">
+                        <TextBlock Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"
+                                 Foreground="White"
+                                 VerticalAlignment="Center"/>
+                    </Border>
+
+                    <Button Command="{Binding IncreasePlaybackRateCommand}"
+                            MinWidth="30"
+                            Height="30"
+                            Padding="5">
+                        <PathIcon Data="M15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z"
+                                Width="12" Height="12"/>
+                    </Button>
                 </StackPanel>
 
                 <!-- Status Text -->

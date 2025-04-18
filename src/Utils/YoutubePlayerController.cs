@@ -16,6 +16,7 @@ public class YoutubePlayerController : ReactiveObject
     [Reactive] public double Duration { get; set; }
     [Reactive] public string? PlayerState { get; set; }
     [Reactive] public bool IsPlayerReady { get; set; }
+    [Reactive] public double PlaybackRate { get; set; } = 1.0;
 
     public YoutubePlayerController(WebView webView, string videoId)
     {
@@ -87,14 +88,7 @@ public class YoutubePlayerController : ReactiveObject
                             {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
                             event.target.setVolume(0); 
-                            event.target.playVideo();
-
-                            // // get past the thumbnail- play for a short period
-                            // setTimeout(function() {{
-                            //     event.target.pauseVideo();
-                            //     event.target.setVolume(10); 
-                            // }}, 250);
-                            
+                            event.target.playVideo();                          
                             updatePlayerInfo();                         
                         }}
 
@@ -110,15 +104,17 @@ public class YoutubePlayerController : ReactiveObject
                             if (typeof {BRIDGE_NAME} === 'undefined')
                                 return;
 
-                            if (player && player.getCurrentTime) {{
+                            if (player) {{
                                 let currentTime = player.getCurrentTime();
                                 let duration = player.getDuration();
+                                let rate = player.getPlaybackRate();
                             
                                 {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyTime)}(currentTime, duration);
+                                {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
                             }}
                         }}
 
-                        // Update time every second when playing
+                        // --- Update every second ---
                         setInterval(function() {{
                             if (typeof {BRIDGE_NAME} !== 'undefined') {{
                                 updatePlayerInfo();
@@ -139,11 +135,24 @@ public class YoutubePlayerController : ReactiveObject
                         }};
 
                         window.seekTo = function(seconds) {{
-                           if (player) player.seekTo(seconds, true);
+                            if (player) player.seekTo(seconds, true);
                         }};
 
                         window.setVolume = function(volume) {{
-                           if (player) player.setVolume(volume);
+                            if (player) player.setVolume(volume);
+                        }};
+
+                        window.setPlaybackRate = function(rate) {{
+                            if (player) {{
+                                player.setPlaybackRate(rate);
+                                {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
+                            }}
+                        }};
+
+                        window.getPlaybackRate = function() {{
+                            if (player) 
+                                return player.getPlaybackRate();
+                           return 1.0;
                         }};
 
                         window.onerror = function(msg, url, line) {{
@@ -171,9 +180,14 @@ public class YoutubePlayerController : ReactiveObject
     public void PlayVideo() => ExecutePlayerCommand("playVideo");
     public void PauseVideo() => ExecutePlayerCommand("pauseVideo");
     public void StopVideo() => ExecutePlayerCommand("stopVideo");
+
     public void SeekTo(double seconds) => ExecutePlayerCommand("seekTo", $"{seconds}");
     public void SkipForwards(double seconds) => SeekTo(CurrentTime + seconds);
     public void SkipBackwards(double seconds) => SeekTo(CurrentTime - seconds);
+
+    public void SetPlaybackRate(double rate) => ExecutePlayerCommand("setPlaybackRate", $"{rate}");
+    public void IncreasePlaybackRate(double increment = 0.1) => SetPlaybackRate(PlaybackRate + increment);
+    public void DecreasePlaybackRate(double decrement = 0.1) => SetPlaybackRate(Math.Max(0.1, PlaybackRate - decrement));
 
     private void ExecutePlayerCommand(string functionName, string argsString = "")
     {
@@ -195,13 +209,11 @@ public class YoutubePlayerController : ReactiveObject
 
     public void HandlePlayerReady()
     {
-        // System.Console.WriteLine("controller handle ready");
         IsPlayerReady = true;
     }
 
     public void HandleStateChange(int state)
     {
-        // Console.WriteLine($"HandleStateChange- {state}");
         PlayerState = state switch
         {
             -1 => "Unstarted", // YT.PlayerState.UNSTARTED

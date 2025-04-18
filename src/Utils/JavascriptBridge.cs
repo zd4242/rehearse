@@ -15,6 +15,11 @@ public class JavascriptBridge(YoutubePlayerController controller)
         controller.Duration = duration;
     }
 
+    public void notifyPlaybackRate(double rate)
+    {
+        controller.PlaybackRate = rate;
+    }
+
     public void notifyError(string error)
     {
         Console.WriteLine($"notifyError called with: {error}");

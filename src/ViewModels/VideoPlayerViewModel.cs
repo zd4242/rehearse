@@ -20,7 +20,7 @@ public class VideoPlayerViewModel : ViewModelBase
     private bool _isDisposed = false;
 
     [Reactive] public WebView? WebView { get; set; }
-    [Reactive] private YoutubePlayerController? YoutubePlayerController { get; set; }
+    [Reactive] public YoutubePlayerController? YoutubePlayerController { get; set; }
     [Reactive] public Song? Song { get; set; }
     [Reactive] public LoopSection? ActiveLoopSection { get; set; }
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
@@ -35,12 +35,15 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] public bool ShowVideoPlayer { get; private set; }
     [Reactive] public bool IsPlaying { get; private set; }
     [Reactive] public bool LoopingActive { get; private set; }
+    [Reactive] public double PlaybackRate { get; private set; } = 1.0;
 
     public ICommand PlayVideoCommand { get; private set; }
     public ICommand PauseVideoCommand { get; private set; }
     public ICommand ToggleLoopCommand { get; private set; }
     public ICommand SkipForwardCommand { get; private set; }
     public ICommand SkipBackwardCommand { get; private set; }
+    public ICommand IncreasePlaybackRateCommand { get; private set; }
+    public ICommand DecreasePlaybackRateCommand { get; private set; }
 
     public VideoPlayerViewModel(IModalService modalService, ILoggingService loggingService)
     {
@@ -76,6 +79,16 @@ public class VideoPlayerViewModel : ViewModelBase
         SkipBackwardCommand = ReactiveCommand.Create(() =>
         {
             YoutubePlayerController?.SkipBackwards(15);
+        });
+
+        IncreasePlaybackRateCommand = ReactiveCommand.Create(() =>
+        {
+            YoutubePlayerController?.IncreasePlaybackRate(0.1);
+        });
+
+        DecreasePlaybackRateCommand = ReactiveCommand.Create(() =>
+        {
+            YoutubePlayerController?.DecreasePlaybackRate(0.1);
         });
 
         SetUpObservables();
@@ -149,6 +162,11 @@ public class VideoPlayerViewModel : ViewModelBase
                   .Select(TimeSpan.FromSeconds)
                   .ObserveOn(RxApp.MainThreadScheduler)
                   .BindTo(this, vm => vm.Duration)
+                  .DisposeWith(Disposables);
+
+        controller.WhenAnyValue(x => x.PlaybackRate)
+                  .ObserveOn(RxApp.MainThreadScheduler)
+                  .BindTo(this, vm => vm.PlaybackRate)
                   .DisposeWith(Disposables);
 
         controller.WhenAnyValue(x => x.PlayerState)
