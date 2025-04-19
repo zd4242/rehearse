@@ -30,6 +30,12 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
+        <Style Selector="Border.vertical-separator">
+            <Setter Property="Background" Value="#444"/>
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Margin" Value="25"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="*, Auto">
@@ -49,15 +55,15 @@
 
         <!-- === Controls Area (Row 1) === -->
         <Border Grid.Row="1" Background="#333" Padding="25">
-            <Grid ColumnDefinitions="Auto,*,*"
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*"
                   IsEnabled="{Binding !IsPlayerLoading}">
 
                 <!-- Left Side Controls -->
                 <StackPanel Grid.Column="0" 
                         HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
                         Orientation="Vertical"
-                        Spacing="15"
-                        Margin="0,0,20,0">
+                        Spacing="20">
                     
                     <!-- Right Side/Status -->
                     <TextBlock Text="{Binding PlayerState}"
@@ -99,7 +105,7 @@
                     <!-- Playback Speed Controls -->
                     <StackPanel Orientation="Horizontal" 
                               HorizontalAlignment="Center"
-                              Spacing="5">
+                              Spacing="5"> 
                         <Button Command="{Binding DecreasePlaybackRateCommand}"
                                 MinWidth="30"
                                 Height="30"
@@ -128,10 +134,12 @@
 
                 </StackPanel>
 
+                <Border Grid.Column="1" 
+                        Classes="vertical-separator"/>
+
                 <!-- Center Loop Controls -->
-                <StackPanel Grid.Column="1" 
-                          Margin="20,0,20,0"
-                          Spacing="10">
+                <StackPanel Grid.Column="2"
+                          Spacing="13">
 
                     <ToggleSwitch OnContent="Looping Enabled"
                                 OffContent="Looping Disabled"
@@ -143,6 +151,8 @@
                     <StackPanel Orientation="Horizontal">
                         <ComboBox ItemsSource="{Binding LoopSections}"
                                     SelectedItem="{Binding ActiveLoopSection}"
+                                    MinWidth="130"
+                                    Margin="0,0,10,0"
                                     HorizontalAlignment="Stretch">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
@@ -164,32 +174,48 @@
                     </StackPanel>
 
                     <!-- Loop Start / End Buttons-->
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,*">
                         <!-- Start Time -->
-                        <StackPanel Grid.Column="0" Orientation="Vertical">
+                        <StackPanel Grid.Column="1" 
+                                  Orientation="Vertical" 
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,15,0">
                             <TextBlock Text="{Binding ActiveLoopSection.StartTime, StringFormat='{}{0:m\\:ss}'}"
-                                        Foreground="White"
-                                        HorizontalAlignment="Center"/>
+                                    Foreground="White"
+                                    Padding="0,0,0,5"
+                                    HorizontalAlignment="Center"/>
                     
                             <Button Command="{Binding SetLoopStartCommand}"
                                     Padding="10,5"
                                     Content="Start"/>
                         </StackPanel>
 
+                        <TextBlock Grid.Column="2"
+                            Text="—"
+                            Foreground="White"
+                            VerticalAlignment="Top"
+                            HorizontalAlignment="Center"
+                            FontSize="16"
+                            Margin="0,0,15,23"/>
+
                         <!-- End Time -->
-                        <StackPanel Grid.Column="5" Orientation="Vertical">
+                        <StackPanel Grid.Column="3" 
+                                  Orientation="Vertical" 
+                                  HorizontalAlignment="Center">
                             <TextBlock Text="{Binding ActiveLoopSection.EndTime, StringFormat='{}{0:m\\:ss}'}"
-                                            Foreground="White"
-                                            HorizontalAlignment="Center"/>
+                                    Foreground="White"
+                                    Padding="0,0,0,5"
+                                    HorizontalAlignment="Center"/>
 
                             <Button Command="{Binding SetLoopEndCommand}"
                                     Padding="10,5"
                                     Content="End"/>
                         </StackPanel>
-
-
                     </Grid>
                 </StackPanel>
+
+                <Border Grid.Column="3" 
+                        Classes="vertical-separator"/>
 
                 <!-- Time Display -->
                 <!-- <StackPanel Orientation="Horizontal" 
