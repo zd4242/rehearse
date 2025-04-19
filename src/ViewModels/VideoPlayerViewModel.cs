@@ -16,6 +16,7 @@ public class VideoPlayerViewModel : ViewModelBase
 {
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
+    private readonly ISongDataService _songDataService;
     private bool _isInitializing = false;
     private bool _isDisposed = false;
 
@@ -44,11 +45,15 @@ public class VideoPlayerViewModel : ViewModelBase
     public ICommand SkipBackwardCommand { get; private set; }
     public ICommand IncreasePlaybackRateCommand { get; private set; }
     public ICommand DecreasePlaybackRateCommand { get; private set; }
+    public ICommand SetLoopStartCommand { get; private set; }
+    public ICommand SetLoopEndCommand { get; private set; }
+    public ICommand AddNewLoopSectionCommand { get; private set; }
 
-    public VideoPlayerViewModel(IModalService modalService, ILoggingService loggingService)
+    public VideoPlayerViewModel(IModalService modalService, ILoggingService loggingService, ISongDataService songDataService)
     {
         _modalService = modalService;
         _loggingService = loggingService;
+        _songDataService = songDataService;
 
         PlayVideoCommand = ReactiveCommand.Create(() =>
         {
@@ -89,6 +94,42 @@ public class VideoPlayerViewModel : ViewModelBase
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() =>
         {
             YoutubePlayerController?.DecreasePlaybackRate(0.1);
+        });
+
+        SetLoopStartCommand = ReactiveCommand.Create(() =>
+        {
+            if (ActiveLoopSection != null && YoutubePlayerController != null)
+            {
+                ActiveLoopSection.StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                SaveLoopSections();
+            }
+        });
+
+        SetLoopEndCommand = ReactiveCommand.Create(() =>
+        {
+            if (ActiveLoopSection != null && YoutubePlayerController != null)
+            {
+                ActiveLoopSection.EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                SaveLoopSections();
+            }
+        });
+
+        AddNewLoopSectionCommand = ReactiveCommand.Create(() =>
+        {
+            if (YoutubePlayerController != null)
+            {
+                var currentTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                var newSection = new LoopSection
+                {
+                    Name = $"Section {LoopSections.Count + 1}",
+                    StartTime = currentTime,
+                    EndTime = currentTime.Add(TimeSpan.FromSeconds(5)) // Default 5 second duration
+                };
+
+                LoopSections.Add(newSection);
+                ActiveLoopSection = newSection;
+                SaveLoopSections();
+            }
         });
 
         SetUpObservables();
@@ -239,6 +280,21 @@ public class VideoPlayerViewModel : ViewModelBase
             return match.Groups[1].Value;
 
         return null;
+    }
+
+    private void SaveLoopSections()
+    {
+        if (Song != null)
+        {
+            Song.LoopSections = LoopSections.ToList();
+            _songDataService.SaveSongAsync(Song, false).ContinueWith(t =>
+            {
+                if (t.IsFaulted)
+                {
+                    _loggingService.Error("Failed to save loop sections", t.Exception);
+                }
+            });
+        }
     }
 
     protected override void Dispose(bool disposing)

@@ -1,8 +1,11 @@
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
+
 namespace SongLibrary.Models;
 
-public class LoopSection
+public class LoopSection : ReactiveObject
 {
-    public string? Name { get; set; }
-    public TimeSpan StartTime { get; set; }
-    public TimeSpan EndTime { get; set; }
+    [Reactive] public string? Name { get; set; }
+    [Reactive] public TimeSpan StartTime { get; set; }
+    [Reactive] public TimeSpan EndTime { get; set; }
 }

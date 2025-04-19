@@ -92,7 +92,7 @@ public class JsonSongDataService : ISongDataService
         }
     }
 
-    public async Task SaveSongAsync(Song song)
+    public async Task SaveSongAsync(Song song, bool showSuccessNotification = true)
     {
         try
         {
@@ -115,7 +115,8 @@ public class JsonSongDataService : ISongDataService
             // Create backup after successful save
             await _backupService.CreateBackupAsync(_cachedSongs);
 
-            _notificationService.ShowInformation("Song saved successfully.");
+            if (showSuccessNotification)
+                _notificationService.ShowInformation("Song saved successfully.");
         }
         catch (Exception ex)
         {
@@ -123,6 +124,7 @@ public class JsonSongDataService : ISongDataService
             throw;
         }
     }
+
     public async Task DeleteSongAsync(Song song)
     {
         lock (_lock)
