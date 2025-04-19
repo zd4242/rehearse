@@ -33,7 +33,6 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="*, Auto">
-
         <!-- === Player Area (Row 0) === -->
         <Panel Grid.Row="0">
             <!-- Loading Indicator -->
@@ -49,130 +48,147 @@
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
-        <Border Grid.Row="1" Background="#333" Padding="15">
-            <StackPanel Orientation="Horizontal"
-                      Spacing="10"
-                      IsEnabled="{Binding !IsPlayerLoading}"> 
+        <Border Grid.Row="1" Background="#333" Padding="25">
+            <Grid ColumnDefinitions="Auto,*,*"
+                  IsEnabled="{Binding !IsPlayerLoading}">
 
-                <!-- Skip Back Button -->
-                <Button Command="{Binding SkipBackwardCommand}"
-                        MinWidth="40"
-                        Height="40"
-                        Padding="5">
-                    <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3ZM14,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,14,10Z"
-                        Width="14" Height="14"/>
-                </Button>
+                <!-- Left Side Controls -->
+                <StackPanel Grid.Column="0" 
+                        HorizontalAlignment="Center"
+                        Orientation="Vertical"
+                        Spacing="15"
+                        Margin="0,0,20,0">
+                    
+                    <!-- Right Side/Status -->
+                    <TextBlock Text="{Binding PlayerState}"
+                            Foreground="White"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"/>
+                            <!-- Margin="20,0,0,0" -->
 
-                <!-- Play/Pause Button -->
-                <Button Command="{Binding PlayVideoCommand}"
-                        MinWidth="40"
-                        Height="40"
-                        Padding="5">
-                    <PathIcon Data="{Binding IsPlaying, Converter={StaticResource PlayPauseIconConverter}}"
-                        Width="14" Height="14"/>
-                </Button>
+                    <!-- Main Playback Controls -->
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <!-- Skip Back Button -->
+                        <Button Command="{Binding SkipBackwardCommand}"
+                                MinWidth="40"
+                                Height="40"
+                                Padding="5">
+                            <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3ZM14,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,14,10Z"
+                                    Width="14" Height="14"/>
+                        </Button>
 
-                <!-- Skip Forward Button -->
-                <Button Command="{Binding SkipForwardCommand}"
-                        MinWidth="40"
-                        Height="40"
-                        Padding="5">
-                    <PathIcon Data="M34,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,34,10ZM15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z" 
-                        Width="14" Height="14"/>
-                </Button>
+                        <!-- Play/Pause Button -->
+                        <Button Command="{Binding PlayVideoCommand}"
+                                MinWidth="40"
+                                Height="40"
+                                Padding="5">
+                            <PathIcon Data="{Binding IsPlaying, Converter={StaticResource PlayPauseIconConverter}}"
+                                    Width="14" Height="14"/>
+                        </Button>
 
-                <!-- Loop Controls -->
-                <StackPanel Orientation="Vertical" 
-                          VerticalAlignment="Center"
-                          HorizontalAlignment="Stretch"
-                          MinWidth="300"
-                          Margin="20,0,0,0"
-                          Spacing="8">
-                    <!-- Loop Enable Section -->
-                    <StackPanel Orientation="Horizontal" 
-                              HorizontalAlignment="Left">
-                        <ToggleSwitch OnContent="Looping Enabled"
-                                    OffContent="Looping Disabled"
-                                    IsChecked="{Binding LoopingActive}"
-                                    Command="{Binding ToggleLoopCommand}"
-                                    VerticalAlignment="Center"/>
+                        <!-- Skip Forward Button -->
+                        <Button Command="{Binding SkipForwardCommand}"
+                                MinWidth="40"
+                                Height="40"
+                                Padding="5">
+                            <PathIcon Data="M34,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,34,10ZM15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z" 
+                                    Width="14" Height="14"/>
+                        </Button>
                     </StackPanel>
 
-                    <!-- Loop Section Selector -->
-                    <Grid ColumnDefinitions="Auto,*"
-                          HorizontalAlignment="Stretch">
-                        <TextBlock Grid.Column="0"
-                                 Text="Section:"
-                                 Foreground="White"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,10,0"/>
-                        <ComboBox Grid.Column="1"
-                                ItemsSource="{Binding LoopSections}"
-                                SelectedItem="{Binding ActiveLoopSection}"
-                                HorizontalAlignment="Stretch"
-                                MinWidth="130">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Name}"
-                                             Foreground="White"
-                                             VerticalAlignment="Center"
-                                             Margin="5,0,0,0"/>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </Grid>
-
-                    <!-- Loop Section Time Controls -->
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,*,Auto" 
-                          Margin="0,5,0,0"
-                          HorizontalAlignment="Stretch"
-                          VerticalAlignment="Center">
-                        <!-- Start Time -->
-                        <TextBlock Grid.Column="0"
-                                 Text="Start:"
-                                 Foreground="White"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,5,0"/>
-                        <TextBlock Grid.Column="1"
-                                 Text="{Binding ActiveLoopSection.StartTime, StringFormat='{}{0:m\\:ss}'}"
-                                 Foreground="White"
-                                 VerticalAlignment="Center"/>
-                        <Button Grid.Column="2"
-                                Command="{Binding SetLoopStartCommand}"
+                    <!-- Playback Speed Controls -->
+                    <StackPanel Orientation="Horizontal" 
+                              HorizontalAlignment="Center"
+                              Spacing="5">
+                        <Button Command="{Binding DecreasePlaybackRateCommand}"
                                 MinWidth="30"
                                 Height="30"
-                                Padding="5"
-                                Margin="5,0,10,0">
+                                Padding="5">
                             <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3Z"
                                     Width="12" Height="12"/>
                         </Button>
 
-                        <!-- End Time -->
-                        <TextBlock Grid.Column="3"
-                                 Text="End:"
-                                 Foreground="White"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,5,0"/>
-                        <TextBlock Grid.Column="4"
-                                 Text="{Binding ActiveLoopSection.EndTime, StringFormat='{}{0:m\\:ss}'}"
-                                 Foreground="White"
-                                 VerticalAlignment="Center"/>
-                        <Button Grid.Column="5"
-                                Command="{Binding SetLoopEndCommand}"
+                        <Border Background="#444" 
+                                Padding="10,5"
+                                CornerRadius="3"
+                                PointerWheelChanged="OnPlaybackRateWheelChanged">
+                            <TextBlock Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"
+                                     Foreground="White"
+                                     VerticalAlignment="Center"/>
+                        </Border>
+
+                        <Button Command="{Binding IncreasePlaybackRateCommand}"
                                 MinWidth="30"
                                 Height="30"
-                                Padding="5"
-                                Margin="5,0,0,0">
+                                Padding="5">
                             <PathIcon Data="M15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z"
                                     Width="12" Height="12"/>
                         </Button>
-                    </Grid>
+                    </StackPanel>
 
-                    <!-- Add New Section Button -->
-                    <Button Command="{Binding AddNewLoopSectionCommand}"
-                            Content="Add New Section"
-                            HorizontalAlignment="Left"
-                            Margin="0,5,0,0"/>
+                </StackPanel>
+
+                <!-- Center Loop Controls -->
+                <StackPanel Grid.Column="1" 
+                          Margin="20,0,20,0"
+                          Spacing="10">
+
+                    <ToggleSwitch OnContent="Looping Enabled"
+                                OffContent="Looping Disabled"
+                                IsChecked="{Binding LoopingActive}"
+                                Command="{Binding ToggleLoopCommand}"
+                                VerticalAlignment="Center"/>
+
+                    <!-- Loop Section Selection and `+` Button -->
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox ItemsSource="{Binding LoopSections}"
+                                    SelectedItem="{Binding ActiveLoopSection}"
+                                    HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"
+                                                Foreground="White"
+                                                VerticalAlignment="Center"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <Button Command="{Binding AddNewLoopSectionCommand}"
+                                Width="30"
+                                Height="30"
+                                Padding="5"
+                                VerticalAlignment="Center">
+                            <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
+                                    Width="12" Height="12"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Loop Start / End Buttons-->
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,*,Auto">
+                        <!-- Start Time -->
+                        <StackPanel Grid.Column="0" Orientation="Vertical">
+                            <TextBlock Text="{Binding ActiveLoopSection.StartTime, StringFormat='{}{0:m\\:ss}'}"
+                                        Foreground="White"
+                                        HorizontalAlignment="Center"/>
+                    
+                            <Button Command="{Binding SetLoopStartCommand}"
+                                    Padding="10,5"
+                                    Content="Start"/>
+                        </StackPanel>
+
+                        <!-- End Time -->
+                        <StackPanel Grid.Column="5" Orientation="Vertical">
+                            <TextBlock Text="{Binding ActiveLoopSection.EndTime, StringFormat='{}{0:m\\:ss}'}"
+                                            Foreground="White"
+                                            HorizontalAlignment="Center"/>
+
+                            <Button Command="{Binding SetLoopEndCommand}"
+                                    Padding="10,5"
+                                    Content="End"/>
+                        </StackPanel>
+
+
+                    </Grid>
                 </StackPanel>
 
                 <!-- Time Display -->
@@ -191,43 +207,7 @@
                              VerticalAlignment="Center"/>
                 </StackPanel> -->
 
-                <!-- Playback Speed Controls -->
-                <StackPanel Orientation="Horizontal" 
-                          VerticalAlignment="Center"
-                          Margin="20,0,0,0"
-                          Spacing="5">
-                    <Button Command="{Binding DecreasePlaybackRateCommand}"
-                            MinWidth="30"
-                            Height="30"
-                            Padding="5">
-                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3Z"
-                                Width="12" Height="12"/>
-                    </Button>
-
-                    <Border Background="#444" 
-                            Padding="10,5"
-                            CornerRadius="3"
-                            PointerWheelChanged="OnPlaybackRateWheelChanged">
-                        <TextBlock Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"
-                                 Foreground="White"
-                                 VerticalAlignment="Center"/>
-                    </Border>
-
-                    <Button Command="{Binding IncreasePlaybackRateCommand}"
-                            MinWidth="30"
-                            Height="30"
-                            Padding="5">
-                        <PathIcon Data="M15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z"
-                                Width="12" Height="12"/>
-                    </Button>
-                </StackPanel>
-
-                <!-- Status Text -->
-                <TextBlock Text="{Binding PlayerState}"
-                         Foreground="White"
-                         VerticalAlignment="Center"
-                         Margin="20,0,0,0"/>
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>
