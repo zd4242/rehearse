@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Text.RegularExpressions;
@@ -17,6 +18,8 @@ public class VideoPlayerViewModel : ViewModelBase
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
+    private readonly INotificationService _notificationService;
+
     private bool _isInitializing = false;
     private bool _isDisposed = false;
 
@@ -48,12 +51,23 @@ public class VideoPlayerViewModel : ViewModelBase
     public ICommand SetLoopStartCommand { get; private set; }
     public ICommand SetLoopEndCommand { get; private set; }
     public ICommand AddNewLoopSectionCommand { get; private set; }
+    public ReactiveCommand<Unit, Unit> EditLoopSectionNameCommand { get; private set; }
+    public ReactiveCommand<Unit, Unit> DeleteActiveLoopSectionCommand { get; private set; }
 
-    public VideoPlayerViewModel(IModalService modalService, ILoggingService loggingService, ISongDataService songDataService)
+    public VideoPlayerViewModel(
+        IModalService modalService,
+        ILoggingService loggingService,
+        ISongDataService songDataService,
+        INotificationService notificationService)
     {
         _modalService = modalService;
         _loggingService = loggingService;
         _songDataService = songDataService;
+        _notificationService = notificationService;
+
+        var canExecuteOnActiveLoop = this.WhenAnyValue(x => x.ActiveLoopSection)
+                                         .Select(section => section != null)
+                                         .ObserveOn(RxApp.MainThreadScheduler);
 
         PlayVideoCommand = ReactiveCommand.Create(() =>
         {
@@ -96,25 +110,25 @@ public class VideoPlayerViewModel : ViewModelBase
             YoutubePlayerController?.DecreasePlaybackRate(0.1);
         });
 
-        SetLoopStartCommand = ReactiveCommand.Create(() =>
+        SetLoopStartCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             if (ActiveLoopSection != null && YoutubePlayerController != null)
             {
                 ActiveLoopSection.StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
-                SaveLoopSections();
+                await SaveLoopSectionsAsync();
             }
-        });
+        }, canExecuteOnActiveLoop);
 
-        SetLoopEndCommand = ReactiveCommand.Create(() =>
+        SetLoopEndCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             if (ActiveLoopSection != null && YoutubePlayerController != null)
             {
                 ActiveLoopSection.EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
-                SaveLoopSections();
+                await SaveLoopSectionsAsync();
             }
-        });
+        }, canExecuteOnActiveLoop);
 
-        AddNewLoopSectionCommand = ReactiveCommand.Create(() =>
+        AddNewLoopSectionCommand = ReactiveCommand.Create(async () =>
         {
             if (YoutubePlayerController != null)
             {
@@ -128,9 +142,12 @@ public class VideoPlayerViewModel : ViewModelBase
 
                 LoopSections.Add(newSection);
                 ActiveLoopSection = newSection;
-                SaveLoopSections();
+                await SaveLoopSectionsAsync();
             }
         });
+
+        EditLoopSectionNameCommand = ReactiveCommand.Create(EditLoopSectionNameAsync, canExecuteOnActiveLoop);
+        DeleteActiveLoopSectionCommand = ReactiveCommand.Create(TryDeleteActiveLoopSectionAsync, canExecuteOnActiveLoop);
 
         SetUpObservables();
     }
@@ -142,22 +159,19 @@ public class VideoPlayerViewModel : ViewModelBase
             .BindTo(this, vm => vm.ModalOpen)
             .DisposeWith(Disposables);
 
-        // Call `InitializeVideoPlayer` when we have both the WebView component and the video URL
         this.WhenAnyValue(x => x.WebView, x => x.VideoUrl)
             .Where(tuple => tuple.Item1 != null && !string.IsNullOrWhiteSpace(tuple.Item2))
-            .Take(1) // Only initialize once
+            .Take(1)
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(tuple => InitializeVideoPlayer(tuple.Item1!, tuple.Item2!)) // Non-null asserted due to Where filter
+            .Subscribe(tuple => InitializeVideoPlayer(tuple.Item1!, tuple.Item2!))
             .DisposeWith(Disposables);
 
-        // Update when video player should be visible
         this.WhenAnyValue(x => x.IsPlayerLoading, x => x.ModalOpen)
-            .Select(tuple => !tuple.Item1 && !tuple.Item2) // (!IsLoading && IsVisible)
+            .Select(tuple => !tuple.Item1 && !tuple.Item2)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(x => ShowVideoPlayer = x)
             .DisposeWith(Disposables);
 
-        // Instantiate `LoopSections` when song is set
         this.WhenAnyValue(x => x.Song)
             .WhereNotNull()
             .ObserveOn(RxApp.MainThreadScheduler)
@@ -168,15 +182,13 @@ public class VideoPlayerViewModel : ViewModelBase
             })
             .DisposeWith(Disposables);
 
-        // Synchronize viewmodel's properties with the youtube player controller
         this.WhenAnyValue(x => x.YoutubePlayerController)
             .WhereNotNull()
             .Subscribe(BindToYoutubePlayerController)
             .DisposeWith(Disposables);
 
-        // Handle looping logic
         this.WhenAnyValue(x => x.CurrentTime, x => x.LoopingActive, x => x.ActiveLoopSection)
-            .Where(tuple => tuple.Item2 && tuple.Item3 != null) // Only when looping is active and we have an active loop section
+            .Where(tuple => tuple.Item2 && tuple.Item3 != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(tuple =>
             {
@@ -212,11 +224,10 @@ public class VideoPlayerViewModel : ViewModelBase
 
         controller.WhenAnyValue(x => x.PlayerState)
                   .ObserveOn(RxApp.MainThreadScheduler)
-                  .Do(state => _loggingService.Debug($"Player state changed: {state}")) // Add logging (remove later?)
+                  .Do(state => _loggingService.Debug($"Player state changed: {state}"))
                   .BindTo(this, vm => vm.PlayerState)
                   .DisposeWith(Disposables);
 
-        // Derived state
         controller.WhenAnyValue(x => x.PlayerState)
                   .Select(state => state == "Playing")
                   .ObserveOn(RxApp.MainThreadScheduler)
@@ -225,7 +236,7 @@ public class VideoPlayerViewModel : ViewModelBase
 
         controller.WhenAnyValue(x => x.IsPlayerReady)
             .Where(isReady => isReady)
-            .Take(1) // Only need the first true signal per controller instance
+            .Take(1)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(_ =>
             {
@@ -238,7 +249,7 @@ public class VideoPlayerViewModel : ViewModelBase
     private void InitializeVideoPlayer(WebView webView, string videoUrl)
     {
         if (_isInitializing || YoutubePlayerController != null)
-            return; // Already initialized or initializing
+            return;
 
         _isInitializing = true;
 
@@ -261,7 +272,7 @@ public class VideoPlayerViewModel : ViewModelBase
         catch (Exception ex)
         {
             _loggingService.Error($"Failed to initialize YoutubePlayerController: {ex.Message}", ex);
-            YoutubePlayerController = null; // Ensure it's null on failure
+            YoutubePlayerController = null;
         }
         finally
         {
@@ -271,7 +282,6 @@ public class VideoPlayerViewModel : ViewModelBase
 
     private string? GetYoutubeVideoId(string url)
     {
-        // Regular expression to match YouTube video IDs in various URL formats
         var pattern = @"(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})";
         var regex = new Regex(pattern, RegexOptions.Compiled);
         var match = regex.Match(url);
@@ -282,19 +292,88 @@ public class VideoPlayerViewModel : ViewModelBase
         return null;
     }
 
-    private void SaveLoopSections()
+    private async Task SaveLoopSectionsAsync()
     {
         if (Song != null)
         {
             Song.LoopSections = LoopSections.ToList();
-            _songDataService.SaveSongAsync(Song, false).ContinueWith(t =>
+            try
             {
-                if (t.IsFaulted)
-                {
-                    _loggingService.Error("Failed to save loop sections", t.Exception);
-                }
-            });
+                await _songDataService.SaveSongAsync(Song, false);
+            }
+            catch (Exception ex)
+            {
+                _loggingService.Error("Failed to save loop sections", ex);
+            }
         }
+    }
+
+    private void EditLoopSectionNameAsync()
+    {
+        if (ActiveLoopSection == null)
+            return;
+
+        var vm = new TextEditModalViewModel("Loop Section Name:", ActiveLoopSection.Name);
+        vm.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
+        vm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(vm.Value) && vm.Value != ActiveLoopSection.Name)
+                {
+                    _loggingService.Debug($"Renaming loop section from '{ActiveLoopSection.Name}' to '{vm.Value}'.");
+
+                    ActiveLoopSection.Name = vm.Value.Trim();
+
+                    await SaveLoopSectionsAsync();
+                }
+
+                _modalService.CloseModal();
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Failed to rename: {ex.Message}");
+                _loggingService.Error("Failed to save song changes", ex);
+            }
+        });
+
+        _modalService.ShowModal(vm);
+    }
+
+    private void TryDeleteActiveLoopSectionAsync()
+    {
+        if (ActiveLoopSection == null)
+            return;
+
+        var confirmationVm = new ConfirmationModalViewModel
+        {
+            Prompt = $"Are you sure you want to delete the loop section \"{ActiveLoopSection.Name}\"?"
+        };
+        confirmationVm.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
+        confirmationVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            try
+            {
+                _loggingService.Debug($"Deleting loop section '{ActiveLoopSection.Name}'");
+                var oldIndex = LoopSections.IndexOf(ActiveLoopSection);
+
+                LoopSections.Remove(ActiveLoopSection);
+
+                // assign new active loop section
+                ActiveLoopSection = (LoopSections.Count > 0) ?
+                    LoopSections[Math.Max(0, oldIndex - 1)] : null;
+
+                await SaveLoopSectionsAsync();
+                _modalService.CloseModal();
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Failed to delete: {ex.Message}");
+                _loggingService.Error("Failed to save song changes", ex);
+            }
+        });
+
+        _modalService.ShowModal(confirmationVm);
     }
 
     protected override void Dispose(bool disposing)
@@ -303,10 +382,8 @@ public class VideoPlayerViewModel : ViewModelBase
         {
             if (disposing)
             {
-                // Stop the video playback
                 YoutubePlayerController?.StopVideo();
 
-                // Clear WebView content (didn't seem to do this manually)
                 try
                 {
                     if (WebView != null)

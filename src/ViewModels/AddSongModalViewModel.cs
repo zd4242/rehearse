@@ -1,6 +1,5 @@
 using System.Windows.Input;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Services.Contracts;
 
 namespace SongLibrary.ViewModels;
 
