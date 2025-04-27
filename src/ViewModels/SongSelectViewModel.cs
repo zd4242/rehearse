@@ -7,6 +7,7 @@ using System.Windows.Input;
 using SongLibrary.Enums;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
+using SongLibrary.ViewModels.Components.Modals;
 using ReactiveUI.Fody.Helpers;
 
 namespace SongLibrary.ViewModels;

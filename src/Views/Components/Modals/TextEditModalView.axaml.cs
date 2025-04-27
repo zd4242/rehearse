@@ -1,10 +1,10 @@
-namespace SongLibrary.Views;
+namespace SongLibrary.Views.Components.Modals;
 
-public partial class ConfirmationModalView : UserControl
+public partial class TextEditModalView : UserControl
 {
-    public static readonly string ConfirmButtonName = "ConfirmButton";
+    public static readonly string TextBoxName = "TextBox";
 
-    public ConfirmationModalView()
+    public TextEditModalView()
     {
         InitializeComponent();
         AttachedToVisualTree += EditSongModalView_AttachedToVisualTree;
@@ -16,9 +16,9 @@ public partial class ConfirmationModalView : UserControl
         await Task.Delay(50);
 
         // Find and focus the title TextBox
-        if (this.FindControl<Button>(ConfirmButtonName) is Button btn)
+        if (this.FindControl<TextBox>(TextBoxName) is TextBox textBox)
         {
-            btn.Focus();
+            textBox.Focus();
         }
     }
 }

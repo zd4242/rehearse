@@ -8,6 +8,7 @@ using SongLibrary.ViewModels;
 using SongLibrary.Views;
 using SongLibrary.ViewModels.Components;
 using Avalonia.Interactivity;
+using SongLibrary.ViewModels.Components.Modals;
 
 namespace SongLibrary;
 
@@ -41,7 +42,7 @@ public partial class App : Application
         services.AddTransient<Func<SongDetailViewModel>>(sp => sp.GetRequiredService<SongDetailViewModel>);
         services.AddTransient<AddSongModalViewModel>();
         services.AddSingleton<NotificationOverlayViewModel>();
-        
+
         services.AddTransient<TablatureDisplayViewModel>();
         services.AddTransient<VideoPlayerViewModel>();
         services.AddTransient<Func<TablatureDisplayViewModel>>(sp => sp.GetRequiredService<TablatureDisplayViewModel>);

@@ -1,4 +1,4 @@
-namespace SongLibrary.Views.Components;
+namespace SongLibrary.Views.Components.Modals;
 
 public partial class Modal : UserControl
 {

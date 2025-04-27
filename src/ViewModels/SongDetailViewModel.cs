@@ -6,6 +6,7 @@ using System.Reactive.Subjects;
 using System.Windows.Input;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
+using SongLibrary.ViewModels.Components.Modals;
 using ReactiveUI.Fody.Helpers;
 using System.Reactive.Disposables;
 

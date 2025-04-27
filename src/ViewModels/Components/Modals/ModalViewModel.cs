@@ -1,6 +1,6 @@
 using ReactiveUI;
 
-namespace SongLibrary.ViewModels.Components;
+namespace SongLibrary.ViewModels.Components.Modals;
 
 public class ModalViewModel : ViewModelBase
 {

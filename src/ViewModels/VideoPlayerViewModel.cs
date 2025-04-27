@@ -9,6 +9,7 @@ using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using SongLibrary.Utils;
+using SongLibrary.ViewModels.Components.Modals;
 using WebViewControl;
 
 namespace SongLibrary.ViewModels;

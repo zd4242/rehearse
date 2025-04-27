@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:SongLibrary.ViewModels.Components"
-             x:Class="SongLibrary.Views.Components.Modal"
-             x:DataType="vm:ModalViewModel">
+             xmlns:modalVms="using:SongLibrary.ViewModels.Components.Modals"
+             x:Class="SongLibrary.Views.Components.Modals.Modal"
+             x:DataType="modalVms:ModalViewModel">
     
     <UserControl.Styles>
         <Style Selector="Panel.overlay">

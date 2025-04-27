@@ -2,7 +2,7 @@ using System.Windows.Input;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 
-namespace SongLibrary.ViewModels;
+namespace SongLibrary.ViewModels.Components.Modals;
 
 public class EditSongModalViewModel : ViewModelBase
 {

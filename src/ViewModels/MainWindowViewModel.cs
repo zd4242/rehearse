@@ -3,6 +3,7 @@ using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 using SongLibrary.ViewModels.Components;
+using SongLibrary.ViewModels.Components.Modals;
 
 namespace SongLibrary.ViewModels;
 
