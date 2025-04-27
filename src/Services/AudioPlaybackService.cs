@@ -1,32 +1,75 @@
+using NAudio.Wave;
 using SongLibrary.Services.Contracts;
 
 namespace SongLibrary.Services;
 
-public class AudioPlaybackService : IAudioPlaybackService
+public class AudioPlaybackService : IAudioPlaybackService, IDisposable
 {
     private readonly ILoggingService _loggingService;
+    private WaveOutEvent? _waveOutDevice;
+    private AudioFileReader? _audioFileReader;
+
+    private const string MetronomeTickPath = @"src\Assets\Perc_Teeth_hi.wav";
+
+    private float _volume = .3f;
+    public float Volume
+    {
+        get => _volume;
+        set
+        {
+            _volume = Math.Clamp(value, 0.0f, 1.0f);
+            if (_audioFileReader != null)
+            {
+                _audioFileReader.Volume = _volume;
+            }
+        }
+    }
 
     public AudioPlaybackService(ILoggingService loggingService)
     {
         _loggingService = loggingService;
 
-        // TODO: Initialize audio playback resources (e.g., load sound files)
-        _loggingService.Information("AudioPlaybackService Initialized (Placeholder).");
+        try
+        {
+            _waveOutDevice = new WaveOutEvent();
+            _audioFileReader = new AudioFileReader(MetronomeTickPath);
+            _audioFileReader.Volume = _volume;
+            _waveOutDevice.Init(_audioFileReader);
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Error initializing NAudio: {ex.Message}");
+            _waveOutDevice?.Dispose();
+            _audioFileReader?.Dispose();
+            _waveOutDevice = null;
+            _audioFileReader = null;
+        }
     }
 
-    public async Task PlayMetronomeTickAsync()
+
+    public Task PlayMetronomeTickAsync()
     {
-        // TODO: Implement actual sound playback using an audio library like NAudio
-        _loggingService.Debug("Playing Metronome Tick (Placeholder)...");
-
-        // Simulate a short delay as if playing a sound
-        await Task.Delay(50); // Placeholder delay
+        if (_waveOutDevice != null && _audioFileReader != null)
+        {
+            _waveOutDevice.Stop();
+            _audioFileReader.Position = 0;
+            _waveOutDevice.Play();
+        }
+        else
+        {
+            _loggingService.Warning("Audio playback is not initialized. Cannot play tick.");
+        }
+        return Task.CompletedTask;
     }
 
-    // Placeholder for potential resource cleanup if needed
     public void Dispose()
     {
-        // TODO: Dispose of any audio resources if necessary
-        _loggingService.Information("AudioPlaybackService Disposed (Placeholder).");
+        _waveOutDevice?.Stop();
+        _audioFileReader?.Dispose();
+        _audioFileReader = null;
+        _waveOutDevice?.Dispose();
+        _waveOutDevice = null;
+        _loggingService.Information("AudioPlaybackService Disposed.");
+        GC.SuppressFinalize(this);
     }
 }

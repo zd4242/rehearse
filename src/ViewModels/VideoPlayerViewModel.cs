@@ -20,7 +20,7 @@ public class VideoPlayerViewModel : ViewModelBase
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
-
+    private readonly IAudioPlaybackService _audioPlaybackService;
     private bool _isInitializing = false;
     private bool _isDisposed = false;
 
@@ -59,12 +59,14 @@ public class VideoPlayerViewModel : ViewModelBase
         IModalService modalService,
         ILoggingService loggingService,
         ISongDataService songDataService,
-        INotificationService notificationService)
+        INotificationService notificationService,
+        IAudioPlaybackService audioPlaybackService)
     {
         _modalService = modalService;
         _loggingService = loggingService;
         _songDataService = songDataService;
         _notificationService = notificationService;
+        _audioPlaybackService = audioPlaybackService;
 
         var canExecuteOnActiveLoop = this.WhenAnyValue(x => x.ActiveLoopSection)
                                          .Select(section => section != null)
@@ -191,13 +193,15 @@ public class VideoPlayerViewModel : ViewModelBase
         this.WhenAnyValue(x => x.CurrentTime, x => x.LoopingActive, x => x.ActiveLoopSection)
             .Where(tuple => tuple.Item2 && tuple.Item3 != null)
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(tuple =>
+            .Subscribe(async tuple =>
             {
                 var (currentTime, _, activeLoopSection) = tuple;
 
                 if (currentTime > activeLoopSection?.EndTime || currentTime < activeLoopSection?.StartTime)
                 {
                     _loggingService.Debug($"Looping back to start time: {activeLoopSection.StartTime}");
+
+                    await _audioPlaybackService.PlayMetronomeTickAsync();
                     YoutubePlayerController?.SeekTo(activeLoopSection.StartTime.TotalSeconds);
                 }
             })
