@@ -60,10 +60,12 @@
         <!-- Base styles without animation -->
         <Style Selector="Grid.notesPanel[Tag=true]">
             <Setter Property="Width" Value="300"/>
+            <Setter Property="Margin" Value="12,0,0,0"/>
         </Style>
 
         <Style Selector="Grid.notesPanel[Tag=false]">
             <Setter Property="Width" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
         </Style>
 
         <Style Selector="Button.danger">
@@ -159,7 +161,6 @@
                 Classes.initialized="{Binding HasInitialized}"
                 Grid.Column="1"
                 Tag="{Binding IsNotesVisible}"
-                Margin="12,0,0,0"
                 ClipToBounds="True">
                 <Border Background="#2D2D2D"
                         CornerRadius="4"
