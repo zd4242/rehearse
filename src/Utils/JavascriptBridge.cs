@@ -1,5 +1,3 @@
-using SongLibrary.ViewModels;
-
 namespace SongLibrary.Utils;
 
 public class JavascriptBridge(YoutubePlayerController controller)

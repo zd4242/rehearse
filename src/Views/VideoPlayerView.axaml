@@ -141,11 +141,13 @@
                 <StackPanel Grid.Column="2"
                           Spacing="13">
 
-                    <ToggleSwitch OnContent="Looping Enabled"
-                                OffContent="Looping Disabled"
-                                IsChecked="{Binding LoopingActive}"
-                                Command="{Binding ToggleLoopCommand}"
-                                VerticalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ToggleSwitch OnContent="Looping Enabled"
+                                    OffContent="Looping Disabled"
+                                    IsChecked="{Binding LoopingActive}"
+                                    Command="{Binding ToggleLoopCommand}"
+                                    VerticalAlignment="Center"/>
+                    </StackPanel>
 
                     <!-- Loop Section Selection and management buttons -->
                     <StackPanel Orientation="Horizontal" Spacing="5">

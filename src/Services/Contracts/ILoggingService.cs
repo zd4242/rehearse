@@ -1,5 +1,3 @@
-using System;
-
 namespace SongLibrary.Services.Contracts;
 
 public enum LogLevel

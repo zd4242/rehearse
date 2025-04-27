@@ -33,6 +33,7 @@ public partial class App : Application
         services.AddSingleton<ILoggingService, ConsoleLoggingService>();
         services.AddSingleton<IBackupService, BackupService>();
         services.AddSingleton<IModalService, ModalService>();
+        services.AddSingleton<IAudioPlaybackService, AudioPlaybackService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();
