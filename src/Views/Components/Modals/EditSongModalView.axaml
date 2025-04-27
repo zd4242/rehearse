@@ -19,7 +19,12 @@
             <TextBlock Text="Artist:"/>
             <TextBox Text="{Binding Artist}"/>
         </StackPanel>
-        
+
+        <StackPanel Spacing="5">
+            <TextBlock Text="Youtube URL:"/>
+            <TextBox Text="{Binding YoutubeUrl}"/>
+        </StackPanel>
+
         <StackPanel Spacing="5" IsVisible="{Binding ShowNotes}">
             <TextBlock Text="Notes:"/>
             <TextBox Text="{Binding Notes}"

@@ -9,6 +9,7 @@ public class EditSongModalViewModel : ViewModelBase
     [Reactive] public string Title { get; set; }
     [Reactive] public string Artist { get; set; }
     [Reactive] public string Notes { get; set; }
+    [Reactive] public string YoutubeUrl { get; private set; }
     [Reactive] public bool ShowNotes { get; set; }
 
     private readonly Song _song;
@@ -24,12 +25,14 @@ public class EditSongModalViewModel : ViewModelBase
         Title = song.Title;
         Artist = song.Artist ?? string.Empty;
         Notes = song.Notes;
+        YoutubeUrl = song.YouTubeUrl ?? string.Empty;
     }
 
     public void ApplyChanges()
     {
         _song.Title = Title;
         _song.Artist = Artist;
+        _song.YouTubeUrl = YoutubeUrl;
 
         if (ShowNotes)
         {
