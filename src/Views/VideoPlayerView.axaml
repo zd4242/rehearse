@@ -54,7 +54,7 @@
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
-        <Border Grid.Row="1" Background="#333" Padding="25">
+        <Border Grid.Row="1" Background="#333" Padding="15">
             <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*"
                   IsEnabled="{Binding !IsPlayerLoading}">
 
@@ -147,6 +147,11 @@
                                     IsChecked="{Binding LoopingActive}"
                                     Command="{Binding ToggleLoopCommand}"
                                     VerticalAlignment="Center"/>
+
+                    <CheckBox Content="Play Intro Ticks"
+                             IsChecked="{Binding PlayLoopIntroTicks}"
+                             VerticalAlignment="Center"
+                             Margin="10,0,0,0"/>
                     </StackPanel>
 
                     <!-- Loop Section Selection and management buttons -->

@@ -2,5 +2,5 @@ namespace SongLibrary.Services.Contracts;
 
 public interface IAudioPlaybackService
 {
-    Task PlayMetronomeTickAsync();
+    Task PlayMetronomeTicksAsync(int tickCount, int msDelayAfterTick);
 }

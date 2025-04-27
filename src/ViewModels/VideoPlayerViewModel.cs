@@ -40,6 +40,7 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] public bool ShowVideoPlayer { get; private set; }
     [Reactive] public bool IsPlaying { get; private set; }
     [Reactive] public bool LoopingActive { get; private set; }
+    [Reactive] public bool PlayLoopIntroTicks { get; internal set; }
     [Reactive] public double PlaybackRate { get; private set; } = 1.0;
 
     public ICommand PlayVideoCommand { get; private set; }
@@ -201,8 +202,13 @@ public class VideoPlayerViewModel : ViewModelBase
                 {
                     _loggingService.Debug($"Looping back to start time: {activeLoopSection.StartTime}");
 
-                    await _audioPlaybackService.PlayMetronomeTickAsync();
                     YoutubePlayerController?.SeekTo(activeLoopSection.StartTime.TotalSeconds);
+                    if (PlayLoopIntroTicks)
+                    {
+                        YoutubePlayerController?.PauseVideo();
+                        await _audioPlaybackService.PlayMetronomeTicksAsync(2, 700);
+                        YoutubePlayerController?.PlayVideo();
+                    }
                 }
             })
             .DisposeWith(Disposables);

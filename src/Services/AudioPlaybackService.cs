@@ -11,7 +11,7 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
 
     private const string MetronomeTickPath = @"src\Assets\Perc_Teeth_hi.wav";
 
-    private float _volume = .3f;
+    private float _volume = .2f;
     public float Volume
     {
         get => _volume;
@@ -46,22 +46,6 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
         }
     }
 
-
-    public Task PlayMetronomeTickAsync()
-    {
-        if (_waveOutDevice != null && _audioFileReader != null)
-        {
-            _waveOutDevice.Stop();
-            _audioFileReader.Position = 0;
-            _waveOutDevice.Play();
-        }
-        else
-        {
-            _loggingService.Warning("Audio playback is not initialized. Cannot play tick.");
-        }
-        return Task.CompletedTask;
-    }
-
     public void Dispose()
     {
         _waveOutDevice?.Stop();
@@ -71,5 +55,24 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
         _waveOutDevice = null;
         _loggingService.Information("AudioPlaybackService Disposed.");
         GC.SuppressFinalize(this);
+    }
+
+    public async Task PlayMetronomeTicksAsync(int tickCount, int msDelayAfterTick)
+    {
+        if (_waveOutDevice != null && _audioFileReader != null)
+        {
+            for (int i = 0; i < tickCount; i++)
+            {
+                _waveOutDevice.Stop();
+                _audioFileReader.Position = 0;
+                _waveOutDevice.Play();
+
+                await Task.Delay(msDelayAfterTick);
+            }
+        }
+        else
+        {
+            _loggingService.Warning("Audio playback is not initialized. Cannot play tick.");
+        }
     }
 }
