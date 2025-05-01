@@ -1,11 +1,17 @@
 using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 using SongLibrary.Services.Contracts;
+using SongLibrary.ViewModels;
 using System.Reactive;
 using System.Reactive.Subjects;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Controls.ApplicationLifetimes;
 
 namespace SongLibrary.Services;
 
-public class ModalService : ReactiveObject, IModalService
+public class ModalService(ILoggingService loggingService) : ReactiveObject, IModalService
 {
     private readonly Subject<object> _showModalSubject = new();
     public IObservable<object> ShowModalObservable => _showModalSubject;
@@ -13,22 +19,50 @@ public class ModalService : ReactiveObject, IModalService
     private readonly Subject<Unit> _closeModalSubject = new();
     public IObservable<Unit> CloseModalObservable => _closeModalSubject;
 
-    private bool _isModalOpen;
-    public bool IsModalOpen
-    {
-        get => _isModalOpen;
-        private set => this.RaiseAndSetIfChanged(ref _isModalOpen, value);
-    }
+    private IInputElement? _elementToRestoreFocusTo = null;
 
-    public void ShowModal(object viewModel)
+    [Reactive] public bool IsModalOpen { get; private set; }
+
+    public void ShowModal(ViewModelBase modalViewModel)
     {
-        _showModalSubject.OnNext(viewModel);
+        _elementToRestoreFocusTo = null;
+
+        var lifetime = GetDesktopLifetime();
+        if (lifetime?.MainWindow?.FocusManager != null)
+        {
+            _elementToRestoreFocusTo = lifetime.MainWindow.FocusManager.GetFocusedElement();
+        }
+
+        _showModalSubject.OnNext(modalViewModel);
         IsModalOpen = true;
     }
 
     public void CloseModal()
     {
-        _closeModalSubject.OnNext(Unit.Default);
-        IsModalOpen = false;
+        if (IsModalOpen)
+        {
+            var lifetime = GetDesktopLifetime();
+            if (_elementToRestoreFocusTo is Control controlToRestore && controlToRestore.IsAttachedToVisualTree() && controlToRestore.Focusable)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    controlToRestore.Focus(NavigationMethod.Unspecified);
+                }, DispatcherPriority.Input);
+            }
+            else
+            {
+                loggingService.Warning($"Couldn't restore focus in {nameof(ModalService)}.");
+            }
+
+
+            _closeModalSubject.OnNext(Unit.Default);
+            IsModalOpen = false;
+            _elementToRestoreFocusTo = null;
+        }
+    }
+
+    private IClassicDesktopStyleApplicationLifetime? GetDesktopLifetime()
+    {
+        return Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
     }
 }

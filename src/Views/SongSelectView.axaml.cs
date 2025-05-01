@@ -1,7 +1,6 @@
 using System.Reactive.Linq;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using SongLibrary.ViewModels;
 
 namespace SongLibrary.Views;
 
@@ -63,10 +62,14 @@ public partial class SongSelectView : UserControl
 
     private void SongSelectView_AttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
+        this.Focus();
+
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel != null)
         {
             var searchTextBox = this.FindControl<TextBox>(SearchBoxName);
+            if (searchTextBox == null)
+                throw new Exception("Cannot find textbox in codebehind");
 
             // Existing keyboard handler
             _keyDownHandler = Observable.FromEventPattern<KeyEventArgs>(
@@ -80,8 +83,9 @@ public partial class SongSelectView : UserControl
                     && x.EventArgs.KeyModifiers == KeyModifiers.Control
                     && searchTextBox != null)
                 {
-                    searchTextBox.Focus();
+                    searchTextBox.Focus(); // TODO: Fix this stealing focus from the modal when active. Check if currently focused element is a part (child) of this user control
                     searchTextBox.SelectAll();
+                    x.EventArgs.Handled = true; // Prevent further processing
                 }
 
                 // Clear and unfocus textbox with ESC
@@ -90,15 +94,8 @@ public partial class SongSelectView : UserControl
                     && searchTextBox.IsFocused)
                 {
                     searchTextBox.Clear();
-                    topLevel.FocusManager?.ClearFocus();
-                }
-
-                else if (x.EventArgs.Key == Key.N
-                    && x.EventArgs.KeyModifiers == KeyModifiers.Control
-                    && DataContext is SongSelectViewModel viewModel
-                    && viewModel.OpenAddSongModalCommand.CanExecute(null))
-                {
-                    viewModel.OpenAddSongModalCommand.Execute(null);
+                    Focus();
+                    x.EventArgs.Handled = true; // Prevent further processing
                 }
             });
 
@@ -109,15 +106,20 @@ public partial class SongSelectView : UserControl
             )
             .Subscribe(x =>
             {
-                // Unfocus search textbox when clicking elsewhere
-                if (searchTextBox != null)
+                var clickedElement = x.EventArgs.Source as Visual;
+                if (clickedElement == null)
+                    return;
+
+                if (searchTextBox.IsFocused && !IsPartOfSearchBox(clickedElement, searchTextBox))
                 {
-                    var clickedElement = x.EventArgs.Source as Visual;
-                    if (clickedElement != null && !IsPartOfSearchBox(clickedElement, searchTextBox))
-                    {
-                        topLevel.FocusManager?.ClearFocus();
-                    }
+                    Focus();
+                    x.EventArgs.Handled = true; // Indicate we handled the press here
                 }
+
+                // else if (!searchTextBox.IsFocused && this.IsVisualAncestorOf(clickedElement))
+                // {
+                //     Focus();
+                // }
             });
         }
     }
