@@ -38,6 +38,11 @@
         </Style>
     </UserControl.Styles>
 
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding RestartLoopCommand}" />
+        <KeyBinding Gesture="Left" Command="{Binding RestartLoopCommand}" />
+    </UserControl.KeyBindings>
+
     <Grid RowDefinitions="*, Auto">
         <!-- === Player Area (Row 0) === -->
         <Panel Grid.Row="0">

@@ -53,6 +53,7 @@ public class VideoPlayerViewModel : ViewModelBase
     public ICommand SetLoopStartCommand { get; private set; }
     public ICommand SetLoopEndCommand { get; private set; }
     public ICommand AddNewLoopSectionCommand { get; private set; }
+    public ICommand RestartLoopCommand { get; private set; }
     public ReactiveCommand<Unit, Unit> EditLoopSectionNameCommand { get; private set; }
     public ReactiveCommand<Unit, Unit> DeleteActiveLoopSectionCommand { get; private set; }
 
@@ -150,6 +151,11 @@ public class VideoPlayerViewModel : ViewModelBase
             }
         });
 
+        RestartLoopCommand = ReactiveCommand.Create(async () =>
+        {
+            await RestartLoop();
+        }); // TODO: RESUME- properly handle videoplayer view focus, so that this keybind works
+        
         EditLoopSectionNameCommand = ReactiveCommand.Create(EditLoopSectionNameAsync, canExecuteOnActiveLoop);
         DeleteActiveLoopSectionCommand = ReactiveCommand.Create(TryDeleteActiveLoopSectionAsync, canExecuteOnActiveLoop);
 
@@ -200,15 +206,7 @@ public class VideoPlayerViewModel : ViewModelBase
 
                 if (currentTime > activeLoopSection?.EndTime || currentTime < activeLoopSection?.StartTime)
                 {
-                    _loggingService.Debug($"Looping back to start time: {activeLoopSection.StartTime}");
-
-                    YoutubePlayerController?.SeekTo(activeLoopSection.StartTime.TotalSeconds);
-                    if (PlayLoopIntroTicks)
-                    {
-                        YoutubePlayerController?.PauseVideo();
-                        await _audioPlaybackService.PlayMetronomeTicksAsync(2, 700);
-                        YoutubePlayerController?.PlayVideo();
-                    }
+                    await RestartLoop();
                 }
             })
             .DisposeWith(Disposables);
@@ -301,6 +299,23 @@ public class VideoPlayerViewModel : ViewModelBase
             return match.Groups[1].Value;
 
         return null;
+    }
+
+    private async Task RestartLoop()
+    {
+        if (ActiveLoopSection == null)
+        {
+            _loggingService.Warning($"Null active loop in {nameof(RestartLoop)}.");
+            return;
+        }
+
+        YoutubePlayerController?.SeekTo(ActiveLoopSection.StartTime.TotalSeconds);
+        if (PlayLoopIntroTicks)
+        {
+            YoutubePlayerController?.PauseVideo();
+            await _audioPlaybackService.PlayMetronomeTicksAsync(2, 700);
+            YoutubePlayerController?.PlayVideo();
+        }
     }
 
     private async Task SaveLoopSectionsAsync()
