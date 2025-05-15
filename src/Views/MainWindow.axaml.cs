@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using System.Diagnostics;
 
 namespace SongLibrary.Views;
 
@@ -20,6 +21,9 @@ public partial class MainWindow : Window
 
         this.GetObservable(WindowStateProperty)
             .Subscribe(x => UpdateMaximizeRestoreButton());
+
+        // this.AddHandler(InputElement.GotFocusEvent, Window_FocusChanged, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        // this.AddHandler(InputElement.LostFocusEvent, Window_FocusChanged, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
     }
 
     private void UpdateMaximizeRestoreButton()
@@ -37,6 +41,24 @@ public partial class MainWindow : Window
                     "M4,4H20V20H4V4M6,8V18H18V8H6Z");
             }
         }
+    }
+
+    private void Window_FocusChanged(object? sender, RoutedEventArgs e)
+    {
+        var element = e.Source as IInputElement;
+        var eventName = e.RoutedEvent?.Name;
+        var visualElement = element as Visual;
+        var currentFocus = visualElement != null ? FocusManager?.GetFocusedElement() : null;
+
+        Debug.WriteLine($"Focus Changed: Event={eventName}, Source={element?.GetType().Name}, Name={((element as StyledElement)?.Name) ?? "null"}");
+
+        if (e is GotFocusEventArgs gotFocusArgs)
+        {
+            Debug.WriteLine($"  NavigationMethod: {gotFocusArgs.NavigationMethod}, KeyModifiers: {gotFocusArgs.KeyModifiers}");
+        }
+
+        Debug.WriteLine($"  Current Window Focus: {currentFocus?.GetType().Name}, Name={((currentFocus as StyledElement)?.Name) ?? "null"}");
+        Debug.WriteLine("---");
     }
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)

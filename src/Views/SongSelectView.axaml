@@ -140,7 +140,7 @@
                 </Button>
 
                 <!-- Search Box -->
-                <TextBox Name="SearchBox"
+                <TextBox Name="{x:Static local:SongSelectView.SearchBoxName}" 
                         Width="200"
                         Watermark="Search songs..."
                         Text="{Binding SearchText}">

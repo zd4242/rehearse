@@ -15,9 +15,10 @@ public partial class SongDetailView : UserControl
         // Add pointer pressed event handler for back navigation
         PointerPressed += SongDetailView_PointerPressed;
 
-        // Set up keyboard handling when the control is attached to the visual tree
-        AttachedToVisualTree += SongDetailView_AttachedToVisualTree;
-        DetachedFromVisualTree += SongDetailView_DetachedFromVisualTree;
+        // TODO: uncomment
+        // // Set up keyboard handling when the control is attached to the visual tree
+        // AttachedToVisualTree += SongDetailView_AttachedToVisualTree;
+        // DetachedFromVisualTree += SongDetailView_DetachedFromVisualTree;
     }
 
     private void SongDetailView_AttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -25,6 +26,8 @@ public partial class SongDetailView : UserControl
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel != null)
         {
+            // TODO: replace with other keybinds rather than global listener?
+
             // Handle keyboard shortcuts globally for the window
             _keyDownHandler = Observable.FromEventPattern<KeyEventArgs>(
                 h => topLevel.KeyDown += h,

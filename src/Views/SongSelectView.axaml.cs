@@ -6,7 +6,8 @@ namespace SongLibrary.Views;
 
 public partial class SongSelectView : UserControl
 {
-    private const string SearchBoxName = "SearchBox";
+    public static readonly string SearchBoxName = "SearchBox";
+
     private IDisposable? _keyDownHandler;
     private IDisposable? _pointerPressedHandler;
 
