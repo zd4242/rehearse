@@ -1,9 +1,10 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="SongLibrary.App"
+             xmlns:behaviors="using:SongLibrary.Behaviors"
+             xmlns:input="using:Avalonia.Input"
              xmlns:local="using:SongLibrary"
+             x:Class="SongLibrary.App"
              RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
     <Application.Resources>
         <Color x:Key="SystemAccentColor">#0078D4</Color>
@@ -22,5 +23,10 @@
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+
+        <!-- <Style Selector="Button, ToggleSwitch"> -->
+        <Style Selector=":is(input|InputElement)">
+            <Setter Property="behaviors:FocusRestorer.RestoreFocusAfterCommand" Value="True" />
+        </Style>
     </Application.Styles>
 </Application>
