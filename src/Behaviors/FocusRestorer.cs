@@ -1,6 +1,5 @@
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.ReactiveUI;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReactiveUI;
@@ -12,7 +11,7 @@ namespace SongLibrary.Behaviors;
 
 public class FocusRestorer
 {
-    static FocusRestorer()
+    static FocusRestorer() // Todo: Inject logger??
     {
         RestoreFocusAfterCommandProperty.Changed.AddClassHandler<Interactive>(OnRestoreFocusAfterCommandChanged);
     }
@@ -48,29 +47,32 @@ public class FocusRestorer
 
         if ((bool?)e.NewValue == true)
         {
-            var disposables = new CompositeDisposable();
+            var compositeDisposable = new CompositeDisposable();
+            var innerSerialDisposable = new SerialDisposable().DisposeWith(compositeDisposable);
 
             GetCommandObservable(commandSource, d)
                 ?.Select(cmd => cmd as IReactiveCommand) // We only care about IReactiveCommand
-                .Subscribe(reactiveCommand => HandleReactiveCommandChanged(reactiveCommand, inputElement, disposables))
-                .DisposeWith(disposables); // This outer subscription  needs to be managed
+                .Subscribe(reactiveCommand => HandleReactiveCommandChanged(reactiveCommand, inputElement, innerSerialDisposable))
+                .DisposeWith(compositeDisposable);
 
-            inputElement.SetValue(ActiveSubscriptionProperty, disposables); // Store the main disposable
+            inputElement.SetValue(ActiveSubscriptionProperty, compositeDisposable); // Store the main disposable
         }
     }
 
-    private static void HandleReactiveCommandChanged(IReactiveCommand? reactiveCommand, InputElement inputElement, CompositeDisposable disposables)
+    private static void HandleReactiveCommandChanged(IReactiveCommand? reactiveCommand,
+        InputElement inputElement, SerialDisposable serialDisposable)
     {
-        // Dispose previous command-specific subscriptions
-        disposables.Clear(); // Clears and disposes previous subscriptions in the composite
-
         if (reactiveCommand == null)
+        {
+            serialDisposable.Disposable = null;
             return;
+        }
 
         InputElement? focusedElementBeforeExecution = null;
 
-        reactiveCommand.IsExecuting
-            .ObserveOn(AvaloniaScheduler.Instance) // Ensure UI thread for focus checks
+        // Assign new subscription (disposes of any previous one)
+        serialDisposable.Disposable = reactiveCommand.IsExecuting
+            .ObserveOn(RxApp.MainThreadScheduler) // Ensure UI thread for focus checks
             .Subscribe(isExecuting =>
             {
                 if (isExecuting)
@@ -107,8 +109,7 @@ public class FocusRestorer
                         focusedElementBeforeExecution = null;
                     }
                 }
-            })
-            .DisposeWith(disposables);
+            });
     }
 
     private static IObservable<ICommand?>? GetCommandObservable(ICommandSource srcOwner, AvaloniaObject hostObject)
