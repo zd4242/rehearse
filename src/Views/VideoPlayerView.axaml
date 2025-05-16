@@ -71,14 +71,14 @@
             <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*"
                   IsEnabled="{Binding !IsPlayerLoading}">
 
-                <!-- Left Side Controls -->
+                <!-- Left Column Controls -->
                 <StackPanel Grid.Column="0" 
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Orientation="Vertical"
                         Spacing="20">
                     
-                    <!-- Right Side/Status -->
+                    <!-- Status -->
                     <TextBlock Text="{Binding PlayerState}"
                             Foreground="White"
                             HorizontalAlignment="Center"
@@ -147,32 +147,16 @@
 
                 </StackPanel>
 
-                <Border Grid.Column="1" 
-                        Classes="vertical-separator"/>
+                <Border Grid.Column="1" Classes="vertical-separator"/>
 
-                <!-- Center Loop Controls -->
-                <StackPanel Grid.Column="2"
-                          Spacing="13">
+                <!-- Center Column Loop Controls -->
+                <StackPanel Grid.Column="2" Spacing="25" Orientation="Horizontal">
 
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <ToggleSwitch OnContent="Looping Enabled"
-                                    OffContent="Looping Disabled"
-                                    IsChecked="{Binding LoopingActive}"
-                                    Command="{Binding ToggleLoopCommand}"
-                                    VerticalAlignment="Center"/>
-
-                    <CheckBox Content="Play Intro Ticks"
-                             IsChecked="{Binding PlayLoopIntroTicks}"
-                             VerticalAlignment="Center"
-                             Margin="10,0,0,0"/>
-                    </StackPanel>
-
-                    <!-- Loop Section Selection and management buttons -->
-                    <StackPanel Orientation="Horizontal" Spacing="5">
+                    <!-- Loop section selection and CRUD -->
+                    <StackPanel Orientation="Vertical" Spacing="10" VerticalAlignment="Center">
                         <ComboBox ItemsSource="{Binding LoopSections}"
                                     SelectedItem="{Binding ActiveLoopSection}"
                                     MinWidth="130"
-                                    Margin="0,0,5,0"
                                     HorizontalAlignment="Stretch">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
@@ -183,79 +167,101 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
 
-                        <!-- Add Button -->
-                        <Button Command="{Binding AddNewLoopSectionCommand}"
-                                Width="30"
-                                Height="30"
-                                Padding="5"
-                                ToolTip.Tip="Add New Loop Section"
-                                VerticalAlignment="Center">
-                            <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
-                                    Width="12" Height="12"/>
-                        </Button>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="5">
+                            <!-- Add Button -->
+                            <Button Command="{Binding AddNewLoopSectionCommand}"
+                                    Width="30"
+                                    Height="30"
+                                    Padding="5"
+                                    ToolTip.Tip="Add New Loop Section"
+                                    VerticalAlignment="Center">
+                                <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
+                                        Width="12" Height="12"/>
+                            </Button>
 
-                        <!-- Edit Name Button -->
-                        <Button Command="{Binding EditLoopSectionNameCommand}"
-                                Width="30"
-                                Height="30"
-                                Padding="5"
-                                ToolTip.Tip="Edit Selected Loop Name"
-                                VerticalAlignment="Center">
-                            <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" 
-                                    Width="14" Height="14"/>
-                        </Button>
+                            <!-- Edit Name Button -->
+                            <Button Command="{Binding EditLoopSectionNameCommand}"
+                                    Width="30"
+                                    Height="30"
+                                    Padding="5"
+                                    ToolTip.Tip="Edit Selected Loop Name"
+                                    VerticalAlignment="Center">
+                                <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" 
+                                        Width="14" Height="14"/>
+                            </Button>
 
-                        <!-- Delete Button -->
-                        <Button Command="{Binding DeleteActiveLoopSectionCommand}"
-                                Width="30"
-                                Height="30"
-                                Padding="5"
-                                ToolTip.Tip="Delete Selected Loop"
-                                VerticalAlignment="Center">
-                            <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
-                                    Width="14" Height="14"/>
-                        </Button>
+                            <!-- Delete Button -->
+                            <Button Command="{Binding DeleteActiveLoopSectionCommand}"
+                                    Width="30"
+                                    Height="30"
+                                    Padding="5"
+                                    ToolTip.Tip="Delete Selected Loop"
+                                    VerticalAlignment="Center">
+                                <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
+                                        Width="14" Height="14"/>
+                            </Button>
+                        </StackPanel>
                     </StackPanel>
 
-                    <!-- Loop Start / End Buttons-->
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,*">
-                        <!-- Start Time -->
-                        <StackPanel Grid.Column="1" 
-                                  Orientation="Vertical" 
-                                  HorizontalAlignment="Center"
-                                  Margin="0,0,15,0">
-                            <TextBlock Text="{Binding ActiveLoopSection.StartTime, StringFormat='{}{0:m\\:ss}'}"
-                                    Foreground="White"
-                                    Padding="0,0,0,5"
-                                    HorizontalAlignment="Center"/>
+                    <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Spacing="3">
+                        <ToggleSwitch OnContent="Looping Enabled"
+                                    OffContent="Looping Disabled"
+                                    IsChecked="{Binding LoopingActive}"
+                                    Command="{Binding ToggleLoopCommand}"
+                                    VerticalAlignment="Center"/>
+
+                        <CheckBox Content="Play Intro Ticks"
+                             Margin="0,0,0,5"
+                             IsChecked="{Binding PlayLoopIntroTicks}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center">
+                            <CheckBox.ContentTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Margin="10,0,0,0" />
+                                </DataTemplate>
+                            </CheckBox.ContentTemplate>
+                        </CheckBox>
                     
-                            <Button Command="{Binding SetLoopStartCommand}"
-                                    Padding="10,5"
-                                    Content="Start"/>
-                        </StackPanel>
+                        <!-- Loop Start / End Buttons-->
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,*">
+                            <!-- Start Time -->
+                            <StackPanel Grid.Column="1" 
+                                    Orientation="Vertical" 
+                                    HorizontalAlignment="Center"
+                                    Margin="0,0,15,0">
+                                <TextBlock Text="{Binding ActiveLoopSection.StartTime, StringFormat='{}{0:m\\:ss}'}"
+                                        Foreground="White"
+                                        Padding="0,0,0,3"
+                                        HorizontalAlignment="Center"/>
+                        
+                                <Button Command="{Binding SetLoopStartCommand}"
+                                        Padding="10,5"
+                                        Content="Start"/>
+                            </StackPanel>
 
-                        <TextBlock Grid.Column="2"
-                            Text="—"
-                            Foreground="White"
-                            VerticalAlignment="Top"
-                            HorizontalAlignment="Center"
-                            FontSize="16"
-                            Margin="0,0,15,23"/>
+                            <TextBlock Grid.Column="2"
+                                Text="—"
+                                Foreground="White"
+                                VerticalAlignment="Top"
+                                HorizontalAlignment="Center"
+                                FontSize="16"
+                                Margin="0,0,15,23"/>
 
-                        <!-- End Time -->
-                        <StackPanel Grid.Column="3" 
-                                  Orientation="Vertical" 
-                                  HorizontalAlignment="Center">
-                            <TextBlock Text="{Binding ActiveLoopSection.EndTime, StringFormat='{}{0:m\\:ss}'}"
-                                    Foreground="White"
-                                    Padding="0,0,0,5"
-                                    HorizontalAlignment="Center"/>
+                            <!-- End Time -->
+                            <StackPanel Grid.Column="3" 
+                                    Orientation="Vertical" 
+                                    HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding ActiveLoopSection.EndTime, StringFormat='{}{0:m\\:ss}'}"
+                                        Foreground="White"
+                                        Padding="0,0,0,3"
+                                        HorizontalAlignment="Center"/>
 
-                            <Button Command="{Binding SetLoopEndCommand}"
-                                    Padding="10,5"
-                                    Content="End"/>
-                        </StackPanel>
-                    </Grid>
+                                <Button Command="{Binding SetLoopEndCommand}"
+                                        Padding="10,5"
+                                        Content="End"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
                 </StackPanel>
 
                 <Border Grid.Column="3" 
