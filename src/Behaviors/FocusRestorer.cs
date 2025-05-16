@@ -33,9 +33,9 @@ public class FocusRestorer
     public static void SetRestoreFocusAfterCommand(Interactive obj, bool value) =>
         obj.SetValue(RestoreFocusAfterCommandProperty, value);
 
-    public static void OnRestoreFocusAfterCommandChanged(AvaloniaObject d, AvaloniaPropertyChangedEventArgs e)
+    public static void OnRestoreFocusAfterCommandChanged(AvaloniaObject obj, AvaloniaPropertyChangedEventArgs e)
     {
-        if (d is not ICommandSource commandSource || d is not InputElement inputElement)
+        if (obj is not ICommandSource commandSource || obj is not InputElement inputElement)
         {
             return;
         }
@@ -50,7 +50,7 @@ public class FocusRestorer
             var compositeDisposable = new CompositeDisposable();
             var innerSerialDisposable = new SerialDisposable().DisposeWith(compositeDisposable);
 
-            GetCommandObservable(commandSource, d)
+            GetCommandObservable(commandSource, obj)
                 ?.Select(cmd => cmd as IReactiveCommand) // We only care about IReactiveCommand
                 .Subscribe(reactiveCommand => HandleReactiveCommandChanged(reactiveCommand, inputElement, innerSerialDisposable))
                 .DisposeWith(compositeDisposable);

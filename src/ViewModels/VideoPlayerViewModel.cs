@@ -16,6 +16,8 @@ namespace SongLibrary.ViewModels;
 
 public class VideoPlayerViewModel : ViewModelBase
 {
+    private const int NUM_LOOP_INTRO_TICKS = 3;
+
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
@@ -43,7 +45,7 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] public bool PlayLoopIntroTicks { get; internal set; }
     [Reactive] public double PlaybackRate { get; private set; } = 1.0;
 
-    public ICommand PlayVideoCommand { get; private set; }
+    public ICommand PlayPauseVideoCommand { get; private set; }
     public ICommand PauseVideoCommand { get; private set; }
     public ICommand ToggleLoopCommand { get; private set; }
     public ICommand SkipForwardCommand { get; private set; }
@@ -74,7 +76,7 @@ public class VideoPlayerViewModel : ViewModelBase
                                          .Select(section => section != null)
                                          .ObserveOn(RxApp.MainThreadScheduler);
 
-        PlayVideoCommand = ReactiveCommand.Create(() =>
+        PlayPauseVideoCommand = ReactiveCommand.Create(() =>
         {
             if (YoutubePlayerController != null)
             {
@@ -151,11 +153,7 @@ public class VideoPlayerViewModel : ViewModelBase
             }
         });
 
-        RestartLoopCommand = ReactiveCommand.Create(async () =>
-        {
-            await RestartLoop();
-        }); // TODO: RESUME- properly handle videoplayer view focus, so that this keybind works
-        
+        RestartLoopCommand = ReactiveCommand.Create(RestartLoop);
         EditLoopSectionNameCommand = ReactiveCommand.Create(EditLoopSectionNameAsync, canExecuteOnActiveLoop);
         DeleteActiveLoopSectionCommand = ReactiveCommand.Create(TryDeleteActiveLoopSectionAsync, canExecuteOnActiveLoop);
 
@@ -313,7 +311,7 @@ public class VideoPlayerViewModel : ViewModelBase
         if (PlayLoopIntroTicks)
         {
             YoutubePlayerController?.PauseVideo();
-            await _audioPlaybackService.PlayMetronomeTicksAsync(2, 700);
+            await _audioPlaybackService.PlayMetronomeTicksAsync(NUM_LOOP_INTRO_TICKS, 700);
             YoutubePlayerController?.PlayVideo();
         }
     }

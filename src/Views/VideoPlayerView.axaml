@@ -2,9 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SongLibrary.ViewModels"
              xmlns:converters="using:SongLibrary.Views.Converters"
-             x:Class="SongLibrary.Views.VideoPlayerView"
              xmlns:webview="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
-             x:DataType="vm:VideoPlayerViewModel">
+             x:Class="SongLibrary.Views.VideoPlayerView"
+             x:DataType="vm:VideoPlayerViewModel"
+             Focusable="True">
     <UserControl.Resources>
         <converters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
     </UserControl.Resources>
@@ -39,8 +40,15 @@
     </UserControl.Styles>
 
     <UserControl.KeyBindings>
-        <KeyBinding Gesture="Ctrl+N" Command="{Binding RestartLoopCommand}" />
         <KeyBinding Gesture="Left" Command="{Binding RestartLoopCommand}" />
+        <KeyBinding Gesture="Space" Command="{Binding PlayPauseVideoCommand}" />
+        
+        <KeyBinding Gesture="Shift+OemComma" Command="{Binding DecreasePlaybackRateCommand}" /> <!-- Shift + < -->
+        <KeyBinding Gesture="Shift+OemPeriod" Command="{Binding IncreasePlaybackRateCommand}" /> <!-- Shift + > -->
+
+        <KeyBinding Gesture="J" Command="{Binding SkipBackwardCommand}" />
+        <KeyBinding Gesture="K" Command="{Binding PlayPauseVideoCommand}" />
+        <KeyBinding Gesture="L" Command="{Binding SkipForwardCommand}" />
     </UserControl.KeyBindings>
 
     <Grid RowDefinitions="*, Auto">
@@ -55,7 +63,7 @@
             </Border>
 
             <!-- WebView Container -->
-            <webview:WebView x:Name="webView" IsVisible="{Binding ShowVideoPlayer}" Focusable="True" />
+            <webview:WebView x:Name="webView" IsVisible="{Binding ShowVideoPlayer}" />
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
@@ -89,7 +97,7 @@
                         </Button>
 
                         <!-- Play/Pause Button -->
-                        <Button Command="{Binding PlayVideoCommand}"
+                        <Button Command="{Binding PlayPauseVideoCommand}"
                                 MinWidth="40"
                                 Height="40"
                                 Padding="5">
