@@ -231,7 +231,6 @@ public class VideoPlayerViewModel : ViewModelBase
 
         controller.WhenAnyValue(x => x.PlayerState)
                   .ObserveOn(RxApp.MainThreadScheduler)
-                  .Do(state => _loggingService.Debug($"Player state changed: {state}"))
                   .BindTo(this, vm => vm.PlayerState)
                   .DisposeWith(Disposables);
 
@@ -245,11 +244,7 @@ public class VideoPlayerViewModel : ViewModelBase
             .Where(isReady => isReady)
             .Take(1)
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(_ =>
-            {
-                _loggingService.Information("Youtube Player Controller reported IsPlayerReady = true.");
-                IsPlayerLoading = false;
-            })
+            .Subscribe(_ => { IsPlayerLoading = false; })
             .DisposeWith(Disposables);
     }
 
@@ -271,10 +266,7 @@ public class VideoPlayerViewModel : ViewModelBase
         try
         {
             videoId = "QEJpZjg8GuA"; // TODO: Use test ID for now, remove latter
-
-            YoutubePlayerController = new YoutubePlayerController(webView, videoId);
-
-            _loggingService.Information($"YoutubePlayerController assigned for video ID: {videoId}");
+            YoutubePlayerController = new YoutubePlayerController(webView, videoId, _loggingService);
         }
         catch (Exception ex)
         {

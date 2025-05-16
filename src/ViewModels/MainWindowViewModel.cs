@@ -17,15 +17,18 @@ public class MainWindowViewModel : ViewModelBase
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
     private readonly IModalService _modalService;
+    private readonly ILoggingService _loggingService;
 
     public MainWindowViewModel(
         Func<SongSelectViewModel> songSelectViewModelFactory,
         Func<SongDetailViewModel> songDetailViewModelFactory,
         NotificationOverlayViewModel notificationOverlay,
-        IModalService modalService)
+        IModalService modalService,
+        ILoggingService loggingService)
     {
         _songSelectViewModel = songSelectViewModelFactory();
         _modalService = modalService;
+        _loggingService = loggingService;
         _songDetailViewModelFactory = songDetailViewModelFactory;
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;

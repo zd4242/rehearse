@@ -1,5 +1,6 @@
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SongLibrary.Services.Contracts;
 using WebViewControl;
 
 namespace SongLibrary.Utils;
@@ -8,6 +9,7 @@ public class YoutubePlayerController : ReactiveObject
 {
     private const string BRIDGE_NAME = "bridge";
 
+    private readonly ILoggingService _loggingService;
     private string _videoId;
     private WebView _webView;
 
@@ -18,9 +20,10 @@ public class YoutubePlayerController : ReactiveObject
     [Reactive] public bool IsPlayerReady { get; set; }
     [Reactive] public double PlaybackRate { get; set; } = 1.0;
 
-    public YoutubePlayerController(WebView webView, string videoId)
+    public YoutubePlayerController(WebView webView, string videoId, ILoggingService loggingService)
     {
         _videoId = videoId; //_videoId = "QEJpZjg8GuA";
+        _loggingService = loggingService;
         _webView = webView;
 
         // Register a bridge object between C# and .js
@@ -173,7 +176,7 @@ public class YoutubePlayerController : ReactiveObject
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading content: {ex}");
+            _loggingService.Error($"Error loading content: {ex}");
         }
     }
 
@@ -193,7 +196,7 @@ public class YoutubePlayerController : ReactiveObject
     {
         if (_webView == null)
         {
-            Console.WriteLine($"Error: WebView is null when trying to execute {functionName}");
+            _loggingService.Error($"Error: WebView is null when trying to execute {functionName}");
             return;
         }
 
@@ -203,7 +206,7 @@ public class YoutubePlayerController : ReactiveObject
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error executing {functionName} command: {ex}");
+            _loggingService.Error($"Error executing {functionName} command: {ex}");
         }
     }
 

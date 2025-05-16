@@ -195,8 +195,6 @@ public class SongDetailViewModel : ViewModelBase
 
     protected override void Dispose(bool disposing)
     {
-        Console.WriteLine("TEST DETAIL VIEW DISPOSE CALLED");
-
         if (disposing)
         {
             _navigateBackSubject.Dispose();
