@@ -9,6 +9,7 @@ using SongLibrary.Services.Contracts;
 using SongLibrary.ViewModels.Components.Modals;
 using ReactiveUI.Fody.Helpers;
 using System.Reactive.Disposables;
+using System.Reactive.Linq;
 
 namespace SongLibrary.ViewModels;
 
@@ -157,9 +158,13 @@ public class SongDetailViewModel : ViewModelBase
             VideoPlayerViewModel.VideoUrl = song.YouTubeUrl;
         }
 
-        // Tablature VM
-        var images = song.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png")));
-        TablatureDisplayViewModel.LoadImages(images);
+        // Load any tablature images in the background
+        Observable.Start(() =>
+        {
+            return song.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png")));
+        }, RxApp.TaskpoolScheduler)
+        .ObserveOn(RxApp.MainThreadScheduler)
+        .Subscribe(TablatureDisplayViewModel.LoadImages);
     }
 
     private EditSongModalViewModel CreateEditSongViewModel(Song? song)
