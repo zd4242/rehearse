@@ -1,4 +1,6 @@
 ﻿using System.Reactive.Disposables;
+using System.Reactive.Linq;
+using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
@@ -13,11 +15,14 @@ public class MainWindowViewModel : ViewModelBase
 
     [Reactive] public ViewModelBase? CurrentPage { get; set; }
     [Reactive] public ModalViewModel ModalViewModel { get; set; }
+    [Reactive] private bool SongDetailViewModelLoaded { get; set; }
 
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
+
+    private SongDetailViewModel? _songDetailViewModel;
 
     public MainWindowViewModel(
         Func<SongSelectViewModel> songSelectViewModelFactory,
@@ -33,9 +38,13 @@ public class MainWindowViewModel : ViewModelBase
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;
 
+        Observable.Start(LoadSongDetailViewModel, RxApp.TaskpoolScheduler);
+
         ModalViewModel = new ModalViewModel();
 
-        _songSelectViewModel.SongSelected.Subscribe(LoadSong).DisposeWith(Disposables);
+        _songSelectViewModel.SongSelected.Subscribe(async (song) => await LoadSong(song))
+            .DisposeWith(Disposables);
+
         _modalService.ShowModalObservable.Subscribe(vm =>
         {
             ModalViewModel.Content = vm;
@@ -49,17 +58,34 @@ public class MainWindowViewModel : ViewModelBase
         }).DisposeWith(Disposables);
     }
 
-    private void LoadSong(Song song)
+    private void LoadSongDetailViewModel()
     {
-        var songDetailVM = _songDetailViewModelFactory();
-
-        songDetailVM.NavigateBack.Subscribe(_ =>
+        _songDetailViewModel = _songDetailViewModelFactory();
+        _songDetailViewModel.NavigateBack.Subscribe(_ =>
         {
             CurrentPage = _songSelectViewModel;
-            songDetailVM.Dispose();
+            _songDetailViewModel.Dispose();
+
+            // reset
+            SongDetailViewModelLoaded = false;
+            LoadSongDetailViewModel();
         }).DisposeWith(Disposables);
 
-        songDetailVM.LoadSong(song);
-        CurrentPage = songDetailVM;
+        SongDetailViewModelLoaded = true;
+    }
+
+    private async Task LoadSong(Song song)
+    {
+        // wait for vm to be loaded if needed
+        if (!SongDetailViewModelLoaded)
+        {
+            await this.WhenAnyValue(vm => vm.SongDetailViewModelLoaded)
+                .ObserveOn(RxApp.TaskpoolScheduler)
+                .Where(x => x)
+                .FirstAsync();
+        }
+
+        _songDetailViewModel?.LoadSong(song);
+        CurrentPage = _songDetailViewModel;
     }
 }
