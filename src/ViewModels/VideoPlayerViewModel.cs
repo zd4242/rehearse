@@ -39,7 +39,8 @@ public class VideoPlayerViewModel : ViewModelBase
 
     [Reactive] public bool ModalOpen { get; private set; } = false;
     [Reactive] public bool IsPlayerLoading { get; private set; } = true;
-    [Reactive] public bool ShowVideoPlayer { get; private set; }
+    [Reactive] public bool IsInvalidYoutubeUrl { get; private set; } = false;
+    [Reactive] public bool ShowVideoPlayer { get; private set; } = false;
     [Reactive] public bool IsPlaying { get; private set; }
     [Reactive] public bool LoopingActive { get; private set; }
     [Reactive] public bool PlayLoopIntroTicks { get; internal set; }
@@ -72,10 +73,6 @@ public class VideoPlayerViewModel : ViewModelBase
         _notificationService = notificationService;
         _audioPlaybackService = audioPlaybackService;
 
-        var canExecuteOnActiveLoop = this.WhenAnyValue(x => x.ActiveLoopSection)
-                                         .Select(section => section != null)
-                                         .ObserveOn(RxApp.MainThreadScheduler);
-
         PlayPauseVideoCommand = ReactiveCommand.Create(() =>
         {
             if (YoutubePlayerController != null)
@@ -87,35 +84,16 @@ public class VideoPlayerViewModel : ViewModelBase
             }
         });
 
-        PauseVideoCommand = ReactiveCommand.Create(() =>
-        {
-            YoutubePlayerController?.PauseVideo();
-        });
+        PauseVideoCommand = ReactiveCommand.Create(() => YoutubePlayerController?.PauseVideo());
+        ToggleLoopCommand = ReactiveCommand.Create(() => LoopingActive = !LoopingActive);
+        SkipForwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipForwards(15));
+        SkipBackwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipBackwards(15));
+        IncreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.IncreasePlaybackRate(0.1));
+        DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 
-        ToggleLoopCommand = ReactiveCommand.Create(() =>
-        {
-            LoopingActive = !LoopingActive;
-        });
-
-        SkipForwardCommand = ReactiveCommand.Create(() =>
-        {
-            YoutubePlayerController?.SkipForwards(15);
-        });
-
-        SkipBackwardCommand = ReactiveCommand.Create(() =>
-        {
-            YoutubePlayerController?.SkipBackwards(15);
-        });
-
-        IncreasePlaybackRateCommand = ReactiveCommand.Create(() =>
-        {
-            YoutubePlayerController?.IncreasePlaybackRate(0.1);
-        });
-
-        DecreasePlaybackRateCommand = ReactiveCommand.Create(() =>
-        {
-            YoutubePlayerController?.DecreasePlaybackRate(0.1);
-        });
+        var canExecuteOnActiveLoop = this.WhenAnyValue(x => x.ActiveLoopSection)
+                                         .Select(section => section != null)
+                                         .ObserveOn(RxApp.MainThreadScheduler);
 
         SetLoopStartCommand = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -135,27 +113,11 @@ public class VideoPlayerViewModel : ViewModelBase
             }
         }, canExecuteOnActiveLoop);
 
-        AddNewLoopSectionCommand = ReactiveCommand.Create(async () =>
-        {
-            if (YoutubePlayerController != null)
-            {
-                var currentTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
-                var newSection = new LoopSection
-                {
-                    Name = $"Section {LoopSections.Count + 1}",
-                    StartTime = currentTime,
-                    EndTime = currentTime.Add(TimeSpan.FromSeconds(5)) // Default 5 second duration
-                };
+        AddNewLoopSectionCommand = ReactiveCommand.Create(AddNewLoopSectionAsync);
 
-                LoopSections.Add(newSection);
-                ActiveLoopSection = newSection;
-                await SaveLoopSectionsAsync();
-            }
-        });
-
-        RestartLoopCommand = ReactiveCommand.Create(RestartLoop);
-        EditLoopSectionNameCommand = ReactiveCommand.Create(EditLoopSectionNameAsync, canExecuteOnActiveLoop);
-        DeleteActiveLoopSectionCommand = ReactiveCommand.Create(TryDeleteActiveLoopSectionAsync, canExecuteOnActiveLoop);
+        RestartLoopCommand = ReactiveCommand.Create(RestartLoopAsync);
+        EditLoopSectionNameCommand = ReactiveCommand.Create(EditLoopSectionName, canExecuteOnActiveLoop);
+        DeleteActiveLoopSectionCommand = ReactiveCommand.Create(TryDeleteActiveLoopSection, canExecuteOnActiveLoop);
 
         SetUpObservables();
     }
@@ -185,7 +147,12 @@ public class VideoPlayerViewModel : ViewModelBase
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(song =>
             {
-                LoopSections = new ObservableCollection<LoopSection>(song.LoopSections);
+                Song.WhenAnyValue(song => song.YouTubeUrl)
+                    .ObserveOn(RxApp.MainThreadScheduler)
+                    .BindTo(this, vm => vm.VideoUrl)
+                    .DisposeWith(Disposables);
+
+                LoopSections = song.LoopSections;
                 ActiveLoopSection = LoopSections.FirstOrDefault();
             })
             .DisposeWith(Disposables);
@@ -204,7 +171,7 @@ public class VideoPlayerViewModel : ViewModelBase
 
                 if (currentTime > activeLoopSection?.EndTime || currentTime < activeLoopSection?.StartTime)
                 {
-                    await RestartLoop();
+                    await RestartLoopAsync();
                 }
             })
             .DisposeWith(Disposables);
@@ -260,6 +227,7 @@ public class VideoPlayerViewModel : ViewModelBase
         {
             _loggingService.Warning($"Couldn't find youtube video ID from URL: {videoUrl}");
             _isInitializing = false;
+
             return;
         }
 
@@ -291,11 +259,11 @@ public class VideoPlayerViewModel : ViewModelBase
         return null;
     }
 
-    private async Task RestartLoop()
+    private async Task RestartLoopAsync()
     {
         if (ActiveLoopSection == null)
         {
-            _loggingService.Warning($"Null active loop in {nameof(RestartLoop)}.");
+            _loggingService.Warning($"Null active loop in {nameof(RestartLoopAsync)}.");
             return;
         }
 
@@ -308,11 +276,30 @@ public class VideoPlayerViewModel : ViewModelBase
         }
     }
 
+    private async Task AddNewLoopSectionAsync()
+    {
+        if (YoutubePlayerController != null)
+        {
+            var currentTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+            var newSection = new LoopSection
+            {
+                Name = $"Section {LoopSections.Count + 1}",
+                StartTime = currentTime,
+                EndTime = currentTime.Add(TimeSpan.FromSeconds(5)) // Default 5 second duration
+            };
+
+            LoopSections.Add(newSection);
+            ActiveLoopSection = newSection;
+            await SaveLoopSectionsAsync();
+        }
+    }
+
     private async Task SaveLoopSectionsAsync()
     {
         if (Song != null)
         {
-            Song.LoopSections = LoopSections.ToList();
+            Song.LoopSections = LoopSections;
+
             try
             {
                 await _songDataService.SaveSongAsync(Song, false);
@@ -324,7 +311,7 @@ public class VideoPlayerViewModel : ViewModelBase
         }
     }
 
-    private void EditLoopSectionNameAsync()
+    private void EditLoopSectionName()
     {
         if (ActiveLoopSection == null)
             return;
@@ -356,7 +343,7 @@ public class VideoPlayerViewModel : ViewModelBase
         _modalService.ShowModal(vm);
     }
 
-    private void TryDeleteActiveLoopSectionAsync()
+    private void TryDeleteActiveLoopSection()
     {
         if (ActiveLoopSection == null)
             return;

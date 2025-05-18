@@ -62,6 +62,13 @@
                 </StackPanel>
             </Border>
 
+            <Border IsVisible="{Binding IsInvalidYoutubeUrl}">
+                <StackPanel Spacing="5">
+                    <TextBlock Text="Youtube URL:"/>
+                    <TextBox Text="{Binding YoutubeUrl}"/>
+                </StackPanel>
+            </Border>
+
             <!-- WebView Container -->
             <webview:WebView x:Name="webView" IsVisible="{Binding ShowVideoPlayer}" />
         </Panel>
