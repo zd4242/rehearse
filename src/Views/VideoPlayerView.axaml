@@ -55,28 +55,37 @@
         <!-- === Player Area (Row 0) === -->
         <Panel Grid.Row="0">
             <!-- Loading Indicator -->
-            <Border Background="#222" IsVisible="{Binding IsPlayerLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+            <Border Background="#222" IsVisible="{Binding IsLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
                     <ProgressBar IsIndeterminate="True" Width="150" />
                     <TextBlock Text="Loading Player..." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Border>
 
-            <Border IsVisible="{Binding IsInvalidYoutubeUrl}">
-                <StackPanel Spacing="5">
-                    <TextBlock Text="Youtube URL:"/>
-                    <TextBox Text="{Binding YoutubeUrl}"/>
+            <!-- Invalid youtube URL -->
+            <Border IsVisible="{Binding ShowInvalidUrlMessage}" Background="#332222" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                    <TextBlock Text="Invalid or missing YouTube URL." Foreground="OrangeRed" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Please check the URL for this song." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Border>
 
-            <!-- WebView Container -->
-            <webview:WebView x:Name="webView" IsVisible="{Binding ShowVideoPlayer}" />
+            <!-- Error during load state -->
+            <Border IsVisible="{Binding ShowErrorMessage}" Background="#332222" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                    <TextBlock Text="Error loading video player." Foreground="OrangeRed" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Please try again or check application logs." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- WebView player -->
+            <webview:WebView x:Name="webView" IsVisible="{Binding CanShowPlayer}" />
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
         <Border Grid.Row="1" Background="#333" Padding="15">
             <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*"
-                  IsEnabled="{Binding !IsPlayerLoading}">
+                  IsEnabled="{Binding IsControlsEnabled}">
 
                 <!-- Left Column Controls -->
                 <StackPanel Grid.Column="0" 

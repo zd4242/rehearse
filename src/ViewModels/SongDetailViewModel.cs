@@ -151,12 +151,7 @@ public class SongDetailViewModel : ViewModelBase
         HasInitialized = false;
         IsNotesVisible = false;
 
-        // VideoPlayer VM
         VideoPlayerViewModel.Song = song;
-        if (!string.IsNullOrEmpty(song.YouTubeUrl))
-        {
-            VideoPlayerViewModel.VideoUrl = song.YouTubeUrl;
-        }
 
         // Load any tablature images in the background
         Observable.Start(() =>

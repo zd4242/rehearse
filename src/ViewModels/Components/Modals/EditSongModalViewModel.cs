@@ -9,7 +9,7 @@ public class EditSongModalViewModel : ViewModelBase
     [Reactive] public string Title { get; set; }
     [Reactive] public string Artist { get; set; }
     [Reactive] public string Notes { get; set; }
-    [Reactive] public string YoutubeUrl { get; private set; }
+    [Reactive] public string YoutubeUrl { get; set; }
     [Reactive] public bool ShowNotes { get; set; }
 
     private readonly Song _song;
