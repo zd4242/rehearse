@@ -178,7 +178,7 @@ public class SongSelectViewModel : ViewModelBase
         FilteredSongs = new ObservableCollection<Song>(filteredList);
     }
 
-    private void ApplySort()
+    public void ApplySort()
     {
         var currentList = FilteredSongs.ToList();
         ApplySortToList(currentList);

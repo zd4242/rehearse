@@ -63,10 +63,11 @@ public class MainWindowViewModel : ViewModelBase
         _songDetailViewModel = _songDetailViewModelFactory();
         _songDetailViewModel.NavigateBack.Subscribe(_ =>
         {
+            _songSelectViewModel.ApplySort(); // If `LastPracticed` changed, need to resort list
             CurrentPage = _songSelectViewModel;
-            _songDetailViewModel.Dispose();
 
             // reset
+            _songDetailViewModel.Dispose();
             SongDetailViewModelLoaded = false;
             LoadSongDetailViewModel();
         }).DisposeWith(Disposables);

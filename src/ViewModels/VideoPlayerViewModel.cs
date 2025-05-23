@@ -277,7 +277,6 @@ public class VideoPlayerViewModel : ViewModelBase
         // Stop and clear previous player/state if any
         if (YoutubePlayerController != null)
         {
-            _loggingService.Debug("VideoPlayerVM: Stopping and disposing existing YoutubePlayerController.");
             YoutubePlayerController.StopVideo();
             YoutubePlayerController = null;
         }
@@ -287,7 +286,6 @@ public class VideoPlayerViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(url))
         {
             CurrentState = VideoPlayerDisplayState.InvalidUrl;
-            _loggingService.Debug($"VideoPlayerVM: URL is empty.");
             return;
         }
 
@@ -295,7 +293,6 @@ public class VideoPlayerViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(videoId))
         {
             CurrentState = VideoPlayerDisplayState.InvalidUrl;
-            _loggingService.Warning($"VideoPlayerVM: Invalid YouTube URL '{url}'.");
         }
         else
         {
@@ -325,7 +322,6 @@ public class VideoPlayerViewModel : ViewModelBase
         {
             // videoId = "QEJpZjg8GuA"; 
             YoutubePlayerController = new YoutubePlayerController(webView, videoId, _loggingService);
-            _loggingService.Debug($"VideoPlayerVM: YoutubePlayerController created for VideoId '{videoId}'. Waiting for IsPlayerReady.");
         }
         catch (Exception ex)
         {
@@ -417,12 +413,9 @@ public class VideoPlayerViewModel : ViewModelBase
         {
             try
             {
-                if (!string.IsNullOrWhiteSpace(vm.Value) && vm.Value != ActiveLoopSection.Name)
+                if (!string.IsNullOrWhiteSpace(vm.Value) && vm.Value.Trim() != ActiveLoopSection.Name)
                 {
-                    _loggingService.Debug($"Renaming loop section from '{ActiveLoopSection.Name}' to '{vm.Value}'.");
-
                     ActiveLoopSection.Name = vm.Value.Trim();
-
                     await SaveLoopSectionsAsync();
                 }
 
@@ -452,9 +445,7 @@ public class VideoPlayerViewModel : ViewModelBase
         {
             try
             {
-                _loggingService.Debug($"Deleting loop section '{ActiveLoopSection.Name}'");
                 var oldIndex = LoopSections.IndexOf(ActiveLoopSection);
-
                 LoopSections.Remove(ActiveLoopSection);
 
                 // assign new active loop section

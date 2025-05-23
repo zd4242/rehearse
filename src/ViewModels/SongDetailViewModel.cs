@@ -15,6 +15,8 @@ namespace SongLibrary.ViewModels;
 
 public class SongDetailViewModel : ViewModelBase
 {
+    private static int LAST_PRACTICED_UPDATE_DELAY_SECONDS = 5;
+
     [Reactive] public string? Title { get; set; }
     [Reactive] public string? Artist { get; set; }
     [Reactive] public string? LastPracticedText { get; set; }
@@ -155,11 +157,15 @@ public class SongDetailViewModel : ViewModelBase
 
         // Load any tablature images in the background
         Observable.Start(() =>
-        {
-            return song.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png")));
-        }, RxApp.TaskpoolScheduler)
-        .ObserveOn(RxApp.MainThreadScheduler)
-        .Subscribe(TablatureDisplayViewModel.LoadImages);
+                song.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png"))),
+                RxApp.TaskpoolScheduler)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(TablatureDisplayViewModel.LoadImages)
+            .DisposeWith(Disposables);
+
+        Observable.Timer(TimeSpan.FromSeconds(LAST_PRACTICED_UPDATE_DELAY_SECONDS), RxApp.TaskpoolScheduler)
+                .Subscribe(async _ => await UpdateSongLastPracticed(song))
+                .DisposeWith(Disposables); // This timer gets cancelled when the user navigates back (and this VM is disposed)
     }
 
     private EditSongModalViewModel CreateEditSongViewModel(Song? song)
@@ -191,6 +197,12 @@ public class SongDetailViewModel : ViewModelBase
         });
 
         return editSongVM;
+    }
+
+    private async Task UpdateSongLastPracticed(Song song)
+    {
+        song.LastPracticed = DateTime.Now;
+        await _songDataService.SaveSongAsync(song, showSuccessNotification: false);
     }
 
     protected override void Dispose(bool disposing)
