@@ -21,6 +21,7 @@
         <converters:SortDirectionIconConverter x:Key="SortDirectionIconConverter"/>
         <converters:SortOptionDisplayConverter x:Key="SortOptionDisplayConverter"/>
         <converters:ViewTypeToIconConverter x:Key="ViewTypeToIconConverter"/>
+        <converters:RelativeDateTimeConverter x:Key="RelativeDateTimeConverter"/>
     </UserControl.Resources>
 
     <UserControl.KeyBindings>
@@ -40,7 +41,7 @@
 
         <Style Selector="Button.songCard">
             <Setter Property="Background" Value="#2D2D2D"/>
-            <Setter Property="Padding" Value="15"/>
+            <Setter Property="Padding" Value="15,13"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -287,13 +288,15 @@
                                                     Opacity="0.7"
                                                     TextTrimming="CharacterEllipsis"
                                                     TextWrapping="NoWrap"
-                                                    Margin="0,4,20,0"/>
+                                                    Margin="0,2,20,0"/>
                                             
                                             <!-- Last practiced -->
                                             <TextBlock Grid.Row="2"
-                                                    Text="{Binding LastPracticed, StringFormat='{}Last practiced: {0:MMM d}'}"
-                                                    FontSize="12"
-                                                    Opacity="0.5"
+                                                    Text="{Binding LastPracticed, 
+                                                        Converter={StaticResource RelativeDateTimeConverter}, 
+                                                        StringFormat='{}Last practiced: {0}'}"
+                                                    FontSize="11"
+                                                    Opacity="0.4"
                                                     VerticalAlignment="Bottom"/>
                                         </Grid>
                                     </Button>
@@ -363,13 +366,15 @@
                             
                             <!-- Last Practiced -->
                             <TextBlock Grid.Column="2"
-                                    Text="{Binding LastPracticed, StringFormat='{}{0:MMM d, yyyy}'}"
+                                    Text="{Binding LastPracticed, 
+                                            Converter={StaticResource RelativeDateTimeConverter}, 
+                                            StringFormat='{}Last practiced: {0}'}"
                                     Margin="8,0"/>
                             
                             <!-- Date Added -->
-                            <TextBlock Grid.Column="3"
+                            <!-- <TextBlock Grid.Column="3"
                                     Text="{Binding DateAdded, StringFormat='{}{0:MMM d, yyyy}'}"
-                                    Margin="8,0"/>
+                                    Margin="8,0"/> -->
                             
                             <!-- Action Buttons -->
                             <Button Grid.Column="4"
