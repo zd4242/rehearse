@@ -40,9 +40,15 @@ public class YoutubePlayerController : ReactiveObject
                 <html>
                 <head>
                     <style>
-                        body {{ margin: 0; overflow: hidden; }}
-                        #player {{ width: 100%; height: 100vh; }}
-                    }}
+                        body {{ 
+                            margin: 0; 
+                            overflow: hidden; 
+                            background-color: black;
+                        }}
+                        #player {{ 
+                            width: 100%; 
+                            height: 100vh; 
+                        }}
                     </style>
                 </head>
                 <body>
@@ -82,7 +88,8 @@ public class YoutubePlayerController : ReactiveObject
                                     'controls': 1,
                                     'enablejsapi': 1,
                                     'rel': 0,
-                                    'modestbranding': 1
+                                    'modestbranding': 1,
+                                    'origin': window.location.origin
                                 }}
                             }});
                         }}
