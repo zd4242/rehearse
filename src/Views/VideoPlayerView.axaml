@@ -36,7 +36,7 @@
         <Style Selector="Border.vertical-separator">
             <Setter Property="Background" Value="#444"/>
             <Setter Property="Width" Value="1"/>
-            <Setter Property="Margin" Value="25"/>
+            <Setter Property="Margin" Value="45,25"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
         </Style>
 
@@ -56,6 +56,11 @@
         </Style>
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="5,2,2,2"/>
+        </Style>
+        <Style Selector="ListBoxItem CheckBox">
+            <Setter Property="Padding" Value="2"/> <!-- Example: reduce padding -->
+            <Setter Property="MinHeight" Value="0"/> <!-- Override default MinHeight if any -->
+            <Setter Property="Height" Value="18"/> <!-- Example: set a fixed smaller height -->
         </Style>
     </UserControl.Styles>
 
@@ -104,8 +109,7 @@
 
         <!-- === Controls Area (Row 1) === -->
         <Border Grid.Row="1" Background="#333" Padding="15">
-            <Grid ColumnDefinitions="Auto,Auto,Auto"
-                  IsEnabled="{Binding IsControlsEnabled}">
+            <Grid ColumnDefinitions="Auto,Auto,Auto" IsEnabled="{Binding IsControlsEnabled}" HorizontalAlignment="Center">
 
                 <!-- Left Column Controls -->
                 <StackPanel Grid.Column="0" 
@@ -191,7 +195,7 @@
                     <DockPanel Grid.Column="0" LastChildFill="True" MinWidth="180" MaxWidth="250">
                         <!-- Header for ListBox: Title and Add Button -->
                         <Border DockPanel.Dock="Top" Padding="5,0,2,5">
-                             <Grid ColumnDefinitions="*,Auto">
+                            <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Grid.Column="0" Text="Loop Sections" Foreground="White" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"/>
                                 <Button Grid.Column="1" Command="{Binding AddNewLoopSectionCommand}"
                                         Classes="HoverButton" IsVisible="True"  
@@ -202,30 +206,27 @@
                                 </Button>
                             </Grid>
                         </Border>
-                        
 
                         <!-- ListBox for Loop Sections -->
                         <ListBox ItemsSource="{Binding LoopSections}"
-                                 SelectedItems="{Binding SelectedLoopSections}"
-                                 SelectionMode="{Binding CurrentLoopSectionSelectionMode}"
-                                 Background="#2A2A2A"
-                                 BorderThickness="1" BorderBrush="#444"
-                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                 MinHeight="100" MaxHeight="150">
+                                SelectedItems="{Binding SelectedLoopSections}"
+                                SelectionMode="{Binding CurrentLoopSectionSelectionMode}"
+                                Background="#2A2A2A"
+                                BorderThickness="1" BorderBrush="#444"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                MinHeight="100" MaxHeight="150">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:LoopSection">
+                                    <!-- The Grid's MinHeight="28" is important -->
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="28">
                                         <!-- Col 0: Checkbox for multi select mode -->
-                                        <Panel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,5,0">
+                                        <Panel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,5,0" IsVisible="{Binding }">
                                             <CheckBox IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                                      VerticalAlignment="Center" IsHitTestVisible="False" Focusable="False"
-                                                      IsVisible="{Binding $parent[UserControl].((vm:VideoPlayerViewModel)DataContext).MultiLoopSectionModeActive}"/>
+                                                    VerticalAlignment="Center"
+                                                    Focusable="False"
+                                                    Opacity="{Binding $parent[UserControl].((vm:VideoPlayerViewModel)DataContext).MultiLoopSectionModeActive, Converter={StaticResource SelectedToOpacityConverter}}"
+                                                    IsHitTestVisible="{Binding $parent[UserControl].((vm:VideoPlayerViewModel)DataContext).MultiLoopSectionModeActive}"/>
                                         </Panel>
-
-                                        <CheckBox Grid.Column="0" Margin="0,0,5,0"
-                                            IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                            VerticalAlignment="Center" IsHitTestVisible="False" Focusable="False"
-                                            IsVisible="{Binding $parent[UserControl].((vm:VideoPlayerViewModel)DataContext).MultiLoopSectionModeActive}"/>
 
                                         <!-- Col 1: Name -->
                                         <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -236,7 +237,7 @@
                                                 CommandParameter="{Binding}"
                                                 ToolTip.Tip="Edit Name">
                                             <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" 
-                                                      Width="12" Height="12"/>
+                                                    Width="12" Height="12"/>
                                         </Button>
 
                                         <!-- Col 3: Delete Button (Hover) -->
@@ -245,7 +246,7 @@
                                                 CommandParameter="{Binding}"
                                                 ToolTip.Tip="Delete Loop">
                                             <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
-                                                      Width="12" Height="12"/>
+                                                    Width="12" Height="12"/>
                                         </Button>
                                     </Grid>
                                 </DataTemplate>
