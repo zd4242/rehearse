@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -34,8 +36,13 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] public string? YoutubeUrl { get; set; }
     [Reactive] private string ParsedVideoId { get; set; } = string.Empty;
 
-    [Reactive] public LoopSection? ActiveLoopSection { get; set; }
+    [Reactive] public ObservableCollection<LoopSection> SelectedLoopSections { get; set; } = [];
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
+    [Reactive] public TimeSpan? LoopingStartTime { get; set; }
+    [Reactive] public TimeSpan? LoopingEndTime { get; set; }
+    [Reactive] public bool MultiLoopSectionModeActive { get; set; }
+    public SelectionMode CurrentLoopSectionSelectionMode =>
+        MultiLoopSectionModeActive ? SelectionMode.Multiple | SelectionMode.Toggle : SelectionMode.Single;
 
     [Reactive] public TimeSpan CurrentTime { get; private set; }
     [Reactive] public TimeSpan Duration { get; private set; }
@@ -61,12 +68,13 @@ public class VideoPlayerViewModel : ViewModelBase
     public ICommand SkipBackwardCommand { get; private set; }
     public ICommand IncreasePlaybackRateCommand { get; private set; }
     public ICommand DecreasePlaybackRateCommand { get; private set; }
+
     public ICommand SetLoopStartCommand { get; private set; }
     public ICommand SetLoopEndCommand { get; private set; }
     public ICommand AddNewLoopSectionCommand { get; private set; }
     public ICommand RestartLoopCommand { get; private set; }
-    public ReactiveCommand<Unit, Unit> EditLoopSectionNameCommand { get; private set; }
-    public ReactiveCommand<Unit, Unit> DeleteActiveLoopSectionCommand { get; private set; }
+    public ReactiveCommand<LoopSection, Unit> EditLoopSectionNameCommand { get; private set; }
+    public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; private set; }
 
     public VideoPlayerViewModel(
         IModalService modalService,
@@ -99,32 +107,36 @@ public class VideoPlayerViewModel : ViewModelBase
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.IncreasePlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 
-        var canExecuteOnActiveLoop = this.WhenAnyValue(x => x.ActiveLoopSection)
-                                         .Select(section => section != null)
+        var singleLoopSelected = this.WhenAnyValue(x => x.SelectedLoopSections)
+                                         .Select(section => section.Count == 1)
                                          .ObserveOn(RxApp.MainThreadScheduler);
 
         SetLoopStartCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            if (ActiveLoopSection != null && YoutubePlayerController != null)
+            if (SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
             {
-                ActiveLoopSection.StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                SelectedLoopSections[0].StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
                 await SaveLoopSectionsAsync();
             }
-        }, canExecuteOnActiveLoop);
+        }, singleLoopSelected);
 
         SetLoopEndCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            if (ActiveLoopSection != null && YoutubePlayerController != null)
+            if (SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
             {
-                ActiveLoopSection.EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                SelectedLoopSections[0].EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
                 await SaveLoopSectionsAsync();
             }
-        }, canExecuteOnActiveLoop);
+        }, singleLoopSelected);
 
-        RestartLoopCommand = ReactiveCommand.Create(RestartLoopAsync, canExecuteOnActiveLoop);
-        EditLoopSectionNameCommand = ReactiveCommand.Create(EditLoopSectionName, canExecuteOnActiveLoop);
-        DeleteActiveLoopSectionCommand = ReactiveCommand.Create(TryDeleteActiveLoopSection, canExecuteOnActiveLoop);
+        var anyLoopSectionSelected = this.WhenAnyValue(x => x.SelectedLoopSections)
+                                         .Select(section => section.Count > 0)
+                                         .ObserveOn(RxApp.MainThreadScheduler);
+
+        RestartLoopCommand = ReactiveCommand.Create(RestartLoopAsync, anyLoopSectionSelected);
         AddNewLoopSectionCommand = ReactiveCommand.Create(AddNewLoopSectionAsync);
+        EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionNameInternal);
+        DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSectionInternal);
 
         SetUpObservables();
     }
@@ -160,12 +172,12 @@ public class VideoPlayerViewModel : ViewModelBase
                 if (song != null)
                 {
                     LoopSections = song.LoopSections;
-                    ActiveLoopSection = LoopSections.FirstOrDefault();
+                    SelectedLoopSections = [LoopSections.FirstOrDefault()];
                 }
                 else
                 {
                     LoopSections.Clear();
-                    ActiveLoopSection = null;
+                    SelectedLoopSections = [];
                 }
             })
             .DisposeWith(Disposables);
@@ -184,16 +196,52 @@ public class VideoPlayerViewModel : ViewModelBase
             .Subscribe(HandleYoutubeUrlChange)
             .DisposeWith(Disposables);
 
-        this.WhenAnyValue(x => x.CurrentTime, x => x.LoopingActive, x => x.ActiveLoopSection)
-            .Where(tuple => tuple.Item2 && tuple.Item3 != null)
+        this.WhenAnyValue(x => x.CurrentTime, x => x.LoopingActive,
+                x => x.LoopingStartTime, x => x.LoopingEndTime)
+            .Where(tuple => tuple.Item2 && tuple.Item3 != null && tuple.Item4 != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(async tuple =>
             {
-                var (currentTime, _, activeLoopSection) = tuple;
-
-                if (currentTime > activeLoopSection?.EndTime || currentTime < activeLoopSection?.StartTime)
+                var (currentTime, _, startTime, endTime) = tuple;
+                if (currentTime > endTime || currentTime < startTime)
                 {
                     await RestartLoopAsync();
+                }
+            })
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.MultiLoopSectionModeActive)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(_ => this.RaisePropertyChanged(nameof(CurrentLoopSectionSelectionMode)))
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.SelectedLoopSections)
+            .Select(sections =>
+            {
+                if (sections == null)
+                {
+                    return Observable.Return(Enumerable.Empty<LoopSection>().ToList() as IReadOnlyList<LoopSection>);
+                }
+
+                return Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                        handler => sections.CollectionChanged += handler,
+                        handler => sections.CollectionChanged -= handler)
+                    .Select(_ => sections.ToList() as IReadOnlyList<LoopSection>)
+                    .StartWith(sections.ToList());
+            })
+            .Switch()
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(currentSelectionList =>
+            {
+                if (currentSelectionList != null && currentSelectionList.Any())
+                {
+                    LoopingStartTime = currentSelectionList.Min(s => s.StartTime);
+                    LoopingEndTime = currentSelectionList.Max(s => s.EndTime);
+                }
+                else
+                {
+                    LoopingStartTime = null;
+                    LoopingEndTime = null;
                 }
             })
             .DisposeWith(Disposables);
@@ -352,13 +400,13 @@ public class VideoPlayerViewModel : ViewModelBase
 
     private async Task RestartLoopAsync()
     {
-        if (ActiveLoopSection == null)
+        if (SelectedLoopSections.Count == 0)
         {
-            _loggingService.Warning($"Null active loop in {nameof(RestartLoopAsync)}.");
+            _loggingService.Warning($"No active loop sections in {nameof(RestartLoopAsync)}.");
             return;
         }
 
-        YoutubePlayerController?.SeekTo(ActiveLoopSection.StartTime.TotalSeconds);
+        YoutubePlayerController?.SeekTo(SelectedLoopSections.Min(x => x.StartTime).TotalSeconds);
         if (PlayLoopIntroTicks)
         {
             YoutubePlayerController?.PauseVideo();
@@ -380,7 +428,7 @@ public class VideoPlayerViewModel : ViewModelBase
             };
 
             LoopSections.Add(newSection);
-            ActiveLoopSection = newSection;
+            SelectedLoopSections = [newSection];
             await SaveLoopSectionsAsync();
         }
     }
@@ -402,55 +450,52 @@ public class VideoPlayerViewModel : ViewModelBase
         }
     }
 
-    private void EditLoopSectionName()
+    private void EditLoopSectionNameInternal(LoopSection section)
     {
-        if (ActiveLoopSection == null)
+        if (section == null)
             return;
 
-        var vm = new TextEditModalViewModel("Loop Section Name:", ActiveLoopSection.Name);
+        var vm = new TextEditModalViewModel("Loop Section Name:", section.Name);
         vm.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
         vm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try
             {
-                if (!string.IsNullOrWhiteSpace(vm.Value) && vm.Value.Trim() != ActiveLoopSection.Name)
+                if (!string.IsNullOrWhiteSpace(vm.Value) && vm.Value.Trim() != section.Name)
                 {
-                    ActiveLoopSection.Name = vm.Value.Trim();
+                    section.Name = vm.Value.Trim();
                     await SaveLoopSectionsAsync();
                 }
-
                 _modalService.CloseModal();
             }
             catch (Exception ex)
             {
-                _notificationService.ShowError($"Failed to rename: {ex.Message}");
-                _loggingService.Error("Failed to save song changes", ex);
+                _notificationService.ShowError($"Failed to rename loop section: {ex.Message}");
+                _loggingService.Error("Failed to save loop section name", ex);
             }
         });
 
         _modalService.ShowModal(vm);
     }
 
-    private void TryDeleteActiveLoopSection()
+    private void TryDeleteLoopSectionInternal(LoopSection section)
     {
-        if (ActiveLoopSection == null)
+        if (section == null)
             return;
 
         var confirmationVm = new ConfirmationModalViewModel
         {
-            Prompt = $"Are you sure you want to delete the loop section \"{ActiveLoopSection.Name}\"?"
+            Prompt = $"Are you sure you want to delete the loop section \"{section.Name}\"?"
         };
+
         confirmationVm.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
         confirmationVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try
             {
-                var oldIndex = LoopSections.IndexOf(ActiveLoopSection);
-                LoopSections.Remove(ActiveLoopSection);
-
-                // assign new active loop section
-                ActiveLoopSection = (LoopSections.Count > 0) ?
-                    LoopSections[Math.Max(0, oldIndex - 1)] : null;
+                var oldIndex = LoopSections.IndexOf(section);
+                LoopSections.Remove(section);
+                SelectedLoopSections.Remove(section);
 
                 await SaveLoopSectionsAsync();
                 _modalService.CloseModal();
@@ -458,10 +503,9 @@ public class VideoPlayerViewModel : ViewModelBase
             catch (Exception ex)
             {
                 _notificationService.ShowError($"Failed to delete: {ex.Message}");
-                _loggingService.Error("Failed to save song changes", ex);
+                _loggingService.Error("Failed to delete loop section", ex);
             }
         });
-
         _modalService.ShowModal(confirmationVm);
     }
 
