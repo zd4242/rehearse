@@ -40,6 +40,8 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
     [Reactive] public TimeSpan? LoopingStartTime { get; set; }
     [Reactive] public TimeSpan? LoopingEndTime { get; set; }
+    [Reactive] public bool LoopSectionTimesValid { get; set; }
+    [Reactive] public bool SingleActiveLoopSection { get; set; }
     [Reactive] public bool MultiLoopSectionModeActive { get; set; }
     public SelectionMode CurrentLoopSectionSelectionMode =>
         MultiLoopSectionModeActive ? SelectionMode.Multiple | SelectionMode.Toggle : SelectionMode.Single;
@@ -107,9 +109,9 @@ public class VideoPlayerViewModel : ViewModelBase
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.IncreasePlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 
-        var singleLoopSelected = this.WhenAnyValue(x => x.SelectedLoopSections)
-                                         .Select(section => section.Count == 1)
-                                         .ObserveOn(RxApp.MainThreadScheduler);
+        var canSetLoopTimes = this.WhenAnyValue(x => x.SingleActiveLoopSection, x => x.LoopingStartTime, x => x.LoopingEndTime)
+                                .Select(tuple => tuple.Item1 && tuple.Item2 != null && tuple.Item3 != null)
+                                .ObserveOn(RxApp.MainThreadScheduler);
 
         SetLoopStartCommand = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -118,7 +120,7 @@ public class VideoPlayerViewModel : ViewModelBase
                 SelectedLoopSections[0].StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
                 await SaveLoopSectionsAsync();
             }
-        }, singleLoopSelected);
+        }, canSetLoopTimes);
 
         SetLoopEndCommand = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -127,10 +129,10 @@ public class VideoPlayerViewModel : ViewModelBase
                 SelectedLoopSections[0].EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
                 await SaveLoopSectionsAsync();
             }
-        }, singleLoopSelected);
+        }, canSetLoopTimes);
 
-        var anyLoopSectionSelected = this.WhenAnyValue(x => x.SelectedLoopSections)
-                                         .Select(section => section.Count > 0)
+        var anyLoopSectionSelected = this.WhenAnyValue(x => x.LoopSectionTimesValid)
+                                         .Select(isValid => isValid)
                                          .ObserveOn(RxApp.MainThreadScheduler);
 
         RestartLoopCommand = ReactiveCommand.Create(RestartLoopAsync, anyLoopSectionSelected);
@@ -237,11 +239,15 @@ public class VideoPlayerViewModel : ViewModelBase
                 {
                     LoopingStartTime = currentSelectionList.Min(s => s.StartTime);
                     LoopingEndTime = currentSelectionList.Max(s => s.EndTime);
+                    LoopSectionTimesValid = LoopingStartTime != null && LoopingEndTime != null && LoopingStartTime < LoopingEndTime;
+                    SingleActiveLoopSection = currentSelectionList.Count == 1;
                 }
                 else
                 {
                     LoopingStartTime = null;
                     LoopingEndTime = null;
+                    LoopSectionTimesValid = false;
+                    SingleActiveLoopSection = false;
                 }
             })
             .DisposeWith(Disposables);
