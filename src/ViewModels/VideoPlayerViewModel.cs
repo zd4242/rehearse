@@ -19,8 +19,8 @@ namespace SongLibrary.ViewModels;
 
 public class VideoPlayerViewModel : ViewModelBase
 {
-    private const int MIN_LOOP_INTRO_TICKS = 1;
-    private const int MAX_LOOP_INTRO_TICKS = 8;
+    private const int _MIN_LOOP_INTRO_TICKS = 1;
+    private const int _MAX_LOOP_INTRO_TICKS = 8;
 
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
@@ -106,8 +106,8 @@ public class VideoPlayerViewModel : ViewModelBase
 
         PauseVideoCommand = ReactiveCommand.Create(() => YoutubePlayerController?.PauseVideo());
         ToggleLoopCommand = ReactiveCommand.Create(() => LoopingActive = !LoopingActive);
-        SkipForwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipForwards(15));
-        SkipBackwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipBackwards(15));
+        SkipForwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipForwards(5));
+        SkipBackwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipBackwards(5));
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.IncreasePlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 
@@ -120,6 +120,7 @@ public class VideoPlayerViewModel : ViewModelBase
             if (SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
             {
                 SelectedLoopSections[0].StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                UpdateLoopSectionTimings(SelectedLoopSections);
                 await SaveLoopSectionsAsync();
             }
         }, canSetLoopTimes);
@@ -129,6 +130,7 @@ public class VideoPlayerViewModel : ViewModelBase
             if (SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
             {
                 SelectedLoopSections[0].EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                UpdateLoopSectionTimings(SelectedLoopSections);
                 await SaveLoopSectionsAsync();
             }
         }, canSetLoopTimes);
@@ -139,8 +141,8 @@ public class VideoPlayerViewModel : ViewModelBase
 
         RestartLoopCommand = ReactiveCommand.Create(RestartLoopAsync, anyLoopSectionSelected);
         AddNewLoopSectionCommand = ReactiveCommand.Create(AddNewLoopSectionAsync);
-        EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionNameInternal);
-        DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSectionInternal);
+        EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionName);
+        DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
 
         SetUpObservables();
     }
@@ -176,7 +178,7 @@ public class VideoPlayerViewModel : ViewModelBase
                 if (song != null)
                 {
                     LoopSections = song.LoopSections;
-                    SelectedLoopSections = [LoopSections.FirstOrDefault()];
+                    SelectedLoopSections = (LoopSections.Count > 0) ? [LoopSections.First()] : [];
                 }
                 else
                 {
@@ -200,8 +202,7 @@ public class VideoPlayerViewModel : ViewModelBase
             .Subscribe(HandleYoutubeUrlChange)
             .DisposeWith(Disposables);
 
-        this.WhenAnyValue(x => x.CurrentTime, x => x.LoopingActive,
-                x => x.LoopingStartTime, x => x.LoopingEndTime)
+        this.WhenAnyValue(x => x.CurrentTime, x => x.LoopingActive, x => x.LoopingStartTime, x => x.LoopingEndTime)
             .Where(tuple => tuple.Item2 && tuple.Item3 != null && tuple.Item4 != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(async tuple =>
@@ -219,6 +220,7 @@ public class VideoPlayerViewModel : ViewModelBase
             .Subscribe(_ => this.RaisePropertyChanged(nameof(CurrentLoopSectionSelectionMode)))
             .DisposeWith(Disposables);
 
+        // Bind to selected loop section changes
         this.WhenAnyValue(x => x.SelectedLoopSections)
             .Select(sections =>
             {
@@ -235,23 +237,7 @@ public class VideoPlayerViewModel : ViewModelBase
             })
             .Switch()
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(currentSelectionList =>
-            {
-                if (currentSelectionList != null && currentSelectionList.Any())
-                {
-                    LoopingStartTime = currentSelectionList.Min(s => s.StartTime);
-                    LoopingEndTime = currentSelectionList.Max(s => s.EndTime);
-                    LoopSectionTimesValid = LoopingStartTime != null && LoopingEndTime != null && LoopingStartTime < LoopingEndTime;
-                    SingleActiveLoopSection = currentSelectionList.Count == 1;
-                }
-                else
-                {
-                    LoopingStartTime = null;
-                    LoopingEndTime = null;
-                    LoopSectionTimesValid = false;
-                    SingleActiveLoopSection = false;
-                }
-            })
+            .Subscribe(UpdateLoopSectionTimings)
             .DisposeWith(Disposables);
     }
 
@@ -414,7 +400,14 @@ public class VideoPlayerViewModel : ViewModelBase
             return;
         }
 
-        YoutubePlayerController?.SeekTo(SelectedLoopSections.Min(x => x.StartTime).TotalSeconds);
+        var seekTime = SelectedLoopSections.Min(x => x.StartTime)?.TotalSeconds;
+        if (seekTime == null)
+        {
+            _loggingService.Warning($"null start time in {nameof(RestartLoopAsync)}.");
+            return;
+        }
+
+        YoutubePlayerController?.SeekTo(seekTime.Value);
         if (PlayLoopIntroTicks && NumLoopIntroTicks > 0)
         {
             YoutubePlayerController?.PauseVideo();
@@ -425,12 +418,12 @@ public class VideoPlayerViewModel : ViewModelBase
 
     public void IncreaseNumLoopIntroTicks(int amount = 1)
     {
-        NumLoopIntroTicks = Math.Max(MIN_LOOP_INTRO_TICKS, Math.Min(MAX_LOOP_INTRO_TICKS, NumLoopIntroTicks + amount));
+        NumLoopIntroTicks = Math.Max(_MIN_LOOP_INTRO_TICKS, Math.Min(_MAX_LOOP_INTRO_TICKS, NumLoopIntroTicks + amount));
     }
 
     public void DecreaseNumLoopIntroTicks(int amount = 1)
     {
-        NumLoopIntroTicks = Math.Max(MIN_LOOP_INTRO_TICKS, Math.Min(MAX_LOOP_INTRO_TICKS, NumLoopIntroTicks - amount));
+        NumLoopIntroTicks = Math.Max(_MIN_LOOP_INTRO_TICKS, Math.Min(_MAX_LOOP_INTRO_TICKS, NumLoopIntroTicks - amount));
     }
 
     private async Task AddNewLoopSectionAsync()
@@ -468,7 +461,7 @@ public class VideoPlayerViewModel : ViewModelBase
         }
     }
 
-    private void EditLoopSectionNameInternal(LoopSection section)
+    private void EditLoopSectionName(LoopSection section)
     {
         if (section == null)
             return;
@@ -496,7 +489,7 @@ public class VideoPlayerViewModel : ViewModelBase
         _modalService.ShowModal(vm);
     }
 
-    private void TryDeleteLoopSectionInternal(LoopSection section)
+    private void TryDeleteLoopSection(LoopSection section)
     {
         if (section == null)
             return;
@@ -525,6 +518,26 @@ public class VideoPlayerViewModel : ViewModelBase
             }
         });
         _modalService.ShowModal(confirmationVm);
+    }
+
+    private void UpdateLoopSectionTimings(IEnumerable<LoopSection> loopSections)
+    {
+        IReadOnlyList<string> asdf = [];
+
+        if (loopSections != null && loopSections.Any())
+        {
+            LoopingStartTime = loopSections.Min(s => s.StartTime);
+            LoopingEndTime = loopSections.Max(s => s.EndTime);
+            LoopSectionTimesValid = LoopingStartTime != null && LoopingEndTime != null && LoopingStartTime < LoopingEndTime;
+            SingleActiveLoopSection = loopSections.Count() == 1;
+        }
+        else
+        {
+            LoopingStartTime = null;
+            LoopingEndTime = null;
+            LoopSectionTimesValid = false;
+            SingleActiveLoopSection = false;
+        }
     }
 
     protected override void Dispose(bool disposing)

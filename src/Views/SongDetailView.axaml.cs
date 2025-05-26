@@ -17,8 +17,8 @@ public partial class SongDetailView : UserControl
 
         // TODO: uncomment
         // // Set up keyboard handling when the control is attached to the visual tree
-        // AttachedToVisualTree += SongDetailView_AttachedToVisualTree;
-        // DetachedFromVisualTree += SongDetailView_DetachedFromVisualTree;
+        AttachedToVisualTree += SongDetailView_AttachedToVisualTree;
+        DetachedFromVisualTree += SongDetailView_DetachedFromVisualTree;
     }
 
     private void SongDetailView_AttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
