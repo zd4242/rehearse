@@ -32,4 +32,19 @@ public partial class VideoPlayerView : UserControl
             }
         }
     }
+
+    private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is VideoPlayerViewModel viewModel)
+        {
+            if (e.Delta.Y > 0)
+            {
+                viewModel.IncreaseNumLoopIntroTicks();
+            }
+            else if (e.Delta.Y < 0)
+            {
+                viewModel.DecreaseNumLoopIntroTicks();
+            }
+        }
+    }
 }

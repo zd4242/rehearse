@@ -9,7 +9,6 @@
              Focusable="True">
     <UserControl.Resources>
         <converters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
-        <converters:BoolToDoubleConverter x:Key="SelectedToOpacityConverter" TrueValue="1.0" FalseValue="0.0" />
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -185,6 +184,7 @@
                         <Border Background="#444" 
                                 Padding="10,5"
                                 CornerRadius="3"
+                                ToolTip.Tip="Scroll to change playback speed"
                                 PointerWheelChanged="OnPlaybackRateWheelChanged">
                             <TextBlock Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"
                                      Foreground="White"
@@ -228,6 +228,7 @@
                                 SelectionMode="{Binding CurrentLoopSectionSelectionMode}"
                                 Background="#2A2A2A"
                                 BorderThickness="1" BorderBrush="#444"
+                                CornerRadius="3"
                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
                                 MinHeight="100" MaxHeight="150">
 
@@ -249,6 +250,8 @@
                                         <Button Grid.Column="2" Classes="HoverButton"
                                                 Command="{Binding $parent[UserControl].((vm:VideoPlayerViewModel)DataContext).EditLoopSectionNameCommand}"
                                                 CommandParameter="{Binding}"
+                                                Height="24" Width="24"
+                                                Margin="0,0,2,0"
                                                 ToolTip.Tip="Edit Name">
                                             <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" 
                                                     Width="12" Height="12"/>
@@ -256,6 +259,8 @@
                                         <Button Grid.Column="3" Classes="HoverButton"
                                                 Command="{Binding $parent[UserControl].((vm:VideoPlayerViewModel)DataContext).DeleteLoopSectionCommand}"
                                                 CommandParameter="{Binding}"
+                                                Height="24" Width="24"
+                                                Margin="0,0,7,0"
                                                 ToolTip.Tip="Delete Loop">
                                             <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
                                                     Width="12" Height="12"/>
@@ -277,15 +282,21 @@
                                       HorizontalAlignment="Stretch" 
                                       HorizontalContentAlignment="Left"/>
 
-                        <CheckBox Content="Play Intro Ticks"
-                                 IsChecked="{Binding PlayLoopIntroTicks}"
-                                 HorizontalAlignment="Left"
-                                 Margin="17,0,0,0">
-                            <CheckBox.ContentTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding}" Margin="6,0,0,0" />
-                                </DataTemplate>
-                            </CheckBox.ContentTemplate>
+                        <CheckBox IsChecked="{Binding PlayLoopIntroTicks}"
+                                  HorizontalAlignment="Left"
+                                  Margin="17,0,0,0" 
+                                  VerticalContentAlignment="Center">
+                            <CheckBox.Content>
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="Play" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                    <Border Background="#444" Padding="6,3" CornerRadius="3"
+                                            PointerWheelChanged="OnNumLoopIntroTicksWheelChanged"
+                                            ToolTip.Tip="Scroll to change number of ticks">
+                                        <TextBlock Text="{Binding NumLoopIntroTicks}" VerticalAlignment="Center" Foreground="White"/>
+                                    </Border>
+                                    <TextBlock Text="Intro Ticks" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </CheckBox.Content>
                         </CheckBox>
                     
                         <!-- Multi-section mode toggle -->
@@ -303,7 +314,7 @@
                         <!-- Loop Start / End Buttons (acts on ActiveLoopSection) -->
                         <Grid ColumnDefinitions="Auto,Auto,Auto" HorizontalAlignment="Center" Margin="0,12,0,0">
                             <StackPanel Grid.Column="0" Orientation="Vertical" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding LoopingStartTime, StringFormat='{}{0:m\\:ss}'}"
+                                <TextBlock Text="{Binding LoopingStartTime, StringFormat='{}( {0:m\\:ss} )'}"
                                            Foreground="White" Padding="0,0,0,3" HorizontalAlignment="Center"/>
                                 <Button Command="{Binding SetLoopStartCommand}" Padding="10,5" Content="Start"/>
                             </StackPanel>
@@ -311,7 +322,7 @@
                             <TextBlock Grid.Column="1" Text="—" Foreground="White" VerticalAlignment="Center" FontSize="16" Margin="15,0,15,25"/>
                             
                             <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding LoopingEndTime, StringFormat='{}{0:m\\:ss}'}"
+                                <TextBlock Text="{Binding LoopingEndTime, StringFormat='{}( {0:m\\:ss} )'}"
                                            Foreground="White" Padding="0,0,0,3" HorizontalAlignment="Center"/>
                                 <Button Command="{Binding SetLoopEndCommand}" Padding="10,5" Content="End"/>
                             </StackPanel>

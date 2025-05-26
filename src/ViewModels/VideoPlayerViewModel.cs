@@ -19,7 +19,8 @@ namespace SongLibrary.ViewModels;
 
 public class VideoPlayerViewModel : ViewModelBase
 {
-    private const int NUM_LOOP_INTRO_TICKS = 3;
+    private const int MIN_LOOP_INTRO_TICKS = 1;
+    private const int MAX_LOOP_INTRO_TICKS = 8;
 
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
@@ -54,6 +55,7 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] public bool IsPlaying { get; private set; }
     [Reactive] public bool LoopingActive { get; private set; }
     [Reactive] public bool PlayLoopIntroTicks { get; internal set; }
+    [Reactive] public int NumLoopIntroTicks { get; set; } = 3;
     [Reactive] public double PlaybackRate { get; private set; } = 1.0;
 
     [Reactive] public VideoPlayerDisplayState CurrentState { get; private set; } = VideoPlayerDisplayState.Loading;
@@ -413,12 +415,22 @@ public class VideoPlayerViewModel : ViewModelBase
         }
 
         YoutubePlayerController?.SeekTo(SelectedLoopSections.Min(x => x.StartTime).TotalSeconds);
-        if (PlayLoopIntroTicks)
+        if (PlayLoopIntroTicks && NumLoopIntroTicks > 0)
         {
             YoutubePlayerController?.PauseVideo();
-            await _audioPlaybackService.PlayMetronomeTicksAsync(NUM_LOOP_INTRO_TICKS, 700);
+            await _audioPlaybackService.PlayMetronomeTicksAsync(NumLoopIntroTicks, 700);
             YoutubePlayerController?.PlayVideo();
         }
+    }
+
+    public void IncreaseNumLoopIntroTicks(int amount = 1)
+    {
+        NumLoopIntroTicks = Math.Max(MIN_LOOP_INTRO_TICKS, Math.Min(MAX_LOOP_INTRO_TICKS, NumLoopIntroTicks + amount));
+    }
+
+    public void DecreaseNumLoopIntroTicks(int amount = 1)
+    {
+        NumLoopIntroTicks = Math.Max(MIN_LOOP_INTRO_TICKS, Math.Min(MAX_LOOP_INTRO_TICKS, NumLoopIntroTicks - amount));
     }
 
     private async Task AddNewLoopSectionAsync()
