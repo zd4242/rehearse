@@ -34,6 +34,7 @@ public partial class App : Application
         services.AddSingleton<IBackupService, BackupService>();
         services.AddSingleton<IModalService, ModalService>();
         services.AddSingleton<IAudioPlaybackService, AudioPlaybackService>();
+        services.AddSingleton<ITagManagementService, TagManagementService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();

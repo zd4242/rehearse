@@ -97,6 +97,8 @@ public class YoutubePlayerController : ReactiveObject
                         function onPlayerReady(event) {{
                             {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
+                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('on player ready');
+
                             event.target.setVolume(0); 
                             event.target.playVideo();                          
                             updatePlayerInfo();                         
@@ -133,18 +135,22 @@ public class YoutubePlayerController : ReactiveObject
 
                         // --- Player Control Functions ---
                         window.playVideo = function() {{
+                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('asdf');
                             if (player) player.playVideo();
                         }};
 
                         window.pauseVideo = function() {{
+                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('qwer');
                             if (player) player.pauseVideo();
                         }};
 
                         window.stopVideo = function() {{
+                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('123');
                             if (player) player.stopVideo();
                         }};
 
                         window.seekTo = function(seconds) {{
+                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('4356');
                             if (player) player.seekTo(seconds, true);
                         }};
 
@@ -178,7 +184,7 @@ public class YoutubePlayerController : ReactiveObject
 
         try
         {
-            // _webView.ShowDeveloperTools();
+            _webView.ShowDeveloperTools();
             _webView.LoadHtml(htmlContent);
         }
         catch (Exception ex)

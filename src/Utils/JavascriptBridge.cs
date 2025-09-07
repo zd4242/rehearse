@@ -23,5 +23,10 @@ public class JavascriptBridge(YoutubePlayerController controller)
         Console.WriteLine($"notifyError called with: {error}");
     }
 
+    public void log(string logMsg)
+    {
+        System.Console.WriteLine(logMsg);
+    }
+
     public void notifyPlayerReady() => controller.HandlePlayerReady();
 }

@@ -104,10 +104,13 @@ public class VideoPlayerViewModel : ViewModelBase
             }
         });
 
-        PauseVideoCommand = ReactiveCommand.Create(() => YoutubePlayerController?.PauseVideo());
+        PauseVideoCommand = ReactiveCommand.Create(()
+        => YoutubePlayerController?.PauseVideo());
         ToggleLoopCommand = ReactiveCommand.Create(() => LoopingActive = !LoopingActive);
-        SkipForwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipForwards(5));
-        SkipBackwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipBackwards(5));
+        SkipForwardCommand = ReactiveCommand.Create(()
+        => YoutubePlayerController?.SkipForwards(5));
+        SkipBackwardCommand = ReactiveCommand.Create(()
+        => YoutubePlayerController?.SkipBackwards(5));
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.IncreasePlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 

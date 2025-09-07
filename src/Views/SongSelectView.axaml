@@ -7,7 +7,7 @@
              xmlns:models="using:SongLibrary.Models"
              xmlns:local="using:SongLibrary.Views"
              xmlns:enums="using:SongLibrary.Enums"
-             xmlns:components="using:SongLibrary.Views.Components"
+             xmlns:componentVMs="using:SongLibrary.ViewModels.Components"
              xmlns:converters="using:SongLibrary.Views.Converters"
              d:DesignHeight="450"
              d:DesignWidth="800"
@@ -168,6 +168,26 @@
                     </TextBox.InnerRightContent>
                 </TextBox>
 
+                <Button Content="Filter by Tag" Background="Transparent" Padding="8,4">
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard">
+                            <Border MaxHeight="300" MinWidth="200" Background="#333" Padding="5">
+                                <ScrollViewer>
+                                    <ItemsControl ItemsSource="{Binding TagFilterOptions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="componentVMs:TagFilterItemViewModel"> <!-- Ensure vm namespace points to where TagFilterItemViewModel is defined -->
+                                                <CheckBox Content="{Binding Name}"
+                                                          IsChecked="{Binding IsSelected}"
+                                                          Margin="5"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
                 <!-- Sort Options -->
                 <ComboBox ItemsSource="{Binding SortOptions}"
                         SelectedItem="{Binding SelectedSortOption}"
@@ -217,8 +237,7 @@
                     
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="models:Song">
-                            <Border Margin="4" 
-                                    HorizontalAlignment="Stretch">
+                            <Border Margin="4" HorizontalAlignment="Stretch">
                                 <Grid Classes="songCard">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -227,7 +246,7 @@
                                     <Button Classes="songCard"
                                             Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).SongClickCommand}"
                                             CommandParameter="{Binding}"
-                                            Height="100">
+                                            Height="125" MinHeight="125">
                                         <Button.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="Edit"
@@ -271,7 +290,7 @@
                                             </ContextMenu>
                                         </Button.ContextMenu>
 
-                                        <Grid RowDefinitions="Auto,*,Auto">
+                                         <Grid RowDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Stretch">
                                             <!-- Title -->
                                             <TextBlock Grid.Row="0"
                                                     Text="{Binding Title}"
@@ -289,9 +308,28 @@
                                                     TextTrimming="CharacterEllipsis"
                                                     TextWrapping="NoWrap"
                                                     Margin="0,2,20,0"/>
-                                            
+
+                                            <ItemsControl Grid.Row="2" 
+                                                        ItemsSource="{Binding Tags}" 
+                                                        Margin="0,4,0,4"
+                                                        VerticalAlignment="Center"
+                                                        MaxHeight="40">  <!-- MaxHeight="40" -->
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" ItemSpacing="4"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="#3A3A3A" CornerRadius="8" Padding="6,3">
+                                                            <TextBlock Text="{Binding}" FontSize="10" Foreground="LightGray"/>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
                                             <!-- Last practiced -->
-                                            <TextBlock Grid.Row="2"
+                                            <TextBlock Grid.Row="3"
                                                     Text="{Binding LastPracticed, 
                                                         Converter={StaticResource RelativeDateTimeConverter}, 
                                                         StringFormat='{}Last practiced: {0}'}"
@@ -343,7 +381,7 @@
                 
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="models:Song">
-                        <Grid Margin="4" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+                        <Grid Margin="4" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
                             <!-- Favorite Status -->
                             <PathIcon Grid.Column="0"
                                     Classes="starIcon"
@@ -363,21 +401,37 @@
                                 <TextBlock Text="{Binding Artist}"
                                         Opacity="0.7"/>
                             </StackPanel>
-                            
+
+                            <!-- Tags -->
+                            <ItemsControl Grid.Column="2" ItemsSource="{Binding Tags}" Margin="8,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="4"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#3A3A3A" CornerRadius="6" Padding="4,2">
+                                            <TextBlock Text="{Binding}" FontSize="10" Foreground="LightGray"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
                             <!-- Last Practiced -->
-                            <TextBlock Grid.Column="2"
+                            <TextBlock Grid.Column="3"
                                     Text="{Binding LastPracticed, 
                                             Converter={StaticResource RelativeDateTimeConverter}, 
                                             StringFormat='{}Last practiced: {0}'}"
                                     Margin="8,0"/>
                             
                             <!-- Date Added -->
-                            <!-- <TextBlock Grid.Column="3"
+                            <!-- <TextBlock Grid.Column="4"
                                     Text="{Binding DateAdded, StringFormat='{}{0:MMM d, yyyy}'}"
                                     Margin="8,0"/> -->
                             
                             <!-- Action Buttons -->
-                            <Button Grid.Column="4"
+                            <Button Grid.Column="5"
                                     Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).EditSongCommand}"
                                     CommandParameter="{Binding}"
                                     Margin="4,0"
@@ -387,7 +441,7 @@
                                         Height="16"/>
                             </Button>
                             
-                            <Button Grid.Column="5"
+                            <Button Grid.Column="6"
                                     Command="{Binding $parent[UserControl].((vm:SongSelectViewModel)DataContext).DeleteSongCommand}"
                                     CommandParameter="{Binding}"
                                     Classes="danger"

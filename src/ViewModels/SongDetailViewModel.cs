@@ -40,6 +40,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
+    private readonly ITagManagementService _tagManagementService;
 
     private Song? _currentSong;
 
@@ -49,6 +50,7 @@ public class SongDetailViewModel : ViewModelBase
         INotificationService notificationService,
         ILoggingService loggingService,
         IModalService modalService,
+        ITagManagementService tagManagementService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<VideoPlayerViewModel> videoPlayerVmFactory)
     {
@@ -57,6 +59,7 @@ public class SongDetailViewModel : ViewModelBase
         _notificationService = notificationService;
         _loggingService = loggingService;
         _modalService = modalService;
+        _tagManagementService = tagManagementService;
 
         TablatureDisplayViewModel = tablatureDisplayVmFactory();
         TablatureDisplayViewModel.DisposeWith(Disposables);
@@ -88,7 +91,8 @@ public class SongDetailViewModel : ViewModelBase
 
         EditSongCommand = ReactiveCommand.Create(() =>
         {
-            _modalService.ShowModal(CreateEditSongViewModel(_currentSong));
+            if (_currentSong != null)
+                _modalService.ShowModal(CreateEditSongViewModel(_currentSong));
         });
 
         // Subscribe to all TablatureDisplay events
@@ -168,15 +172,13 @@ public class SongDetailViewModel : ViewModelBase
                 .DisposeWith(Disposables); // This timer gets cancelled when the user navigates back (and this VM is disposed)
     }
 
-    private EditSongModalViewModel CreateEditSongViewModel(Song? song)
+    private EditSongModalViewModel CreateEditSongViewModel(Song song)
     {
-        if (song == null)
+        var editSongVM = new EditSongModalViewModel(song, _tagManagementService.GetCurrentTags(), showNotes: false)
         {
-            throw new InvalidOperationException();
-        }
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal)
+        };
 
-        var editSongVM = new EditSongModalViewModel(song, false);
-        editSongVM.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
         editSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try

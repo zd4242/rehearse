@@ -1,4 +1,7 @@
+using System.Collections.ObjectModel;
+using System.Reactive;
 using System.Windows.Input;
+using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Models;
 
@@ -12,12 +15,18 @@ public class EditSongModalViewModel : ViewModelBase
     [Reactive] public string YoutubeUrl { get; set; }
     [Reactive] public bool ShowNotes { get; set; }
 
+    [Reactive] public ObservableCollection<string> CurrentTags { get; set; } = [];
+    [Reactive] public string NewTagText { get; set; } = string.Empty;
+    public IEnumerable<string> AllKnownTagsForSuggestions { get; } = [];
+
     private readonly Song _song;
 
     public ICommand? ConfirmCommand { get; set; }
     public ICommand? CancelCommand { get; set; }
+    public ICommand AddTagCommand { get; }
+    public ReactiveCommand<string, Unit> RemoveTagCommand { get; }
 
-    public EditSongModalViewModel(Song song, bool showNotes = true)
+    public EditSongModalViewModel(Song song, IEnumerable<string> allKnownTags, bool showNotes = true)
     {
         _song = song;
 
@@ -26,6 +35,36 @@ public class EditSongModalViewModel : ViewModelBase
         Artist = song.Artist ?? string.Empty;
         Notes = song.Notes;
         YoutubeUrl = song.YouTubeUrl ?? string.Empty;
+
+        CurrentTags = new ObservableCollection<string>(song.Tags ?? []);
+        AllKnownTagsForSuggestions = allKnownTags ?? [];
+
+        var canAddTag = this.WhenAnyValue(
+            x => x.NewTagText,
+            (newTag) => !string.IsNullOrWhiteSpace(newTag) &&
+                        !CurrentTags.Contains(newTag.Trim(), StringComparer.OrdinalIgnoreCase)
+        );
+
+        AddTagCommand = ReactiveCommand.Create(AddTagFromInput, canAddTag);
+        RemoveTagCommand = ReactiveCommand.Create<string>(RemoveTag);
+    }
+
+    private void AddTagFromInput()
+    {
+        var tag = NewTagText.Trim();
+        if (!string.IsNullOrWhiteSpace(tag) && !CurrentTags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+        {
+            CurrentTags.Add(tag);
+        }
+        NewTagText = string.Empty;
+    }
+
+    private void RemoveTag(string tag)
+    {
+        if (tag != null)
+        {
+            CurrentTags.Remove(tag);
+        }
     }
 
     public void ApplyChanges()
@@ -33,6 +72,7 @@ public class EditSongModalViewModel : ViewModelBase
         _song.Title = Title;
         _song.Artist = Artist;
         _song.YouTubeUrl = YoutubeUrl;
+        _song.Tags = [.. CurrentTags]; // Save tags
 
         if (ShowNotes)
         {

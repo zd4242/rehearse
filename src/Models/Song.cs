@@ -18,6 +18,8 @@ public class Song : ReactiveObject
     [Reactive] public ObservableCollection<Guid> ImageIds { get; set; } = [];
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
 
+    public IList<string> Tags { get; set; } = [];
+
     public Song()
     {
         Id = Guid.NewGuid(); // will get overwritten by value from json deserialization
@@ -28,21 +30,3 @@ public class Song : ReactiveObject
     //     new LoopSection { Name = "section 2", StartTime = TimeSpan.FromSeconds(110), EndTime = TimeSpan.FromSeconds(113) }
     // ];
 }
-
-// public List<TablatureSection> TablatureSections { get; set; } = new List<TablatureSection>();
-
-// public class LoopSection
-// {
-//     public string Name { get; set; }
-//     public TimeSpan StartTime { get; set; }
-//     public TimeSpan EndTime { get; set; }
-//     public float PlaybackSpeed { get; set; } = 1.0f;
-//     public TimeSpan LoopDelay { get; set; } = TimeSpan.Zero;
-// }
-
-// public class TablatureSection
-// {
-//     public string Name { get; set; }
-//     public string ImagePath { get; set; }
-//     public TimeSpan VideoTimestamp { get; set; }
-// }

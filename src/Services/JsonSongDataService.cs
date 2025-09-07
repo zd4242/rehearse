@@ -1,5 +1,6 @@
-using System.Collections.Generic;
 using System.IO;
+using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using System.Text.Json;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
@@ -8,15 +9,19 @@ namespace SongLibrary.Services;
 
 public class JsonSongDataService : ISongDataService
 {
+    private readonly BehaviorSubject<IReadOnlyList<Song>> _songsUpdatedSubject;
+
     private readonly string _filePath;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IBackupService _backupService;
-    private List<Song> _cachedSongs;
+    private List<Song> _cachedSongs = [];
     private readonly object _lock = new();
     private const string AppDataFolderName = "SongLibrary";
     private const string SaveFileName = "songs.json";
+
+    public IObservable<IReadOnlyList<Song>> SongsUpdated => _songsUpdatedSubject.AsObservable();
 
     public JsonSongDataService(
         INotificationService notificationService,
@@ -39,7 +44,7 @@ public class JsonSongDataService : ISongDataService
         _notificationService = notificationService;
         _loggingService = loggingService;
         _backupService = backupService;
-        _cachedSongs = new List<Song>();
+        _songsUpdatedSubject = new BehaviorSubject<IReadOnlyList<Song>>([]);
     }
 
     public async Task<IEnumerable<Song>> LoadSongsAsync()
@@ -48,7 +53,7 @@ public class JsonSongDataService : ISongDataService
         {
             if (!File.Exists(_filePath))
             {
-                _cachedSongs = new List<Song>();
+                _cachedSongs = [];
             }
             else
             {
@@ -58,6 +63,8 @@ public class JsonSongDataService : ISongDataService
                 // Create backup on application startup
                 await _backupService.CreateBackupAsync(_cachedSongs);
             }
+
+            NotifySongsUpdated();
 
             _notificationService.ShowInformation($"Loaded {_cachedSongs.Count} songs.");
             return _cachedSongs;
@@ -77,7 +84,9 @@ public class JsonSongDataService : ISongDataService
 
                     if (restoredSongs != null)
                     {
-                        _cachedSongs = restoredSongs.ToList();
+                        _cachedSongs = [.. restoredSongs];
+                        NotifySongsUpdated();
+
                         _notificationService.ShowWarning($"Restored {_cachedSongs.Count} songs from backup.");
                         return _cachedSongs;
                     }
@@ -110,6 +119,7 @@ public class JsonSongDataService : ISongDataService
                 }
             }
 
+            NotifySongsUpdated();
             await SaveToFileAsync();
 
             // Create backup after successful save
@@ -132,6 +142,7 @@ public class JsonSongDataService : ISongDataService
             _cachedSongs.RemoveAll(s => s.Id == song.Id);
         }
 
+        NotifySongsUpdated();
         await SaveToFileAsync();
         _notificationService.ShowInformation("Song deleted successfully.");
     }
@@ -148,7 +159,7 @@ public class JsonSongDataService : ISongDataService
             List<Song> songsToSave;
             lock (_lock)
             {
-                songsToSave = _cachedSongs.ToList();
+                songsToSave = [.. _cachedSongs];
             }
 
             using var stream = File.Create(_filePath);
@@ -158,6 +169,14 @@ public class JsonSongDataService : ISongDataService
         {
             _loggingService.Error($"Error saving songs: {ex.Message}", ex);
             throw;
+        }
+    }
+
+    private void NotifySongsUpdated()
+    {
+        lock (_lock)
+        {
+            _songsUpdatedSubject.OnNext([.. _cachedSongs]);
         }
     }
 }

@@ -22,7 +22,7 @@
   
     <Application.Styles>
         <FluentTheme />
-        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+        <!-- <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/> -->
 
         <!-- <Style Selector="Button, ToggleSwitch"> -->
         <Style Selector=":is(input|InputElement)">
