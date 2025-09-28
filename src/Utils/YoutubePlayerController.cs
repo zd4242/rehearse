@@ -184,7 +184,7 @@ public class YoutubePlayerController : ReactiveObject
 
         try
         {
-            _webView.ShowDeveloperTools();
+            // _webView.ShowDeveloperTools();
             _webView.LoadHtml(htmlContent);
         }
         catch (Exception ex)

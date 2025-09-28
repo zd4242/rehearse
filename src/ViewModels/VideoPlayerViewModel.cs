@@ -104,13 +104,10 @@ public class VideoPlayerViewModel : ViewModelBase
             }
         });
 
-        PauseVideoCommand = ReactiveCommand.Create(()
-        => YoutubePlayerController?.PauseVideo());
+        PauseVideoCommand = ReactiveCommand.Create(() => YoutubePlayerController?.PauseVideo());
         ToggleLoopCommand = ReactiveCommand.Create(() => LoopingActive = !LoopingActive);
-        SkipForwardCommand = ReactiveCommand.Create(()
-        => YoutubePlayerController?.SkipForwards(5));
-        SkipBackwardCommand = ReactiveCommand.Create(()
-        => YoutubePlayerController?.SkipBackwards(5));
+        SkipForwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipForwards(5));
+        SkipBackwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipBackwards(5));
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.IncreasePlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 
@@ -499,27 +496,27 @@ public class VideoPlayerViewModel : ViewModelBase
 
         var confirmationVm = new ConfirmationModalViewModel
         {
-            Prompt = $"Are you sure you want to delete the loop section \"{section.Name}\"?"
+            Prompt = $"Are you sure you want to delete the loop section \"{section.Name}\"?",
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal),
+            ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+                {
+                    try
+                    {
+                        var oldIndex = LoopSections.IndexOf(section);
+                        LoopSections.Remove(section);
+                        SelectedLoopSections.Remove(section);
+
+                        await SaveLoopSectionsAsync();
+                        _modalService.CloseModal();
+                    }
+                    catch (Exception ex)
+                    {
+                        _notificationService.ShowError($"Failed to delete: {ex.Message}");
+                        _loggingService.Error("Failed to delete loop section", ex);
+                    }
+                })
         };
-
-        confirmationVm.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
-        confirmationVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
-        {
-            try
-            {
-                var oldIndex = LoopSections.IndexOf(section);
-                LoopSections.Remove(section);
-                SelectedLoopSections.Remove(section);
-
-                await SaveLoopSectionsAsync();
-                _modalService.CloseModal();
-            }
-            catch (Exception ex)
-            {
-                _notificationService.ShowError($"Failed to delete: {ex.Message}");
-                _loggingService.Error("Failed to delete loop section", ex);
-            }
-        });
+        
         _modalService.ShowModal(confirmationVm);
     }
 
