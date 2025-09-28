@@ -1,13 +1,13 @@
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Services.Contracts;
-using SongLibrary.ViewModels;
 using System.Reactive;
 using System.Reactive.Subjects;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Avalonia.Controls.ApplicationLifetimes;
+using SongLibrary.Core;
 
 namespace SongLibrary.Services;
 

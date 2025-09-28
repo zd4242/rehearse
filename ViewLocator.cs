@@ -1,5 +1,5 @@
 using Avalonia.Controls.Templates;
-using SongLibrary.ViewModels;
+using SongLibrary.Core;
 
 namespace SongLibrary;
 

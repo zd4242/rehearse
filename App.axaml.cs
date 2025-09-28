@@ -1,14 +1,18 @@
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using SongLibrary.Services;
 using SongLibrary.Services.Contracts;
-using SongLibrary.ViewModels;
-using SongLibrary.Views;
-using SongLibrary.ViewModels.Components;
-using Avalonia.Interactivity;
-using SongLibrary.ViewModels.Components.Modals;
+using SongLibrary.Features.Components.Modals.AddSong;
+using SongLibrary.Features.Components.Notifications;
+using SongLibrary.Features.MainWindow;
+using SongLibrary.Features.SongDetail;
+using SongLibrary.Features.SongSelect;
+using SongLibrary.Features.TablatureDisplay;
+using SongLibrary.Features.VideoPlayer;
+using MainWindow = SongLibrary.Features.MainWindow.MainWindow;
 
 namespace SongLibrary;
 
@@ -65,15 +69,17 @@ public partial class App : Application
             // Add global keydown handler here
             desktop.MainWindow.AddHandler(InputElement.KeyDownEvent, (s, e) =>
             {
-                if (e.Key == Key.Escape)
-                {
-                    var modalService = _serviceProvider?.GetRequiredService<IModalService>();
-                    if (modalService?.IsModalOpen == true)
-                    {
-                        modalService.CloseModal();
-                        e.Handled = true; // Prevent further processing of the event
-                    }
-                }
+                if (e.Key != Key.Escape) 
+                    return;
+                
+                var modalService = _serviceProvider?.GetRequiredService<IModalService>();
+                
+                if (modalService?.IsModalOpen != true)
+                    return;
+                
+                modalService.CloseModal();
+                e.Handled = true; // Prevent further processing of the event
+                
             }, RoutingStrategies.Tunnel);  // Use Tunneling to ensure the event is handled first
         }
 

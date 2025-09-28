@@ -1,0 +1,354 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:SongLibrary.Models"
+             xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
+             xmlns:videoPlayer="clr-namespace:SongLibrary.Features.VideoPlayer"
+             xmlns:viewConverters="clr-namespace:SongLibrary.Features.ViewConverters"
+             x:Class="SongLibrary.Features.VideoPlayer.VideoPlayerView"
+             x:DataType="videoPlayer:VideoPlayerViewModel"
+             Focusable="True">
+    <UserControl.Resources>
+        <viewConverters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="#333"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#444"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Button:pointerover">
+            <Setter Property="Background" Value="#444"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#333"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#444"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="CheckBox">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Border.vertical-separator">
+            <Setter Property="Background" Value="#444"/>
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Margin" Value="45,25"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+        </Style>
+
+        <!-- Styles for ListBoxItem hover buttons -->
+        <Style Selector="Button.HoverButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Button.HoverButton">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="5,2,2,2"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="ListBoxItem CheckBox">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="MinWidth" Value="0"/> 
+            <Setter Property="MinHeight" Value="0"/>
+
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+
+            <Setter Property="ClipToBounds" Value="False"/>
+            <Setter Property="RenderTransformOrigin" Value="0.0,0.5"/>
+            <Setter Property="RenderTransform">
+                <TransformGroup>
+                    <ScaleTransform ScaleX="0.7" ScaleY="0.7" />
+                    <TranslateTransform Y="-1"/>
+                </TransformGroup>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Left" Command="{Binding RestartLoopCommand}" />
+        <KeyBinding Gesture="Space" Command="{Binding PlayPauseVideoCommand}" />
+        
+        <KeyBinding Gesture="Shift+OemComma" Command="{Binding DecreasePlaybackRateCommand}" /> <!-- Shift + < -->
+        <KeyBinding Gesture="Shift+OemPeriod" Command="{Binding IncreasePlaybackRateCommand}" /> <!-- Shift + > -->
+
+        <KeyBinding Gesture="J" Command="{Binding SkipBackwardCommand}" />
+        <KeyBinding Gesture="K" Command="{Binding PlayPauseVideoCommand}" />
+        <KeyBinding Gesture="L" Command="{Binding SkipForwardCommand}" />
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="*, 190">
+        <!-- === Player Area (Row 0) === -->
+        <Panel Grid.Row="0">
+            <!-- Loading Indicator -->
+            <Border Background="#222" IsVisible="{Binding IsLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                    <ProgressBar IsIndeterminate="True" Width="150" />
+                    <TextBlock Text="Loading Player..." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Invalid youtube URL -->
+            <Border IsVisible="{Binding ShowInvalidUrlMessage}" Background="#332222" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                    <TextBlock Text="Invalid or missing YouTube URL." Foreground="OrangeRed" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Please check the URL for this song." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Error during load state -->
+            <Border IsVisible="{Binding ShowErrorMessage}" Background="#332222" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                    <TextBlock Text="Error loading video player." Foreground="OrangeRed" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Please try again or check application logs." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- WebView player -->
+            <webView:WebView x:Name="webView" IsVisible="{Binding CanShowPlayer}" />
+        </Panel>
+
+        <!-- === Controls Area (Row 1) === -->
+        <Border Grid.Row="1" Background="#333" Padding="15">
+            <Grid ColumnDefinitions="Auto,Auto,Auto" IsEnabled="{Binding IsControlsEnabled}" HorizontalAlignment="Center">
+
+                <!-- Left Column Controls -->
+                <StackPanel Grid.Column="0" 
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Orientation="Vertical"
+                        Spacing="20">
+                    
+                    <!-- Status -->
+                    <TextBlock Text="{Binding PlayerState}"
+                            Foreground="White"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"/>
+                            <!-- Margin="20,0,0,0" -->
+
+                    <!-- Main Playback Controls -->
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <!-- Skip Back Button -->
+                        <Button Command="{Binding SkipBackwardCommand}"
+                                MinWidth="40"
+                                Height="40"
+                                Padding="5">
+                            <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3ZM14,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,14,10Z"
+                                    Width="14" Height="14"/>
+                        </Button>
+
+                        <!-- Play/Pause Button -->
+                        <Button Command="{Binding PlayPauseVideoCommand}"
+                                MinWidth="40"
+                                Height="40"
+                                Padding="5">
+                            <PathIcon Data="{Binding IsPlaying, Converter={StaticResource PlayPauseIconConverter}}"
+                                    Width="14" Height="14"/>
+                        </Button>
+
+                        <!-- Skip Forward Button -->
+                        <Button Command="{Binding SkipForwardCommand}"
+                                MinWidth="40"
+                                Height="40"
+                                Padding="5">
+                            <PathIcon Data="M34,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,34,10ZM15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z" 
+                                    Width="14" Height="14"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Playback Speed Controls -->
+                    <StackPanel Orientation="Horizontal" 
+                              HorizontalAlignment="Center"
+                              Spacing="5"> 
+                        <Button Command="{Binding DecreasePlaybackRateCommand}"
+                                MinWidth="30"
+                                Height="30"
+                                Padding="5">
+                            <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3Z"
+                                    Width="12" Height="12"/>
+                        </Button>
+
+                        <Border Background="#444" 
+                                Padding="10,5"
+                                CornerRadius="3"
+                                ToolTip.Tip="Scroll to change playback speed"
+                                PointerWheelChanged="OnPlaybackRateWheelChanged">
+                            <TextBlock Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"
+                                     Foreground="White"
+                                     VerticalAlignment="Center"/>
+                        </Border>
+
+                        <Button Command="{Binding IncreasePlaybackRateCommand}"
+                                MinWidth="30"
+                                Height="30"
+                                Padding="5">
+                            <PathIcon Data="M15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z"
+                                    Width="12" Height="12"/>
+                        </Button>
+                    </StackPanel>
+
+                </StackPanel>
+
+                <Border Grid.Column="1" Classes="vertical-separator"/>
+
+                <!-- Center Column Loop Controls - REFACTORED SECTION -->
+                <Grid Grid.Column="2" ColumnDefinitions="Auto,20,Auto" VerticalAlignment="Top" >
+                    <!-- Column 0: ListBox for Loop Sections & Multi-Select Toggle -->
+                    <DockPanel Grid.Column="0" LastChildFill="True" MinWidth="220" MaxWidth="250">
+                        <!-- Header for ListBox: Title and Add Button -->
+                        <Border DockPanel.Dock="Top" Padding="5,0,2,5">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" Text="Loop Sections" Foreground="White" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"/>
+                                <Button Grid.Column="1" Command="{Binding AddNewLoopSectionCommand}"
+                                        Classes="HoverButton" IsVisible="True"  
+                                        Width="28" Height="28" Padding="5" ToolTip.Tip="Add New Loop Section"
+                                        VerticalAlignment="Center">  <!-- Make add button always visible, override HoverButton style locally -->
+
+                                    <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" Width="12" Height="12"/>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- ListBox for Loop Sections -->
+                        <ListBox ItemsSource="{Binding LoopSections}"
+                                SelectedItems="{Binding SelectedLoopSections}"
+                                SelectionMode="{Binding CurrentLoopSectionSelectionMode}"
+                                Background="#2A2A2A"
+                                BorderThickness="1" BorderBrush="#444"
+                                CornerRadius="3"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                MinHeight="100" MaxHeight="150">
+
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:LoopSection">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="28">
+                                        <!-- Col 0: Checkbox for multi select mode -->
+                                        <CheckBox Grid.Column="0"
+                                                Margin="0,0,5,0"
+                                                IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                                IsVisible="{Binding $parent[UserControl].((videoPlayer:VideoPlayerViewModel)DataContext).MultiLoopSectionModeActive}"
+                                                VerticalAlignment="Center"
+                                                Focusable="False"/>
+
+                                        <!-- Col 1: Name -->
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+
+                                        <!-- Col 2 & 3: Buttons (unchanged) -->
+                                        <Button Grid.Column="2" Classes="HoverButton"
+                                                Command="{Binding $parent[UserControl].((videoPlayer:VideoPlayerViewModel)DataContext).EditLoopSectionNameCommand}"
+                                                CommandParameter="{Binding}"
+                                                Height="24" Width="24"
+                                                Margin="0,0,2,0"
+                                                ToolTip.Tip="Edit Name">
+                                            <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" 
+                                                    Width="12" Height="12"/>
+                                        </Button>
+                                        <Button Grid.Column="3" Classes="HoverButton"
+                                                Command="{Binding $parent[UserControl].((videoPlayer:VideoPlayerViewModel)DataContext).DeleteLoopSectionCommand}"
+                                                CommandParameter="{Binding}"
+                                                Height="24" Width="24"
+                                                Margin="0,0,7,0"
+                                                ToolTip.Tip="Delete Loop">
+                                            <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
+                                                    Width="12" Height="12"/>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    
+                    <!-- Grid.Column="1" is for spacing -->
+
+                    <!-- Column 2: Loop Toggles and Times -->
+                    <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ToggleSwitch OnContent="Looping Enabled"
+                                      OffContent="Looping Disabled"
+                                      IsChecked="{Binding LoopingActive}"
+                                      Command="{Binding ToggleLoopCommand}"
+                                      HorizontalAlignment="Stretch" 
+                                      HorizontalContentAlignment="Left"/>
+
+                        <CheckBox IsChecked="{Binding PlayLoopIntroTicks}"
+                                  HorizontalAlignment="Left"
+                                  Margin="17,0,0,0" 
+                                  VerticalContentAlignment="Center">
+                            <CheckBox.Content>
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="Play" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                    <Border Background="#444" Padding="6,3" CornerRadius="3"
+                                            PointerWheelChanged="OnNumLoopIntroTicksWheelChanged"
+                                            ToolTip.Tip="Scroll to change number of ticks">
+                                        <TextBlock Text="{Binding NumLoopIntroTicks}" VerticalAlignment="Center" Foreground="White"/>
+                                    </Border>
+                                    <TextBlock Text="Intro Ticks" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </CheckBox.Content>
+                        </CheckBox>
+                    
+                        <!-- Multi-section mode toggle -->
+                        <CheckBox Content="Multi-section mode"
+                                IsChecked="{Binding MultiLoopSectionModeActive}"
+                                HorizontalAlignment="Left"
+                                Margin="17,0,0,0">
+                            <CheckBox.ContentTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Margin="6,0,0,0" />
+                                </DataTemplate>
+                            </CheckBox.ContentTemplate>
+                        </CheckBox>
+
+                        <!-- Loop Start / End Buttons (acts on ActiveLoopSection) -->
+                        <Grid ColumnDefinitions="Auto,Auto,Auto" HorizontalAlignment="Center" Margin="0,12,0,0">
+                            <StackPanel Grid.Column="0" Orientation="Vertical" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding LoopingStartTime, StringFormat='{}( {0:m\\:ss} )'}"
+                                           Foreground="White" Padding="0,0,0,3" HorizontalAlignment="Center"/>
+                                <Button Command="{Binding SetLoopStartCommand}" Padding="10,5" Content="Start"/>
+                            </StackPanel>
+                            
+                            <TextBlock Grid.Column="1" Text="—" Foreground="White" VerticalAlignment="Center" FontSize="16" Margin="15,0,15,25"/>
+                            
+                            <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding LoopingEndTime, StringFormat='{}( {0:m\\:ss} )'}"
+                                           Foreground="White" Padding="0,0,0,3" HorizontalAlignment="Center"/>
+                                <Button Command="{Binding SetLoopEndCommand}" Padding="10,5" Content="End"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <!-- <Border Grid.Column="3" Classes="vertical-separator"/> -->
+
+                <!-- Time Display -->
+                <!-- <StackPanel Orientation="Horizontal" 
+                          VerticalAlignment="Center"
+                          Margin="10,0,0,0">
+                    <TextBlock Text="{Binding CurrentTime, StringFormat='{}{0:m\\:ss}'}"
+                             Foreground="White"
+                             VerticalAlignment="Center"/>
+                    <TextBlock Text="/" 
+                             Foreground="White"
+                             VerticalAlignment="Center"
+                             Margin="5,0,5,0"/>
+                    <TextBlock Text="{Binding Duration, StringFormat='{}{0:m\\:ss}'}"
+                             Foreground="White"
+                             VerticalAlignment="Center"/>
+                </StackPanel> -->
+
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

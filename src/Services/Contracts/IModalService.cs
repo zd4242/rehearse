@@ -1,5 +1,5 @@
 using System.Reactive;
-using SongLibrary.ViewModels;
+using SongLibrary.Core;
 
 namespace SongLibrary.Services.Contracts;
 

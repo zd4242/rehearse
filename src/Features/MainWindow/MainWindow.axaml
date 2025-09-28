@@ -1,0 +1,110 @@
+<Window x:Class="SongLibrary.Features.MainWindow.MainWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:modals="using:SongLibrary.Features.Components.Modals"
+        xmlns:mainWindow="clr-namespace:SongLibrary.Features.MainWindow"
+        xmlns:notifications="clr-namespace:SongLibrary.Features.Components.Notifications"
+        xmlns:modals1="clr-namespace:SongLibrary.Features.Components.Modals"
+        mc:Ignorable="d"
+        d:DesignWidth="800"
+        d:DesignHeight="450"
+        x:DataType="mainWindow:MainWindowViewModel"
+        Icon="/src/Assets/avalonia-logo.ico"
+        Height="600"
+        Width="918"
+        MinHeight="500"
+        MinWidth="800"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Styles>
+        <Style Selector="Button.TitleBarButton">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="Button.TitleBarButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#44FFFFFF"/>
+        </Style>
+        <Style Selector="Button.TitleBarButton:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#66FFFFFF"/>
+        </Style>
+        <Style Selector="Button.CloseButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#C42B1C"/>
+        </Style>
+        <Style Selector="PathIcon.TitleBarIcon">
+            <Setter Property="Width" Value="11"/>
+            <Setter Property="Height" Value="11"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="30,*">
+        <!-- Custom Title Bar -->
+        <Grid Grid.Row="0" Background="#2D2D2D">
+            <Grid ColumnDefinitions="Auto,*,Auto" Height="30">
+                <!-- App Icon and Title -->
+                <StackPanel Grid.Column="0"
+                          Orientation="Horizontal"
+                          Spacing="8"
+                          Margin="8,0"
+                          Height="30"
+                          Background="Transparent"
+                          VerticalAlignment="Center"
+                          PointerPressed="OnTitleBarPointerPressed"
+                          DoubleTapped="OnTitleBarDoubleTapped">
+                    <Image Source="/src/Assets/avalonia-logo.ico"
+                           Width="16"
+                           Height="16"
+                           VerticalAlignment="Center"/>
+                    <TextBlock Text="Song Library"
+                             VerticalAlignment="Center"
+                             Foreground="White"/>
+                </StackPanel>
+
+                <!-- Draggable Area -->
+                <Grid Grid.Column="1"
+                      Background="Transparent"
+                      PointerPressed="OnTitleBarPointerPressed"
+                      DoubleTapped="OnTitleBarDoubleTapped"/>
+
+                <!-- Window Controls -->
+                <StackPanel Grid.Column="2"
+                          Orientation="Horizontal"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center">
+                    <Button Classes="TitleBarButton"
+                            Click="MinimizeButton_Click">
+                        <PathIcon Classes="TitleBarIcon"
+                                 Data="M20,14H4V10H20"/>
+                    </Button>
+                    <Button Classes="TitleBarButton"
+                            Click="MaximizeRestoreButton_Click">
+                        <PathIcon Classes="TitleBarIcon"
+                                 Name="MaximizeIcon"
+                                 Data="M4,4H20V20H4V4M6,8V18H18V8H6Z"/>
+                    </Button>
+                    <Button Classes="TitleBarButton CloseButton"
+                            Click="CloseButton_Click">
+                        <PathIcon Classes="TitleBarIcon"
+                                 Data="M13.46,12L19,17.54V19H17.54L12,13.46L6.46,19H5V17.54L10.54,12L5,6.46V5H6.46L12,10.54L17.54,5H19V6.46L13.46,12Z"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Main Content -->
+        <Panel Grid.Row="1">
+            <TransitioningContentControl Content="{Binding CurrentPage}" />
+            <notifications:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
+
+            <!-- Modal -->
+            <modals1:Modal DataContext="{Binding ModalViewModel}"/>
+        </Panel>
+    </Grid>
+</Window>
