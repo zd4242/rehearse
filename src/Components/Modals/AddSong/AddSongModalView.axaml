@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:addSong="clr-namespace:SongLibrary.Features.Components.Modals.AddSong"
+             xmlns:addSong="clr-namespace:SongLibrary.Components.Modals.AddSong"
              xmlns:addSong1="clr-namespace:SongLibrary.Components.Modals.AddSong"
              x:DataType="addSong1:AddSongModalViewModel"
              x:Class="SongLibrary.Components.Modals.AddSong.AddSongModalView">

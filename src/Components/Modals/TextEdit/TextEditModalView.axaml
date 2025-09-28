@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:textEdit="clr-namespace:SongLibrary.Features.Components.Modals.TextEdit"
+             xmlns:textEdit="clr-namespace:SongLibrary.Components.Modals.TextEdit"
              xmlns:textEdit1="clr-namespace:SongLibrary.Components.Modals.TextEdit"
              x:DataType="textEdit1:TextEditModalViewModel"
              x:Class="SongLibrary.Components.Modals.TextEdit.TextEditModalView">

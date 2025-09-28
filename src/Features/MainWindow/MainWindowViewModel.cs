@@ -5,8 +5,6 @@ using ReactiveUI.Fody.Helpers;
 using SongLibrary.Components.Modals;
 using SongLibrary.Components.Notifications;
 using SongLibrary.Core;
-using SongLibrary.Features.Components.Modals;
-using SongLibrary.Features.Components.Notifications;
 using SongLibrary.Features.SongDetail;
 using SongLibrary.Features.SongSelect;
 using SongLibrary.Models;

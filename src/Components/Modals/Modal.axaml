@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:modalVms="clr-namespace:SongLibrary.Features.Components.Modals"
+             xmlns:modalVms="clr-namespace:SongLibrary.Components.Modals"
              xmlns:modals="clr-namespace:SongLibrary.Components.Modals"
-             x:Class="SongLibrary.Features.Components.Modals.Modal"
+             x:Class="SongLibrary.Components.Modals.Modal"
              x:DataType="modals:ModalViewModel">
     
     <UserControl.Styles>

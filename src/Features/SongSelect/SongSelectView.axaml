@@ -6,7 +6,7 @@
              xmlns:models="using:SongLibrary.Models"
              xmlns:enums="using:SongLibrary.Enums"
              xmlns:songSelect="clr-namespace:SongLibrary.Features.SongSelect"
-             xmlns:components="clr-namespace:SongLibrary.Features.Components"
+             xmlns:components="clr-namespace:SongLibrary.Components"
              xmlns:converters="clr-namespace:SongLibrary.Converters"
              xmlns:components1="clr-namespace:SongLibrary.Components"
              d:DesignHeight="450"

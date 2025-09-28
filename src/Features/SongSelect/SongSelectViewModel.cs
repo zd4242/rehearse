@@ -1,19 +1,16 @@
+using DynamicData;
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 using System.Collections.ObjectModel;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Windows.Input;
-using DynamicData;
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
 using SongLibrary.Components;
 using SongLibrary.Components.Modals.AddSong;
 using SongLibrary.Components.Modals.EditSong;
 using SongLibrary.Core;
 using SongLibrary.Enums;
-using SongLibrary.Features.Components;
-using SongLibrary.Features.Components.Modals.AddSong;
-using SongLibrary.Features.Components.Modals.EditSong;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
 

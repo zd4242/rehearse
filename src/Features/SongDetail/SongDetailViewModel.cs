@@ -9,7 +9,6 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Components.Modals.EditSong;
 using SongLibrary.Core;
-using SongLibrary.Features.Components.Modals.EditSong;
 using SongLibrary.Features.TablatureDisplay;
 using SongLibrary.Features.VideoPlayer;
 using SongLibrary.Models;
