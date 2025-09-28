@@ -1,4 +1,4 @@
-namespace SongLibrary.Features.Components.Modals.AddSong;
+namespace SongLibrary.Components.Modals.AddSong;
 
 public partial class AddSongModalView : UserControl
 {

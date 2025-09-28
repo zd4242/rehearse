@@ -5,7 +5,7 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Core;
 
-namespace SongLibrary.Features.Components.Modals.AddSong;
+namespace SongLibrary.Components.Modals.AddSong;
 
 public class AddSongModalViewModel : ViewModelBase
 {

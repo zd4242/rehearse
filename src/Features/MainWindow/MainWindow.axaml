@@ -7,6 +7,7 @@
         xmlns:mainWindow="clr-namespace:SongLibrary.Features.MainWindow"
         xmlns:notifications="clr-namespace:SongLibrary.Features.Components.Notifications"
         xmlns:modals1="clr-namespace:SongLibrary.Features.Components.Modals"
+        xmlns:notifications1="clr-namespace:SongLibrary.Components.Notifications"
         mc:Ignorable="d"
         d:DesignWidth="800"
         d:DesignHeight="450"
@@ -101,7 +102,7 @@
         <!-- Main Content -->
         <Panel Grid.Row="1">
             <TransitioningContentControl Content="{Binding CurrentPage}" />
-            <notifications:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
+            <notifications1:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
 
             <!-- Modal -->
             <modals1:Modal DataContext="{Binding ModalViewModel}"/>

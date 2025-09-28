@@ -6,7 +6,7 @@ using ReactiveUI.Fody.Helpers;
 using SongLibrary.Core;
 using SongLibrary.Models;
 
-namespace SongLibrary.Features.Components.Modals.EditSong;
+namespace SongLibrary.Components.Modals.EditSong;
 
 public class EditSongModalViewModel : ViewModelBase
 {

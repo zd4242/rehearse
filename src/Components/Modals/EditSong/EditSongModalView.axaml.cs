@@ -1,4 +1,4 @@
-namespace SongLibrary.Features.Components.Modals.EditSong;
+namespace SongLibrary.Components.Modals.EditSong;
 
 public partial class EditSongModalView : UserControl
 {

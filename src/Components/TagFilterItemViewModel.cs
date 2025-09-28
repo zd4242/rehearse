@@ -1,7 +1,7 @@
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Core;
 
-namespace SongLibrary.Features.Components;
+namespace SongLibrary.Components;
 
 public class TagFilterItemViewModel(string name) : ViewModelBase
 {

@@ -2,7 +2,7 @@ using System.Globalization;
 using Avalonia.Data.Converters;
 using SongLibrary.Enums;
 
-namespace SongLibrary.Features.ViewConverters;
+namespace SongLibrary.Converters;
 
 public class SortOptionDisplayConverter : IValueConverter
 {

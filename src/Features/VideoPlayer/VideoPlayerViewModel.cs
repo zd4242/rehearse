@@ -7,13 +7,12 @@ using System.Text.RegularExpressions;
 using System.Windows.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SongLibrary.Components.Modals.Confirmation;
+using SongLibrary.Components.Modals.TextEdit;
 using SongLibrary.Core;
 using SongLibrary.Enums;
-using SongLibrary.Features.Components.Modals.Confirmation;
-using SongLibrary.Features.Components.Modals.TextEdit;
 using SongLibrary.Models;
 using SongLibrary.Services.Contracts;
-using SongLibrary.Utils;
 using WebViewControl;
 
 namespace SongLibrary.Features.VideoPlayer;

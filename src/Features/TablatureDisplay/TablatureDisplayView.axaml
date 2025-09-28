@@ -1,12 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:SongLibrary.Features.TablatureDisplay"
-             xmlns:viewConverters="clr-namespace:SongLibrary.Features.ViewConverters"
+             xmlns:converters="clr-namespace:SongLibrary.Converters"
              x:Class="SongLibrary.Features.TablatureDisplay.TablatureDisplayView"
              x:DataType="vm:TablatureDisplayViewModel">
 
     <UserControl.Resources>
-        <viewConverters:ImageManagementModeTextConverter x:Key="ImageManagementModeTextConverter"/>
+        <converters:ImageManagementModeTextConverter x:Key="ImageManagementModeTextConverter"/>
     </UserControl.Resources>
 
     <UserControl.Styles>

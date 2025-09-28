@@ -1,4 +1,4 @@
-namespace SongLibrary.Utils;
+namespace SongLibrary.Features.VideoPlayer;
 
 public class JavascriptBridge(YoutubePlayerController controller)
 {

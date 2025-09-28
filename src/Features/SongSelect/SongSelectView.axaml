@@ -6,8 +6,9 @@
              xmlns:models="using:SongLibrary.Models"
              xmlns:enums="using:SongLibrary.Enums"
              xmlns:songSelect="clr-namespace:SongLibrary.Features.SongSelect"
-             xmlns:viewConverters="clr-namespace:SongLibrary.Features.ViewConverters"
              xmlns:components="clr-namespace:SongLibrary.Features.Components"
+             xmlns:converters="clr-namespace:SongLibrary.Converters"
+             xmlns:components1="clr-namespace:SongLibrary.Components"
              d:DesignHeight="450"
              d:DesignWidth="800"
              x:CompileBindings="True"
@@ -17,10 +18,10 @@
              Background="#4a4a4a">
     
     <UserControl.Resources>
-        <viewConverters:SortDirectionIconConverter x:Key="SortDirectionIconConverter"/>
-        <viewConverters:SortOptionDisplayConverter x:Key="SortOptionDisplayConverter"/>
-        <viewConverters:ViewTypeToIconConverter x:Key="ViewTypeToIconConverter"/>
-        <viewConverters:RelativeDateTimeConverter x:Key="RelativeDateTimeConverter"/>
+        <converters:SortDirectionIconConverter x:Key="SortDirectionIconConverter"/>
+        <converters:SortOptionDisplayConverter x:Key="SortOptionDisplayConverter"/>
+        <converters:ViewTypeToIconConverter x:Key="ViewTypeToIconConverter"/>
+        <converters:RelativeDateTimeConverter x:Key="RelativeDateTimeConverter"/>
     </UserControl.Resources>
 
     <UserControl.KeyBindings>
@@ -174,7 +175,7 @@
                                 <ScrollViewer>
                                     <ItemsControl ItemsSource="{Binding TagFilterOptions}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="components:TagFilterItemViewModel"> <!-- Ensure vm namespace points to where TagFilterItemViewModel is defined -->
+                                            <DataTemplate DataType="components1:TagFilterItemViewModel"> <!-- Ensure vm namespace points to where TagFilterItemViewModel is defined -->
                                                 <CheckBox Content="{Binding Name}"
                                                           IsChecked="{Binding IsSelected}"
                                                           Margin="5"/>

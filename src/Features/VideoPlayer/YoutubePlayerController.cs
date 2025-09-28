@@ -3,7 +3,7 @@ using ReactiveUI.Fody.Helpers;
 using SongLibrary.Services.Contracts;
 using WebViewControl;
 
-namespace SongLibrary.Utils;
+namespace SongLibrary.Features.VideoPlayer;
 
 public class YoutubePlayerController : ReactiveObject
 {

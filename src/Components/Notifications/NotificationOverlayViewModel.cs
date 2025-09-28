@@ -5,7 +5,7 @@ using ReactiveUI;
 using SongLibrary.Core;
 using SongLibrary.Services.Contracts;
 
-namespace SongLibrary.Features.Components.Notifications;
+namespace SongLibrary.Components.Notifications;
 
 public class NotificationOverlayViewModel : ViewModelBase
 {

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Avalonia.Data.Converters;
 
-namespace SongLibrary.Features.ViewConverters;
+namespace SongLibrary.Converters;
 
 public class SortDirectionIconConverter : IValueConverter
 {

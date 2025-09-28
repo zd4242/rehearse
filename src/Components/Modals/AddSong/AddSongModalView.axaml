@@ -1,8 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:addSong="clr-namespace:SongLibrary.Features.Components.Modals.AddSong"
-             x:DataType="addSong:AddSongModalViewModel"
-             x:Class="SongLibrary.Features.Components.Modals.AddSong.AddSongModalView">
+             xmlns:addSong1="clr-namespace:SongLibrary.Components.Modals.AddSong"
+             x:DataType="addSong1:AddSongModalViewModel"
+             x:Class="SongLibrary.Components.Modals.AddSong.AddSongModalView">
     <StackPanel Margin="20" Spacing="10">
         <TextBlock Text="Add New Song" 
                   FontSize="20" 
@@ -10,7 +11,7 @@
         
         <StackPanel Spacing="5">
             <TextBlock Text="Title:"/>
-            <TextBox Name="{x:Static addSong:AddSongModalView.TitleTextBoxName}" 
+            <TextBox Name="{x:Static addSong1:AddSongModalView.TitleTextBoxName}" 
                      Text="{Binding Title}"/>
         </StackPanel>
         
@@ -37,7 +38,7 @@
                         <Border Background="#505050" CornerRadius="10" Padding="8,4" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="5">
                                 <TextBlock Text="{Binding}" VerticalAlignment="Center" FontSize="12"/>
-                                <Button Command="{Binding $parent[UserControl].((addSong:AddSongModalViewModel)DataContext).RemoveTagCommand}"
+                                <Button Command="{Binding $parent[UserControl].((addSong1:AddSongModalViewModel)DataContext).RemoveTagCommand}"
                                         CommandParameter="{Binding}"
                                         Background="Transparent" Padding="0" Width="16" Height="16"
                                         VerticalContentAlignment="Center" HorizontalContentAlignment="Center">

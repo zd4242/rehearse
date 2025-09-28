@@ -2,7 +2,7 @@ using System.Windows.Input;
 using ReactiveUI.Fody.Helpers;
 using SongLibrary.Core;
 
-namespace SongLibrary.Features.Components.Modals.Confirmation;
+namespace SongLibrary.Components.Modals.Confirmation;
 
 public class ConfirmationModalViewModel : ViewModelBase
 {

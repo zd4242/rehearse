@@ -2,6 +2,8 @@
 using System.Reactive.Linq;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SongLibrary.Components.Modals;
+using SongLibrary.Components.Notifications;
 using SongLibrary.Core;
 using SongLibrary.Features.Components.Modals;
 using SongLibrary.Features.Components.Notifications;

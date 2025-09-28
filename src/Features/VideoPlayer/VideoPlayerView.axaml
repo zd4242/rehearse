@@ -3,12 +3,12 @@
              xmlns:models="using:SongLibrary.Models"
              xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
              xmlns:videoPlayer="clr-namespace:SongLibrary.Features.VideoPlayer"
-             xmlns:viewConverters="clr-namespace:SongLibrary.Features.ViewConverters"
+             xmlns:converters="clr-namespace:SongLibrary.Converters"
              x:Class="SongLibrary.Features.VideoPlayer.VideoPlayerView"
              x:DataType="videoPlayer:VideoPlayerViewModel"
              Focusable="True">
     <UserControl.Resources>
-        <viewConverters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
+        <converters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
     </UserControl.Resources>
 
     <UserControl.Styles>

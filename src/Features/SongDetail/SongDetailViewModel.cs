@@ -7,6 +7,7 @@ using System.Windows.Input;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SongLibrary.Components.Modals.EditSong;
 using SongLibrary.Core;
 using SongLibrary.Features.Components.Modals.EditSong;
 using SongLibrary.Features.TablatureDisplay;
