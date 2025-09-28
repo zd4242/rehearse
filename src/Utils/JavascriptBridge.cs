@@ -2,31 +2,31 @@ namespace SongLibrary.Utils;
 
 public class JavascriptBridge(YoutubePlayerController controller)
 {
-    public void notifyState(int state)
+    public void NotifyState(int state)
     {
         controller?.HandleStateChange(state);
     }
 
-    public void notifyTime(double time, double duration)
+    public void NotifyTime(double time, double duration)
     {
         controller.CurrentTime = time;
         controller.Duration = duration;
     }
 
-    public void notifyPlaybackRate(double rate)
+    public void NotifyPlaybackRate(double rate)
     {
         controller.PlaybackRate = rate;
     }
 
-    public void notifyError(string error)
+    public static void NotifyError(string error)
     {
         Console.WriteLine($"notifyError called with: {error}");
     }
 
-    public void log(string logMsg)
+    public static void Log(string logMsg)
     {
-        System.Console.WriteLine(logMsg);
+        Console.WriteLine(logMsg);
     }
 
-    public void notifyPlayerReady() => controller.HandlePlayerReady();
+    public void NotifyPlayerReady() => controller.HandlePlayerReady();
 }

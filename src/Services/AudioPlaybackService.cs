@@ -9,7 +9,7 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
     private WaveOutEvent? _waveOutDevice;
     private AudioFileReader? _audioFileReader;
 
-    private const string MetronomeTickPath = @"src\Assets\Perc_Teeth_hi.wav";
+    private const string _metronomeTickPath = @"src\Assets\Perc_Teeth_hi.wav";
 
     private float _volume = .2f;
     public float Volume
@@ -31,9 +31,12 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
 
         try
         {
+            _audioFileReader = new AudioFileReader(_metronomeTickPath)
+            {
+                Volume = _volume
+            };
+
             _waveOutDevice = new WaveOutEvent();
-            _audioFileReader = new AudioFileReader(MetronomeTickPath);
-            _audioFileReader.Volume = _volume;
             _waveOutDevice.Init(_audioFileReader);
         }
         catch (Exception ex)
@@ -61,7 +64,7 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
     {
         if (_waveOutDevice != null && _audioFileReader != null)
         {
-            for (int i = 0; i < tickCount; i++)
+            for (var i = 0; i < tickCount; i++)
             {
                 _waveOutDevice.Stop();
                 _audioFileReader.Position = 0;

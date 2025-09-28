@@ -8,7 +8,7 @@ public class NotificationService : INotificationService
     private readonly Subject<Notification> _notificationSubject = new();
     public IObservable<Notification> Notifications => _notificationSubject;
 
-    private static readonly TimeSpan DefaultDuration = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan _defaultDuration = TimeSpan.FromSeconds(3);
     private readonly ILoggingService _loggingService;
 
     public NotificationService(ILoggingService loggingService)
@@ -21,7 +21,7 @@ public class NotificationService : INotificationService
         var notification = new Notification(
             message,
             severity,
-            duration ?? DefaultDuration,
+            duration ?? _defaultDuration,
             Guid.NewGuid()
         );
 

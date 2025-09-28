@@ -17,7 +17,7 @@ public class FocusRestorer
     }
 
     // Stores the main subscription for observing command changes and IsExecuting
-    private static readonly AttachedProperty<IDisposable?> ActiveSubscriptionProperty =
+    private static readonly AttachedProperty<IDisposable?> _activeSubscriptionProperty =
         AvaloniaProperty.RegisterAttached<FocusRestorer, Interactive, IDisposable?>("ActiveSubscription");
 
     public static readonly AttachedProperty<bool> RestoreFocusAfterCommandProperty =
@@ -41,9 +41,9 @@ public class FocusRestorer
         }
 
         // Clear previous subscription if any
-        var oldSubscription = inputElement.GetValue(ActiveSubscriptionProperty);
+        var oldSubscription = inputElement.GetValue(_activeSubscriptionProperty);
         oldSubscription?.Dispose();
-        inputElement.SetValue(ActiveSubscriptionProperty, null);
+        inputElement.SetValue(_activeSubscriptionProperty, null);
 
         if ((bool?)e.NewValue == true)
         {
@@ -55,7 +55,7 @@ public class FocusRestorer
                 .Subscribe(reactiveCommand => HandleReactiveCommandChanged(reactiveCommand, inputElement, innerSerialDisposable))
                 .DisposeWith(compositeDisposable);
 
-            inputElement.SetValue(ActiveSubscriptionProperty, compositeDisposable); // Store the main disposable
+            inputElement.SetValue(_activeSubscriptionProperty, compositeDisposable); // Store the main disposable
         }
     }
 

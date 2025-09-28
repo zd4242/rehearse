@@ -5,7 +5,7 @@ namespace SongLibrary.Core;
 
 public class ViewModelBase : ReactiveObject, IDisposable
 {
-    protected readonly CompositeDisposable Disposables = new();
+    protected readonly CompositeDisposable Disposables = [];
     
     protected virtual void Dispose(bool disposing)
     {

@@ -12,7 +12,7 @@ namespace SongLibrary.Features.TablatureDisplay;
 
 public class TablatureDisplayViewModel : ViewModelBase
 {
-    private ObservableCollection<(Guid Id, Bitmap Image)> _images;
+    private readonly ObservableCollection<(Guid Id, Bitmap Image)> _images;
     public ObservableCollection<Bitmap> Images => new(_images.Select(x => x.Image));
 
     [Reactive] public bool HasImages { get; set; }
@@ -63,13 +63,13 @@ public class TablatureDisplayViewModel : ViewModelBase
     public record ImageDeleteEventArgs(Guid ImageId, int Index);
     public record ImageAddRequestEventArgs(byte[] ImageData);
 
-    private Subject<ImageReorderEventArgs> _imageReordered;
+    private readonly Subject<ImageReorderEventArgs> _imageReordered;
     public IObservable<ImageReorderEventArgs> ImageReordered => _imageReordered;
 
-    private Subject<ImageDeleteEventArgs> _imageDeleted;
+    private readonly Subject<ImageDeleteEventArgs> _imageDeleted;
     public IObservable<ImageDeleteEventArgs> ImageDeleted => _imageDeleted;
 
-    private Subject<ImageAddRequestEventArgs> _imageAddRequested;
+    private readonly Subject<ImageAddRequestEventArgs> _imageAddRequested;
     public IObservable<ImageAddRequestEventArgs> ImageAddRequested => _imageAddRequested;
 
     public TablatureDisplayViewModel(
@@ -79,7 +79,7 @@ public class TablatureDisplayViewModel : ViewModelBase
         _notificationService = notificationService;
         _loggingService = loggingService;
 
-        _images = new ObservableCollection<(Guid, Bitmap)>();
+        _images = [];
         _imageReordered = new Subject<ImageReorderEventArgs>();
         _imageDeleted = new Subject<ImageDeleteEventArgs>();
         _imageAddRequested = new Subject<ImageAddRequestEventArgs>();
@@ -239,7 +239,7 @@ public class TablatureDisplayViewModel : ViewModelBase
             : null;
     }
 
-    private Task<bool> ShowDeleteConfirmationDialog()
+    private static Task<bool> ShowDeleteConfirmationDialog()
     {
         // You'll need to implement this using your preferred dialog approach
         // For now, returning true to simulate user confirmation

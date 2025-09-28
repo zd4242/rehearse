@@ -6,7 +6,7 @@ namespace SongLibrary.Features.MainWindow;
 
 public partial class MainWindow : Window
 {
-    private PathIcon? _maximizeIcon;
+    private readonly PathIcon? _maximizeIcon;
 
     public MainWindow()
     {
@@ -74,17 +74,17 @@ public partial class MainWindow : Window
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
-    private void MinimizeButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void MinimizeButton_Click(object? sender, RoutedEventArgs e)
     {
         WindowState = WindowState.Minimized;
     }
 
-    private void MaximizeRestoreButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void MaximizeRestoreButton_Click(object? sender, RoutedEventArgs e)
     {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
-    private void CloseButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void CloseButton_Click(object? sender, RoutedEventArgs e)
     {
         Close();
     }

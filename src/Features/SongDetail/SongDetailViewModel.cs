@@ -18,7 +18,7 @@ namespace SongLibrary.Features.SongDetail;
 
 public class SongDetailViewModel : ViewModelBase
 {
-    private static int LAST_PRACTICED_UPDATE_DELAY_SECONDS = 5;
+    private static readonly int _lastPracticedUpdateDelaySeconds = 5;
 
     [Reactive] public string? Title { get; set; }
     [Reactive] public string? Artist { get; set; }
@@ -35,7 +35,7 @@ public class SongDetailViewModel : ViewModelBase
     public ICommand SaveNotesCommand { get; }
     public ICommand EditSongCommand { get; }
 
-    private Subject<Unit> _navigateBackSubject;
+    private readonly Subject<Unit> _navigateBackSubject;
     public IObservable<Unit> NavigateBack => _navigateBackSubject;
 
     private readonly IImageStorageService _imageStorageService;
@@ -170,23 +170,23 @@ public class SongDetailViewModel : ViewModelBase
             .Subscribe(TablatureDisplayViewModel.LoadImages)
             .DisposeWith(Disposables);
 
-        Observable.Timer(TimeSpan.FromSeconds(LAST_PRACTICED_UPDATE_DELAY_SECONDS), RxApp.TaskpoolScheduler)
+        Observable.Timer(TimeSpan.FromSeconds(_lastPracticedUpdateDelaySeconds), RxApp.TaskpoolScheduler)
                 .Subscribe(async _ => await UpdateSongLastPracticed(song))
                 .DisposeWith(Disposables); // This timer gets cancelled when the user navigates back (and this VM is disposed)
     }
 
     private EditSongModalViewModel CreateEditSongViewModel(Song song)
     {
-        var editSongVM = new EditSongModalViewModel(song, _tagManagementService.GetCurrentTags(), showNotes: false)
+        var editSongVm = new EditSongModalViewModel(song, _tagManagementService.GetCurrentTags(), showNotes: false)
         {
             CancelCommand = ReactiveCommand.Create(_modalService.CloseModal)
         };
 
-        editSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+        editSongVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try
             {
-                editSongVM.ApplyChanges();
+                editSongVm.ApplyChanges();
                 await _songDataService.SaveSongAsync(song);
 
                 Title = song.Title;
@@ -201,7 +201,7 @@ public class SongDetailViewModel : ViewModelBase
             }
         });
 
-        return editSongVM;
+        return editSongVm;
     }
 
     private async Task UpdateSongLastPracticed(Song song)

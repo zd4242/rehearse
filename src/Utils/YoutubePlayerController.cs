@@ -7,17 +7,16 @@ namespace SongLibrary.Utils;
 
 public class YoutubePlayerController : ReactiveObject
 {
-    private const string BRIDGE_NAME = "bridge";
+    private const string _bridgeName = "bridge";
 
     private readonly ILoggingService _loggingService;
-    private string _videoId;
-    private WebView _webView;
+    private readonly string _videoId;
+    private readonly WebView _webView;
 
-    [Reactive] public string? Address { get; set; }
     [Reactive] public double CurrentTime { get; set; }
     [Reactive] public double Duration { get; set; }
-    [Reactive] public string? PlayerState { get; set; }
-    [Reactive] public bool IsPlayerReady { get; set; }
+    [Reactive] public string? PlayerState { get; private set; }
+    [Reactive] public bool IsPlayerReady { get; private set; }
     [Reactive] public double PlaybackRate { get; set; } = 1.0;
 
     public YoutubePlayerController(WebView webView, string videoId, ILoggingService loggingService)
@@ -27,13 +26,13 @@ public class YoutubePlayerController : ReactiveObject
         _webView = webView;
 
         // Register a bridge object between C# and .js
-        _webView.RegisterJavascriptObject(BRIDGE_NAME, new JavascriptBridge(this));
+        _webView.RegisterJavascriptObject(_bridgeName, new JavascriptBridge(this));
 
         // Wait a bit for the bridge to be ready before loading content
         Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    public void LoadContent()
+    private void LoadContent()
     {
         var htmlContent = $@"
                 <!DOCTYPE html>
@@ -57,7 +56,7 @@ public class YoutubePlayerController : ReactiveObject
                     <script>
                         // Wait for bridge to be available
                         function waitForBridge(callback) {{
-                            if (typeof {BRIDGE_NAME} !== 'undefined') {{
+                            if (typeof {_bridgeName} !== 'undefined') {{
                                 callback();
                             }} else {{
                                 setTimeout(function() {{
@@ -95,9 +94,9 @@ public class YoutubePlayerController : ReactiveObject
                         }}
 
                         function onPlayerReady(event) {{
-                            {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyPlayerReady)}();
+                            {_bridgeName}.{nameof(JavascriptBridge.NotifyPlayerReady)}();
 
-                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('on player ready');
+                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('on player ready');
 
                             event.target.setVolume(0); 
                             event.target.playVideo();                          
@@ -105,15 +104,15 @@ public class YoutubePlayerController : ReactiveObject
                         }}
 
                         function onPlayerStateChange(event) {{
-                            if (typeof {BRIDGE_NAME} === 'undefined')
+                            if (typeof {_bridgeName} === 'undefined')
                                 return;
 
-                            {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyState)}(event.data);
+                            {_bridgeName}.{nameof(JavascriptBridge.NotifyState)}(event.data);
                             updatePlayerInfo();
                         }}
 
                         function updatePlayerInfo() {{
-                            if (typeof {BRIDGE_NAME} === 'undefined')
+                            if (typeof {_bridgeName} === 'undefined')
                                 return;
 
                             if (player) {{
@@ -121,36 +120,36 @@ public class YoutubePlayerController : ReactiveObject
                                 let duration = player.getDuration();
                                 let rate = player.getPlaybackRate();
                             
-                                {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyTime)}(currentTime, duration);
-                                {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
+                                {_bridgeName}.{nameof(JavascriptBridge.NotifyTime)}(currentTime, duration);
+                                {_bridgeName}.{nameof(JavascriptBridge.NotifyPlaybackRate)}(rate);
                             }}
                         }}
 
                         // --- Update every second ---
                         setInterval(function() {{
-                            if (typeof {BRIDGE_NAME} !== 'undefined') {{
+                            if (typeof {_bridgeName} !== 'undefined') {{
                                 updatePlayerInfo();
                             }}
                         }}, 1000);
 
                         // --- Player Control Functions ---
                         window.playVideo = function() {{
-                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('asdf');
+                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('asdf');
                             if (player) player.playVideo();
                         }};
 
                         window.pauseVideo = function() {{
-                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('qwer');
+                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('qwer');
                             if (player) player.pauseVideo();
                         }};
 
                         window.stopVideo = function() {{
-                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('123');
+                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('123');
                             if (player) player.stopVideo();
                         }};
 
                         window.seekTo = function(seconds) {{
-                            {BRIDGE_NAME}.{nameof(JavascriptBridge.log)}('4356');
+                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('4356');
                             if (player) player.seekTo(seconds, true);
                         }};
 
@@ -161,7 +160,7 @@ public class YoutubePlayerController : ReactiveObject
                         window.setPlaybackRate = function(rate) {{
                             if (player) {{
                                 player.setPlaybackRate(rate);
-                                {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
+                                {_bridgeName}.{nameof(JavascriptBridge.NotifyPlaybackRate)}(rate);
                             }}
                         }};
 
@@ -172,8 +171,8 @@ public class YoutubePlayerController : ReactiveObject
                         }};
 
                         window.onerror = function(msg, url, line) {{
-                            if (typeof {BRIDGE_NAME} !== 'undefined') {{
-                                {BRIDGE_NAME}.{nameof(JavascriptBridge.notifyError)}(msg + ' at line ' + line);
+                            if (typeof {_bridgeName} !== 'undefined') {{
+                                {_bridgeName}.{nameof(JavascriptBridge.NotifyError)}(msg + ' at line ' + line);
                             }}
                             
                             return false;
@@ -201,18 +200,12 @@ public class YoutubePlayerController : ReactiveObject
     public void SkipForwards(double seconds) => SeekTo(CurrentTime + seconds);
     public void SkipBackwards(double seconds) => SeekTo(CurrentTime - seconds);
 
-    public void SetPlaybackRate(double rate) => ExecutePlayerCommand("setPlaybackRate", $"{rate}");
+    private void SetPlaybackRate(double rate) => ExecutePlayerCommand("setPlaybackRate", $"{rate}");
     public void IncreasePlaybackRate(double increment = 0.1) => SetPlaybackRate(PlaybackRate + increment);
     public void DecreasePlaybackRate(double decrement = 0.1) => SetPlaybackRate(Math.Max(0.1, PlaybackRate - decrement));
 
     private void ExecutePlayerCommand(string functionName, string argsString = "")
     {
-        if (_webView == null)
-        {
-            _loggingService.Error($"Error: WebView is null when trying to execute {functionName}");
-            return;
-        }
-
         try
         {
             _webView.ExecuteScript($"window.{functionName}({argsString});");

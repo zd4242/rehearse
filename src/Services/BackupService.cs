@@ -10,9 +10,9 @@ public class BackupService : IBackupService
     private readonly string _backupDirectory;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILoggingService _loggingService;
-    private const string BackupFolderName = "Backups";
-    private const string BackupFilePrefix = "songs_backup_";
-    private const string BackupFileExtension = ".json";
+    private const string _backupFolderName = "Backups";
+    private const string _backupFilePrefix = "songs_backup_";
+    private const string _backupFileExtension = ".json";
 
     public BackupService(ILoggingService loggingService)
     {
@@ -24,11 +24,11 @@ public class BackupService : IBackupService
         };
 
         // Create backup directory within app data folder
-        string appDataPath = Path.Combine(
+        var appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "SongLibrary"
         );
-        _backupDirectory = Path.Combine(appDataPath, BackupFolderName);
+        _backupDirectory = Path.Combine(appDataPath, _backupFolderName);
         Directory.CreateDirectory(_backupDirectory);
     }
 
@@ -37,7 +37,7 @@ public class BackupService : IBackupService
         try
         {
             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            var backupFileName = $"{BackupFilePrefix}{timestamp}{BackupFileExtension}";
+            var backupFileName = $"{_backupFilePrefix}{timestamp}{_backupFileExtension}";
             var backupPath = Path.Combine(_backupDirectory, backupFileName);
 
             using var stream = File.Create(backupPath);
@@ -86,7 +86,7 @@ public class BackupService : IBackupService
         
         try
         {
-            var backupFiles = Directory.GetFiles(_backupDirectory, $"{BackupFilePrefix}*{BackupFileExtension}");
+            var backupFiles = Directory.GetFiles(_backupDirectory, $"{_backupFilePrefix}*{_backupFileExtension}");
             
             foreach (var file in backupFiles)
             {

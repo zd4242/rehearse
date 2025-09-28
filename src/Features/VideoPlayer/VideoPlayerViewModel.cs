@@ -20,8 +20,8 @@ namespace SongLibrary.Features.VideoPlayer;
 
 public class VideoPlayerViewModel : ViewModelBase
 {
-    private const int _MIN_LOOP_INTRO_TICKS = 1;
-    private const int _MAX_LOOP_INTRO_TICKS = 8;
+    private const int _minLoopIntroTicks = 1;
+    private const int _maxLoopIntroTicks = 8;
 
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
@@ -32,7 +32,7 @@ public class VideoPlayerViewModel : ViewModelBase
     private bool _isDisposed = false;
 
     [Reactive] public WebView? WebView { get; set; }
-    [Reactive] public YoutubePlayerController? YoutubePlayerController { get; set; }
+    [Reactive] public YoutubePlayerController? YoutubePlayerController { get; private set; }
 
     [Reactive] public Song? Song { get; set; }
     [Reactive] public string? YoutubeUrl { get; set; }
@@ -42,8 +42,8 @@ public class VideoPlayerViewModel : ViewModelBase
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
     [Reactive] public TimeSpan? LoopingStartTime { get; set; }
     [Reactive] public TimeSpan? LoopingEndTime { get; set; }
-    [Reactive] public bool LoopSectionTimesValid { get; set; }
-    [Reactive] public bool SingleActiveLoopSection { get; set; }
+    [Reactive] private bool LoopSectionTimesValid { get; set; }
+    [Reactive] private bool SingleActiveLoopSection { get; set; }
     [Reactive] public bool MultiLoopSectionModeActive { get; set; }
     public SelectionMode CurrentLoopSectionSelectionMode =>
         MultiLoopSectionModeActive ? SelectionMode.Multiple | SelectionMode.Toggle : SelectionMode.Single;
@@ -67,7 +67,6 @@ public class VideoPlayerViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsControlsEnabled { get; } // For enabling/disabling player controls
 
     public ICommand PlayPauseVideoCommand { get; private set; }
-    public ICommand PauseVideoCommand { get; private set; }
     public ICommand ToggleLoopCommand { get; private set; }
     public ICommand SkipForwardCommand { get; private set; }
     public ICommand SkipBackwardCommand { get; private set; }
@@ -96,16 +95,15 @@ public class VideoPlayerViewModel : ViewModelBase
 
         PlayPauseVideoCommand = ReactiveCommand.Create(() =>
         {
-            if (YoutubePlayerController != null)
-            {
-                if (IsPlaying)
-                    YoutubePlayerController.PauseVideo();
-                else
-                    YoutubePlayerController.PlayVideo();
-            }
+            if (YoutubePlayerController == null)
+                return;
+            
+            if (IsPlaying)
+                YoutubePlayerController.PauseVideo();
+            else
+                YoutubePlayerController.PlayVideo();
         });
 
-        PauseVideoCommand = ReactiveCommand.Create(() => YoutubePlayerController?.PauseVideo());
         ToggleLoopCommand = ReactiveCommand.Create(() => LoopingActive = !LoopingActive);
         SkipForwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipForwards(5));
         SkipBackwardCommand = ReactiveCommand.Create(() => YoutubePlayerController?.SkipBackwards(5));
@@ -113,7 +111,7 @@ public class VideoPlayerViewModel : ViewModelBase
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 
         var canSetLoopTimes = this.WhenAnyValue(x => x.SingleActiveLoopSection, x => x.LoopingStartTime, x => x.LoopingEndTime)
-                                .Select(tuple => tuple.Item1 && tuple.Item2 != null && tuple.Item3 != null)
+                                .Select(tuple => tuple is { Item1: true, Item2: not null, Item3: not null })
                                 .ObserveOn(RxApp.MainThreadScheduler);
 
         SetLoopStartCommand = ReactiveCommand.CreateFromTask(async () =>
@@ -378,12 +376,12 @@ public class VideoPlayerViewModel : ViewModelBase
         }
     }
 
-    private string? GetYoutubeVideoId(string? url)
+    private static string? GetYoutubeVideoId(string? url)
     {
         if (url == null)
             return null;
 
-        var pattern = @"(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})";
+        const string pattern = @"(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})";
         var regex = new Regex(pattern, RegexOptions.Compiled);
         var match = regex.Match(url);
 
@@ -419,12 +417,12 @@ public class VideoPlayerViewModel : ViewModelBase
 
     public void IncreaseNumLoopIntroTicks(int amount = 1)
     {
-        NumLoopIntroTicks = Math.Max(_MIN_LOOP_INTRO_TICKS, Math.Min(_MAX_LOOP_INTRO_TICKS, NumLoopIntroTicks + amount));
+        NumLoopIntroTicks = Math.Max(_minLoopIntroTicks, Math.Min(_maxLoopIntroTicks, NumLoopIntroTicks + amount));
     }
 
     public void DecreaseNumLoopIntroTicks(int amount = 1)
     {
-        NumLoopIntroTicks = Math.Max(_MIN_LOOP_INTRO_TICKS, Math.Min(_MAX_LOOP_INTRO_TICKS, NumLoopIntroTicks - amount));
+        NumLoopIntroTicks = Math.Max(_minLoopIntroTicks, Math.Min(_maxLoopIntroTicks, NumLoopIntroTicks - amount));
     }
 
     private async Task AddNewLoopSectionAsync()
@@ -464,9 +462,6 @@ public class VideoPlayerViewModel : ViewModelBase
 
     private void EditLoopSectionName(LoopSection section)
     {
-        if (section == null)
-            return;
-
         var vm = new TextEditModalViewModel("Loop Section Name:", section.Name);
         vm.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
         vm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
@@ -492,9 +487,6 @@ public class VideoPlayerViewModel : ViewModelBase
 
     private void TryDeleteLoopSection(LoopSection section)
     {
-        if (section == null)
-            return;
-
         var confirmationVm = new ConfirmationModalViewModel
         {
             Prompt = $"Are you sure you want to delete the loop section \"{section.Name}\"?",
@@ -503,7 +495,6 @@ public class VideoPlayerViewModel : ViewModelBase
                 {
                     try
                     {
-                        var oldIndex = LoopSections.IndexOf(section);
                         LoopSections.Remove(section);
                         SelectedLoopSections.Remove(section);
 
@@ -523,8 +514,6 @@ public class VideoPlayerViewModel : ViewModelBase
 
     private void UpdateLoopSectionTimings(IEnumerable<LoopSection> loopSections)
     {
-        IReadOnlyList<string> asdf = [];
-
         if (loopSections != null && loopSections.Any())
         {
             LoopingStartTime = loopSections.Min(s => s.StartTime);
@@ -543,37 +532,37 @@ public class VideoPlayerViewModel : ViewModelBase
 
     protected override void Dispose(bool disposing)
     {
-        if (!_isDisposed)
+        if (_isDisposed)
+            return;
+        
+        if (disposing)
         {
-            if (disposing)
+            YoutubePlayerController?.StopVideo();
+            YoutubePlayerController = null;
+            
+            // WebView cleanup
+            try
             {
-                YoutubePlayerController?.StopVideo();
-                YoutubePlayerController = null;
-
-                // WebView cleanup
-                try
+                if (WebView != null)
                 {
-                    if (WebView != null)
-                    {
-                        WebView.LoadHtml(string.Empty);
-                        _loggingService.Debug("WebView reference exists during ViewModel dispose.");
-                    }
+                    WebView.LoadHtml(string.Empty);
+                    _loggingService.Debug("WebView reference exists during ViewModel dispose.");
                 }
-                catch (ObjectDisposedException ode)
-                {
-                    _loggingService.Warning($"WebView was already disposed during cleanup: {ode.Message}");
-                }
-                catch (Exception ex)
-                {
-                    _loggingService.Error($"Error clearing WebView content during Dispose: {ex.Message}", ex);
-                }
-
-                WebView = null; // release reference
             }
-
-            _isDisposed = true;
-            base.Dispose(disposing);
-            _loggingService.Debug("VideoPlayerViewModel disposed.");
+            catch (ObjectDisposedException ode)
+            {
+                _loggingService.Warning($"WebView was already disposed during cleanup: {ode.Message}");
+            }
+            catch (Exception ex)
+            {
+                _loggingService.Error($"Error clearing WebView content during Dispose: {ex.Message}", ex);
+            }
+            
+            WebView = null; // release reference
         }
+        
+        _isDisposed = true;
+        base.Dispose(disposing);
+        _loggingService.Debug("VideoPlayerViewModel disposed.");
     }
 }

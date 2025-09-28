@@ -61,7 +61,7 @@ public class ModalService(ILoggingService loggingService) : ReactiveObject, IMod
         }
     }
 
-    private IClassicDesktopStyleApplicationLifetime? GetDesktopLifetime()
+    private static IClassicDesktopStyleApplicationLifetime? GetDesktopLifetime()
     {
         return Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
     }

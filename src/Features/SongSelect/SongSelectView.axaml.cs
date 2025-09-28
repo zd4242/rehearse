@@ -43,7 +43,7 @@ public partial class SongSelectView : UserControl
         ColumnCount = Math.Max(1, (int)(Bounds.Width / targetWidth));
     }
 
-    private bool IsPartOfSearchBox(Visual visual, TextBox searchBox)
+    private static bool IsPartOfSearchBox(Visual visual, TextBox searchBox)
     {
         if (searchBox == null)
             return false;
@@ -63,7 +63,7 @@ public partial class SongSelectView : UserControl
 
     private void SongSelectView_AttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        this.Focus();
+        Focus();
 
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel != null)

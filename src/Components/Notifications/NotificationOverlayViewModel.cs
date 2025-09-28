@@ -14,7 +14,7 @@ public class NotificationOverlayViewModel : ViewModelBase
 
     public NotificationOverlayViewModel(INotificationService notificationService)
     {
-        _notifications = new ObservableCollection<NotificationViewModel>();
+        _notifications = [];
         Notifications = new ReadOnlyObservableCollection<NotificationViewModel>(_notifications);
 
         notificationService.Notifications

@@ -18,8 +18,8 @@ public class JsonSongDataService : ISongDataService
     private readonly IBackupService _backupService;
     private List<Song> _cachedSongs = [];
     private readonly object _lock = new();
-    private const string AppDataFolderName = "SongLibrary";
-    private const string SaveFileName = "songs.json";
+    private const string _appDataFolderName = "SongLibrary";
+    private const string _saveFileName = "songs.json";
 
     public IObservable<IReadOnlyList<Song>> SongsUpdated => _songsUpdatedSubject.AsObservable();
 
@@ -28,14 +28,14 @@ public class JsonSongDataService : ISongDataService
         ILoggingService loggingService,
         IBackupService backupService)
     {
-        string appDataPath = Path.Combine(
+        var appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            AppDataFolderName
+            _appDataFolderName
         );
 
         Directory.CreateDirectory(appDataPath);
 
-        _filePath = Path.Combine(appDataPath, SaveFileName);
+        _filePath = Path.Combine(appDataPath, _saveFileName);
         _jsonOptions = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true
@@ -58,7 +58,7 @@ public class JsonSongDataService : ISongDataService
             else
             {
                 using var stream = File.OpenRead(_filePath);
-                _cachedSongs = await JsonSerializer.DeserializeAsync<List<Song>>(stream, _jsonOptions) ?? new List<Song>();
+                _cachedSongs = await JsonSerializer.DeserializeAsync<List<Song>>(stream, _jsonOptions) ?? [];
 
                 // Create backup on application startup
                 await _backupService.CreateBackupAsync(_cachedSongs);

@@ -73,7 +73,7 @@ public class SongSelectViewModel : ViewModelBase
     public ICommand ClearSearchCommand { get; }
     public ICommand ToggleViewCommand { get; }
 
-    private Subject<Song> _songSelected;
+    private readonly Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
 
     private readonly ISongDataService _songDataService;
@@ -274,22 +274,22 @@ public class SongSelectViewModel : ViewModelBase
 
     private AddSongModalViewModel CreateAddSongViewModel()
     {
-        var addSongVM = new AddSongModalViewModel(_tagManagementService.GetCurrentTags())
+        var addSongVm = new AddSongModalViewModel(_tagManagementService.GetCurrentTags())
         {
             CancelCommand = ReactiveCommand.Create(_modalService.CloseModal).DisposeWith(Disposables)
         };
 
-        addSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+        addSongVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try
             {
                 var newSong = new Song
                 {
-                    Title = addSongVM.Title,
-                    Artist = addSongVM.Artist,
-                    Notes = addSongVM.Notes,
-                    YouTubeUrl = addSongVM.YoutubeUrl,
-                    Tags = [.. addSongVM.CurrentTags]
+                    Title = addSongVm.Title,
+                    Artist = addSongVm.Artist,
+                    Notes = addSongVm.Notes,
+                    YouTubeUrl = addSongVm.YoutubeUrl,
+                    Tags = [.. addSongVm.CurrentTags]
                 };
 
                 await _songDataService.SaveSongAsync(newSong);
@@ -306,21 +306,21 @@ public class SongSelectViewModel : ViewModelBase
             }
         }).DisposeWith(Disposables);
 
-        return addSongVM;
+        return addSongVm;
     }
 
     private EditSongModalViewModel CreateEditSongViewModel(Song song)
     {
-        var editSongVM = new EditSongModalViewModel(song, _tagManagementService.GetCurrentTags())
+        var editSongVm = new EditSongModalViewModel(song, _tagManagementService.GetCurrentTags())
         {
             CancelCommand = ReactiveCommand.Create(_modalService.CloseModal).DisposeWith(Disposables)
         };
 
-        editSongVM.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+        editSongVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             try
             {
-                editSongVM.ApplyChanges();
+                editSongVm.ApplyChanges();
                 await _songDataService.SaveSongAsync(song);
                 _modalService.CloseModal();
             }
@@ -331,7 +331,7 @@ public class SongSelectViewModel : ViewModelBase
             }
         }).DisposeWith(Disposables);
 
-        return editSongVM;
+        return editSongVm;
     }
 
     protected override void Dispose(bool disposing)

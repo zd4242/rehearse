@@ -19,32 +19,35 @@ public partial class VideoPlayerView : UserControl
 
     private void OnPlaybackRateWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is VideoPlayerViewModel viewModel)
+        if (DataContext is not VideoPlayerViewModel viewModel) 
+            return;
+        
+        switch (e.Delta.Y)
         {
-            switch (e.Delta.Y)
-            {
-                case > 0:
-                    viewModel.YoutubePlayerController?.IncreasePlaybackRate(0.05);
-                    break;
-                case < 0:
-                    viewModel.YoutubePlayerController?.DecreasePlaybackRate(0.05);
-                    break;
-            }
+            case > 0:
+                viewModel.YoutubePlayerController?.IncreasePlaybackRate(0.05);
+                break;
+            
+            case < 0:
+                viewModel.YoutubePlayerController?.DecreasePlaybackRate(0.05);
+                break;
         }
     }
 
     private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is VideoPlayerViewModel viewModel)
+        if (DataContext is not VideoPlayerViewModel viewModel)
+            return;
+        
+        switch (e.Delta.Y)
         {
-            if (e.Delta.Y > 0)
-            {
+            case > 0:
                 viewModel.IncreaseNumLoopIntroTicks();
-            }
-            else if (e.Delta.Y < 0)
-            {
+                break;
+            
+            case < 0:
                 viewModel.DecreaseNumLoopIntroTicks();
-            }
+                break;
         }
     }
 }
