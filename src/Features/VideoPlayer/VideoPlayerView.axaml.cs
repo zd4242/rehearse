@@ -21,13 +21,14 @@ public partial class VideoPlayerView : UserControl
     {
         if (DataContext is VideoPlayerViewModel viewModel)
         {
-            if (e.Delta.Y > 0)
+            switch (e.Delta.Y)
             {
-                viewModel.YoutubePlayerController?.IncreasePlaybackRate(0.05);
-            }
-            else if (e.Delta.Y < 0)
-            {
-                viewModel.YoutubePlayerController?.DecreasePlaybackRate(0.05);
+                case > 0:
+                    viewModel.YoutubePlayerController?.IncreasePlaybackRate(0.05);
+                    break;
+                case < 0:
+                    viewModel.YoutubePlayerController?.DecreasePlaybackRate(0.05);
+                    break;
             }
         }
     }
