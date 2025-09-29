@@ -1,4 +1,4 @@
-namespace SongLibrary.Services.Contracts
+namespace Rehearse.Services.Contracts
 {
     public interface ITagManagementService
     {

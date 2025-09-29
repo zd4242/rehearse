@@ -7,14 +7,14 @@ using System.Windows.Input;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Components.Modals.EditSong;
-using SongLibrary.Core;
-using SongLibrary.Features.TablatureDisplay;
-using SongLibrary.Features.VideoPlayer;
-using SongLibrary.Models;
-using SongLibrary.Services.Contracts;
+using Rehearse.Components.Modals.EditSong;
+using Rehearse.Core;
+using Rehearse.Features.TablatureDisplay;
+using Rehearse.Features.VideoPlayer;
+using Rehearse.Models;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Features.SongDetail;
+namespace Rehearse.Features.SongDetail;
 
 public class SongDetailViewModel : ViewModelBase
 {

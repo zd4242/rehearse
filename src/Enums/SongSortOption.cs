@@ -1,4 +1,4 @@
-namespace SongLibrary.Enums;
+namespace Rehearse.Enums;
 
 public enum SongSortOption
 {

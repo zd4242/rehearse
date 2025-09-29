@@ -7,7 +7,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Windows.Input;
 
-namespace SongLibrary.Behaviors;
+namespace Rehearse.Behaviors;
 
 public class FocusRestorer
 {

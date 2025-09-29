@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 
-namespace SongLibrary.Features.MainWindow;
+namespace Rehearse.Features.MainWindow;
 
 public partial class MainWindow : Window
 {

@@ -3,9 +3,9 @@ using System.Reactive;
 using System.Windows.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Core;
+using Rehearse.Core;
 
-namespace SongLibrary.Components.Modals.AddSong;
+namespace Rehearse.Components.Modals.AddSong;
 
 public class AddSongModalViewModel : ViewModelBase
 {

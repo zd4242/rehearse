@@ -1,6 +1,6 @@
 using Avalonia.Input;
 
-namespace SongLibrary.Features.VideoPlayer;
+namespace Rehearse.Features.VideoPlayer;
 
 public partial class VideoPlayerView : UserControl
 {

@@ -2,10 +2,10 @@ using System.IO;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.Json;
-using SongLibrary.Models;
-using SongLibrary.Services.Contracts;
+using Rehearse.Models;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Services;
+namespace Rehearse.Services;
 
 public class JsonSongDataService : ISongDataService
 {
@@ -18,7 +18,7 @@ public class JsonSongDataService : ISongDataService
     private readonly IBackupService _backupService;
     private List<Song> _cachedSongs = [];
     private readonly object _lock = new();
-    private const string _appDataFolderName = "SongLibrary";
+    private const string _appDataFolderName = "Rehearse";
     private const string _saveFileName = "songs.json";
 
     public IObservable<IReadOnlyList<Song>> SongsUpdated => _songsUpdatedSubject.AsObservable();

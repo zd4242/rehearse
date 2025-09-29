@@ -1,7 +1,7 @@
 using System.Reactive;
-using SongLibrary.Core;
+using Rehearse.Core;
 
-namespace SongLibrary.Services.Contracts;
+namespace Rehearse.Services.Contracts;
 
 public interface IModalService
 {

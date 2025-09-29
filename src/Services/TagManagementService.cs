@@ -1,9 +1,9 @@
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using SongLibrary.Services.Contracts;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Services;
+namespace Rehearse.Services;
 
 public class TagManagementService : ITagManagementService, IDisposable
 {

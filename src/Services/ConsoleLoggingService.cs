@@ -1,6 +1,6 @@
-using SongLibrary.Services.Contracts;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Services;
+namespace Rehearse.Services;
 
 public class ConsoleLoggingService : ILoggingService
 {

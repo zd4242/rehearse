@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:textEdit="clr-namespace:SongLibrary.Components.Modals.TextEdit"
-             xmlns:textEdit1="clr-namespace:SongLibrary.Components.Modals.TextEdit"
+             xmlns:textEdit="clr-namespace:Rehearse.Components.Modals.TextEdit"
+             xmlns:textEdit1="clr-namespace:Rehearse.Components.Modals.TextEdit"
              x:DataType="textEdit1:TextEditModalViewModel"
-             x:Class="SongLibrary.Components.Modals.TextEdit.TextEditModalView">
+             x:Class="Rehearse.Components.Modals.TextEdit.TextEditModalView">
     <StackPanel Margin="20" Spacing="10">
         <StackPanel Spacing="5">
             <TextBlock Text="{Binding Label}"/>

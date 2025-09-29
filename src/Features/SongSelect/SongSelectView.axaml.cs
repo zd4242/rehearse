@@ -2,7 +2,7 @@ using System.Reactive.Linq;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
-namespace SongLibrary.Features.SongSelect;
+namespace Rehearse.Features.SongSelect;
 
 public partial class SongSelectView : UserControl
 {

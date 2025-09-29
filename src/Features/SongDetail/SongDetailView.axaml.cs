@@ -1,7 +1,7 @@
 using System.Reactive.Linq;
 using Avalonia.Input;
 
-namespace SongLibrary.Features.SongDetail;
+namespace Rehearse.Features.SongDetail;
 
 public partial class SongDetailView : UserControl
 {

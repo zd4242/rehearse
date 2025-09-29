@@ -1,10 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:models="using:SongLibrary.Models"
+             xmlns:models="using:Rehearse.Models"
              xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
-             xmlns:videoPlayer="clr-namespace:SongLibrary.Features.VideoPlayer"
-             xmlns:converters="clr-namespace:SongLibrary.Converters"
-             x:Class="SongLibrary.Features.VideoPlayer.VideoPlayerView"
+             xmlns:videoPlayer="clr-namespace:Rehearse.Features.VideoPlayer"
+             xmlns:converters="clr-namespace:Rehearse.Converters"
+             x:Class="Rehearse.Features.VideoPlayer.VideoPlayerView"
              x:DataType="videoPlayer:VideoPlayerViewModel"
              Focusable="True">
     <UserControl.Resources>

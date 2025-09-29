@@ -5,10 +5,10 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Core;
-using SongLibrary.Services.Contracts;
+using Rehearse.Core;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Features.TablatureDisplay;
+namespace Rehearse.Features.TablatureDisplay;
 
 public class TablatureDisplayViewModel : ViewModelBase
 {

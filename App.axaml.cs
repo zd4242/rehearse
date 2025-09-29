@@ -3,18 +3,18 @@ using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
-using SongLibrary.Components.Modals.AddSong;
-using SongLibrary.Components.Notifications;
-using SongLibrary.Features.MainWindow;
-using SongLibrary.Features.SongDetail;
-using SongLibrary.Features.SongSelect;
-using SongLibrary.Features.TablatureDisplay;
-using SongLibrary.Features.VideoPlayer;
-using SongLibrary.Services;
-using SongLibrary.Services.Contracts;
-using MainWindow = SongLibrary.Features.MainWindow.MainWindow;
+using Rehearse.Components.Modals.AddSong;
+using Rehearse.Components.Notifications;
+using Rehearse.Features.MainWindow;
+using Rehearse.Features.SongDetail;
+using Rehearse.Features.SongSelect;
+using Rehearse.Features.TablatureDisplay;
+using Rehearse.Features.VideoPlayer;
+using Rehearse.Services;
+using Rehearse.Services.Contracts;
+using MainWindow = Rehearse.Features.MainWindow.MainWindow;
 
-namespace SongLibrary;
+namespace Rehearse;
 
 public partial class App : Application
 {

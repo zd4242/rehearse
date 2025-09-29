@@ -1,8 +1,8 @@
 using ReactiveUI;
-using SongLibrary.Core;
-using SongLibrary.Services.Contracts;
+using Rehearse.Core;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Components.Notifications;
+namespace Rehearse.Components.Notifications;
 
 public class NotificationViewModel : ViewModelBase
 {

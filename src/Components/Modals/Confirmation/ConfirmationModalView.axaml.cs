@@ -1,4 +1,4 @@
-namespace SongLibrary.Components.Modals.Confirmation;
+namespace Rehearse.Components.Modals.Confirmation;
 
 public partial class ConfirmationModalView : UserControl
 {

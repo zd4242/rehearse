@@ -1,9 +1,9 @@
 using System.IO;
 using System.Text.Json;
-using SongLibrary.Models;
-using SongLibrary.Services.Contracts;
+using Rehearse.Models;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Services;
+namespace Rehearse.Services;
 
 public class BackupService : IBackupService
 {
@@ -26,7 +26,7 @@ public class BackupService : IBackupService
         // Create backup directory within app data folder
         var appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "SongLibrary"
+            "Rehearse"
         );
         _backupDirectory = Path.Combine(appDataPath, _backupFolderName);
         Directory.CreateDirectory(_backupDirectory);

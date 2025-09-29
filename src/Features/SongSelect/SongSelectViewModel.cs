@@ -6,15 +6,15 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Windows.Input;
-using SongLibrary.Components;
-using SongLibrary.Components.Modals.AddSong;
-using SongLibrary.Components.Modals.EditSong;
-using SongLibrary.Core;
-using SongLibrary.Enums;
-using SongLibrary.Models;
-using SongLibrary.Services.Contracts;
+using Rehearse.Components;
+using Rehearse.Components.Modals.AddSong;
+using Rehearse.Components.Modals.EditSong;
+using Rehearse.Core;
+using Rehearse.Enums;
+using Rehearse.Models;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Features.SongSelect;
+namespace Rehearse.Features.SongSelect;
 
 public class SongSelectViewModel : ViewModelBase
 {

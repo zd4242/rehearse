@@ -1,7 +1,7 @@
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace SongLibrary.Models;
+namespace Rehearse.Models;
 
 public class LoopSection : ReactiveObject
 {

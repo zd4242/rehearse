@@ -1,6 +1,6 @@
 using Avalonia.Media.Imaging;
 
-namespace SongLibrary.Services.Contracts;
+namespace Rehearse.Services.Contracts;
 
 public interface IImageStorageService
 {

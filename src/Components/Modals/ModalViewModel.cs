@@ -1,7 +1,7 @@
 using ReactiveUI;
-using SongLibrary.Core;
+using Rehearse.Core;
 
-namespace SongLibrary.Components.Modals;
+namespace Rehearse.Components.Modals;
 
 public class ModalViewModel : ViewModelBase
 {

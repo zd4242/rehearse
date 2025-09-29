@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:contracts="using:SongLibrary.Services.Contracts"
-             xmlns:vm="clr-namespace:SongLibrary.Components.Notifications"
-             x:Class="SongLibrary.Components.Notifications.NotificationOverlay"
+             xmlns:contracts="using:Rehearse.Services.Contracts"
+             xmlns:vm="clr-namespace:Rehearse.Components.Notifications"
+             x:Class="Rehearse.Components.Notifications.NotificationOverlay"
              x:DataType="vm:NotificationOverlayViewModel">
     
     <UserControl.Styles>

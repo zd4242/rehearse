@@ -1,8 +1,8 @@
 using System.Globalization;
 using Avalonia.Data.Converters;
-using SongLibrary.Enums;
+using Rehearse.Enums;
 
-namespace SongLibrary.Converters;
+namespace Rehearse.Converters;
 
 public class SortOptionDisplayConverter : IValueConverter
 {

@@ -3,10 +3,10 @@ using System.Reactive;
 using System.Windows.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Core;
-using SongLibrary.Models;
+using Rehearse.Core;
+using Rehearse.Models;
 
-namespace SongLibrary.Components.Modals.EditSong;
+namespace Rehearse.Components.Modals.EditSong;
 
 public class EditSongModalViewModel : ViewModelBase
 {

@@ -1,6 +1,6 @@
-using SongLibrary.Models;
+using Rehearse.Models;
 
-namespace SongLibrary.Services.Contracts;
+namespace Rehearse.Services.Contracts;
 
 public interface ISongDataService
 {

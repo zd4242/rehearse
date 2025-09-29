@@ -1,9 +1,9 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:behaviors="using:SongLibrary.Behaviors"
+             xmlns:behaviors="using:Rehearse.Behaviors"
              xmlns:input="using:Avalonia.Input"
-             xmlns:local="using:SongLibrary"
-             x:Class="SongLibrary.App"
+             xmlns:local="using:Rehearse"
+             x:Class="Rehearse.App"
              RequestedThemeVariant="Default">
 
     <Application.Resources>

@@ -1,4 +1,4 @@
-namespace SongLibrary.Components.Modals.TextEdit;
+namespace Rehearse.Components.Modals.TextEdit;
 
 public partial class TextEditModalView : UserControl
 {

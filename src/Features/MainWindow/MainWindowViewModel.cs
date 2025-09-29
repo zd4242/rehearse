@@ -2,15 +2,15 @@
 using System.Reactive.Linq;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Components.Modals;
-using SongLibrary.Components.Notifications;
-using SongLibrary.Core;
-using SongLibrary.Features.SongDetail;
-using SongLibrary.Features.SongSelect;
-using SongLibrary.Models;
-using SongLibrary.Services.Contracts;
+using Rehearse.Components.Modals;
+using Rehearse.Components.Notifications;
+using Rehearse.Core;
+using Rehearse.Features.SongDetail;
+using Rehearse.Features.SongSelect;
+using Rehearse.Models;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Features.MainWindow;
+namespace Rehearse.Features.MainWindow;
 
 public class MainWindowViewModel : ViewModelBase
 {

@@ -1,8 +1,8 @@
 using System.Globalization;
 using Avalonia.Data.Converters;
-using SongLibrary.Services.Contracts;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Components.Notifications;
+namespace Rehearse.Components.Notifications;
 
 public class SeverityToIconConverter : IValueConverter
 {

@@ -1,6 +1,6 @@
 ﻿using Avalonia.ReactiveUI;
 
-namespace SongLibrary;
+namespace Rehearse;
 
 sealed class Program
 {

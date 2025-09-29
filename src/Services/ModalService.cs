@@ -1,15 +1,15 @@
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Services.Contracts;
+using Rehearse.Services.Contracts;
 using System.Reactive;
 using System.Reactive.Subjects;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Avalonia.Controls.ApplicationLifetimes;
-using SongLibrary.Core;
+using Rehearse.Core;
 
-namespace SongLibrary.Services;
+namespace Rehearse.Services;
 
 public class ModalService(ILoggingService loggingService) : ReactiveObject, IModalService
 {

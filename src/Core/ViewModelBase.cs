@@ -1,7 +1,7 @@
 ﻿using System.Reactive.Disposables;
 using ReactiveUI;
 
-namespace SongLibrary.Core;
+namespace Rehearse.Core;
 
 public class ViewModelBase : ReactiveObject, IDisposable
 {

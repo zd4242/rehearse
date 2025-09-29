@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:SongLibrary.Features.TablatureDisplay"
-             xmlns:converters="clr-namespace:SongLibrary.Converters"
-             x:Class="SongLibrary.Features.TablatureDisplay.TablatureDisplayView"
+             xmlns:vm="clr-namespace:Rehearse.Features.TablatureDisplay"
+             xmlns:converters="clr-namespace:Rehearse.Converters"
+             x:Class="Rehearse.Features.TablatureDisplay.TablatureDisplayView"
              x:DataType="vm:TablatureDisplayViewModel">
 
     <UserControl.Resources>

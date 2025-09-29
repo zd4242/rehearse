@@ -1,8 +1,8 @@
 using System.Windows.Input;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Core;
+using Rehearse.Core;
 
-namespace SongLibrary.Components.Modals.TextEdit;
+namespace Rehearse.Components.Modals.TextEdit;
 
 public class TextEditModalViewModel : ViewModelBase
 {

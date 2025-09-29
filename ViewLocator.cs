@@ -1,7 +1,7 @@
 using Avalonia.Controls.Templates;
-using SongLibrary.Core;
+using Rehearse.Core;
 
-namespace SongLibrary;
+namespace Rehearse;
 
 public class ViewLocator : IDataTemplate
 {

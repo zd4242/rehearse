@@ -1,9 +1,9 @@
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Services.Contracts;
+using Rehearse.Services.Contracts;
 using WebViewControl;
 
-namespace SongLibrary.Features.VideoPlayer;
+namespace Rehearse.Features.VideoPlayer;
 
 public class YoutubePlayerController : ReactiveObject
 {

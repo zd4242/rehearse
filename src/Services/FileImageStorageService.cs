@@ -1,14 +1,14 @@
 using System.IO;
 using Avalonia.Media.Imaging;
-using SongLibrary.Services.Contracts;
+using Rehearse.Services.Contracts;
 
-namespace SongLibrary.Services;
+namespace Rehearse.Services;
 
 public class FileImageStorageService : IImageStorageService
 {
     private readonly string _imageStorageDirectoryPath;
     private readonly INotificationService _notificationService;
-    private const string _appDataFolderName = "SongLibrary";
+    private const string _appDataFolderName = "Rehearse";
     private const string _imageFolderName = "Images";
 
     public FileImageStorageService(INotificationService notificationService)

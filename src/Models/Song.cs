@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace SongLibrary.Models;
+namespace Rehearse.Models;
 
 public class Song : ReactiveObject
 {

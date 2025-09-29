@@ -1,7 +1,7 @@
 using System.Globalization;
 using Avalonia.Data.Converters;
 
-namespace SongLibrary.Converters;
+namespace Rehearse.Converters;
 
 public class RelativeDateTimeConverter : IValueConverter
 {

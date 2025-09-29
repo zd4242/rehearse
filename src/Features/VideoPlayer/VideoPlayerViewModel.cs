@@ -7,15 +7,15 @@ using System.Text.RegularExpressions;
 using System.Windows.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using SongLibrary.Components.Modals.Confirmation;
-using SongLibrary.Components.Modals.TextEdit;
-using SongLibrary.Core;
-using SongLibrary.Enums;
-using SongLibrary.Models;
-using SongLibrary.Services.Contracts;
+using Rehearse.Components.Modals.Confirmation;
+using Rehearse.Components.Modals.TextEdit;
+using Rehearse.Core;
+using Rehearse.Enums;
+using Rehearse.Models;
+using Rehearse.Services.Contracts;
 using WebViewControl;
 
-namespace SongLibrary.Features.VideoPlayer;
+namespace Rehearse.Features.VideoPlayer;
 
 public class VideoPlayerViewModel : ViewModelBase
 {
