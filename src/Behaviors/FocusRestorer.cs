@@ -33,7 +33,7 @@ public class FocusRestorer
     public static void SetRestoreFocusAfterCommand(Interactive obj, bool value) =>
         obj.SetValue(RestoreFocusAfterCommandProperty, value);
 
-    public static void OnRestoreFocusAfterCommandChanged(AvaloniaObject obj, AvaloniaPropertyChangedEventArgs e)
+    private static void OnRestoreFocusAfterCommandChanged(AvaloniaObject obj, AvaloniaPropertyChangedEventArgs e)
     {
         if (obj is not ICommandSource commandSource || obj is not InputElement inputElement)
         {
@@ -44,19 +44,19 @@ public class FocusRestorer
         var oldSubscription = inputElement.GetValue(_activeSubscriptionProperty);
         oldSubscription?.Dispose();
         inputElement.SetValue(_activeSubscriptionProperty, null);
-
-        if ((bool?)e.NewValue == true)
-        {
-            var compositeDisposable = new CompositeDisposable();
-            var innerSerialDisposable = new SerialDisposable().DisposeWith(compositeDisposable);
-
-            GetCommandObservable(commandSource, obj)
-                ?.Select(cmd => cmd as IReactiveCommand) // We only care about IReactiveCommand
-                .Subscribe(reactiveCommand => HandleReactiveCommandChanged(reactiveCommand, inputElement, innerSerialDisposable))
-                .DisposeWith(compositeDisposable);
-
-            inputElement.SetValue(_activeSubscriptionProperty, compositeDisposable); // Store the main disposable
-        }
+        
+        if ((bool?)e.NewValue != true)
+            return;
+        
+        var compositeDisposable = new CompositeDisposable();
+        var innerSerialDisposable = new SerialDisposable().DisposeWith(compositeDisposable);
+        
+        GetCommandObservable(commandSource, obj)
+            ?.Select(cmd => cmd as IReactiveCommand) // We only care about IReactiveCommand
+            .Subscribe(reactiveCommand => HandleReactiveCommandChanged(reactiveCommand, inputElement, innerSerialDisposable))
+            .DisposeWith(compositeDisposable);
+        
+        inputElement.SetValue(_activeSubscriptionProperty, compositeDisposable); // Store the main disposable
     }
 
     private static void HandleReactiveCommandChanged(IReactiveCommand? reactiveCommand,
@@ -85,8 +85,7 @@ public class FocusRestorer
                     if (focusManager != null &&
                         focusManager.GetFocusedElement() == null &&
                         focusedElementBeforeExecution != null &&
-                        inputElement.IsEffectivelyEnabled &&
-                        inputElement.IsEffectivelyVisible)
+                        inputElement is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true })
                     {
                         Dispatcher.UIThread.Post(() =>
                         {
@@ -94,8 +93,7 @@ public class FocusRestorer
                             var currentFocusManager = TopLevel.GetTopLevel(inputElement)?.FocusManager;
                             if (currentFocusManager != null &&
                                 currentFocusManager.GetFocusedElement() == null &&
-                                inputElement.IsEffectivelyEnabled &&
-                                inputElement.IsEffectivelyVisible &&
+                                inputElement is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } &&
                                 inputElement.GetVisualRoot() != null)
                             {
                                 inputElement.Focus(NavigationMethod.Unspecified, KeyModifiers.None);
@@ -114,15 +112,13 @@ public class FocusRestorer
 
     private static IObservable<ICommand?>? GetCommandObservable(ICommandSource srcOwner, AvaloniaObject hostObject)
     {
-        if (srcOwner is Button)
+        return srcOwner switch
         {
-            return hostObject.GetObservable(Button.CommandProperty);
-        }
-        else if (srcOwner is MenuItem)
-        {
-            return hostObject.GetObservable(MenuItem.CommandProperty);
-        }
-
+            Button => hostObject.GetObservable(Button.CommandProperty),
+            MenuItem => hostObject.GetObservable(MenuItem.CommandProperty),
+            _ => null
+        };
+        
         // Fallback for other ICommandSource types:
         // Observe general PropertyChanged and filter for "Command"
         // This requires StartWith to get the initial value.
@@ -130,7 +126,5 @@ public class FocusRestorer
         //     .Where(args => args.Property.Name == nameof(ICommandSource.Command) && args.Sender == hostObject)
         //     .Select(_ => srcOwner.Command)
         //     .StartWith(srcOwner.Command);
-
-        return default;
     }
 }

@@ -18,9 +18,9 @@ namespace Rehearse.Features.SongSelect;
 
 public class SongSelectViewModel : ViewModelBase
 {
-    [Reactive] public ObservableCollection<Song> Songs { get; set; }
-    [Reactive] public ObservableCollection<Song> FilteredSongs { get; set; }
-    [Reactive] public ObservableCollection<TagFilterItemViewModel> TagFilterOptions { get; set; }
+    [Reactive] public ObservableCollection<Song> Songs { get; set; } = [];
+    [Reactive] public ObservableCollection<Song> FilteredSongs { get; set; } = [];
+    [Reactive] public ObservableCollection<TagFilterItemViewModel> TagFilterOptions { get; set; } = [];
     [Reactive] public SongViewType ViewType { get; set; } = SongViewType.Grid;
 
     private string _searchText = string.Empty;
@@ -94,10 +94,6 @@ public class SongSelectViewModel : ViewModelBase
         _loggingService = loggingService;
         _modalService = modalService;
         _tagManagementService = tagManagementService;
-
-        Songs = [];
-        FilteredSongs = [];
-        TagFilterOptions = [];
 
         _songSelected = new Subject<Song>().DisposeWith(Disposables);
 
@@ -246,7 +242,7 @@ public class SongSelectViewModel : ViewModelBase
         FilteredSongs = new ObservableCollection<Song>(currentList);
     }
 
-    private void ApplySortToList(IList<Song> list)
+    private void ApplySortToList(List<Song> list)
     {
         IOrderedEnumerable<Song> sortedQuery;
 
@@ -295,7 +291,10 @@ public class SongSelectViewModel : ViewModelBase
                 await _songDataService.SaveSongAsync(newSong);
 
                 if (!Songs.Contains(newSong))
+                {
                     Songs.Add(newSong);
+                    ApplySearchFilters();
+                }
 
                 _modalService.CloseModal();
             }

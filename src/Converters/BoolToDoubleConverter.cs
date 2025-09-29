@@ -5,14 +5,14 @@ namespace Rehearse.Converters;
 
 public class BoolToDoubleConverter : IValueConverter
 {
-    public double TrueValue { get; set; } = 1.0;
-    public double FalseValue { get; set; } = 0.0;
+    private const double _trueValue  = 1.0;
+    private const double _falseValue  = 0.0;
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is bool b)
         {
-            return b ? TrueValue : FalseValue;
+            return b ? _trueValue : _falseValue;
         }
 
         return AvaloniaProperty.UnsetValue;
