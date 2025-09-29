@@ -1,6 +1,8 @@
+using Rehearse.Services.Contracts;
+
 namespace Rehearse.Features.VideoPlayer;
 
-public class JavascriptBridge(YoutubePlayerController controller)
+public class JavascriptBridge(YoutubePlayerController controller, ILoggingService loggingService)
 {
     // Keep method names here camelCase. PascalCase breaks things for some reason. 
     // Also don't make the methods static
@@ -23,7 +25,7 @@ public class JavascriptBridge(YoutubePlayerController controller)
 
     public void notifyError(string error)
     {
-        Console.WriteLine($"notifyError called with: {error}");
+        loggingService.Error($"{nameof(JavascriptBridge)} - notifyError called with: {error}");
     }
 
     public void notifyPlayerReady() => controller.HandlePlayerReady();

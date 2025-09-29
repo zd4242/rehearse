@@ -26,12 +26,10 @@ public class YoutubePlayerController : ReactiveObject
         _webView = webView;
 
         // Register a bridge object between C# and .js
-        _webView.RegisterJavascriptObject(_bridgeName, new JavascriptBridge(this));
+        _webView.RegisterJavascriptObject(_bridgeName, new JavascriptBridge(this, loggingService));
 
         // Wait a bit for the bridge to be ready before loading content
         Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
-
-        System.Console.WriteLine("end ctor");
     }
 
     private void LoadContent()
