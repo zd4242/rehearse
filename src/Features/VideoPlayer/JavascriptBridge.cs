@@ -2,31 +2,29 @@ namespace Rehearse.Features.VideoPlayer;
 
 public class JavascriptBridge(YoutubePlayerController controller)
 {
-    public void NotifyState(int state)
+    // Keep method names here camelCase. PascalCase breaks things for some reason. 
+    // Also don't make the methods static
+
+    public void notifyState(int state)
     {
         controller?.HandleStateChange(state);
     }
 
-    public void NotifyTime(double time, double duration)
+    public void notifyTime(double time, double duration)
     {
         controller.CurrentTime = time;
         controller.Duration = duration;
     }
 
-    public void NotifyPlaybackRate(double rate)
+    public void notifyPlaybackRate(double rate)
     {
         controller.PlaybackRate = rate;
     }
 
-    public static void NotifyError(string error)
+    public void notifyError(string error)
     {
         Console.WriteLine($"notifyError called with: {error}");
     }
 
-    public static void Log(string logMsg)
-    {
-        Console.WriteLine(logMsg);
-    }
-
-    public void NotifyPlayerReady() => controller.HandlePlayerReady();
+    public void notifyPlayerReady() => controller.HandlePlayerReady();
 }

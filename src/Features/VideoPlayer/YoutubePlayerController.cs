@@ -30,6 +30,8 @@ public class YoutubePlayerController : ReactiveObject
 
         // Wait a bit for the bridge to be ready before loading content
         Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
+
+        System.Console.WriteLine("end ctor");
     }
 
     private void LoadContent()
@@ -94,9 +96,7 @@ public class YoutubePlayerController : ReactiveObject
                         }}
 
                         function onPlayerReady(event) {{
-                            {_bridgeName}.{nameof(JavascriptBridge.NotifyPlayerReady)}();
-
-                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('on player ready');
+                            {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
                             event.target.setVolume(0); 
                             event.target.playVideo();                          
@@ -107,7 +107,7 @@ public class YoutubePlayerController : ReactiveObject
                             if (typeof {_bridgeName} === 'undefined')
                                 return;
 
-                            {_bridgeName}.{nameof(JavascriptBridge.NotifyState)}(event.data);
+                            {_bridgeName}.{nameof(JavascriptBridge.notifyState)}(event.data);
                             updatePlayerInfo();
                         }}
 
@@ -120,8 +120,8 @@ public class YoutubePlayerController : ReactiveObject
                                 let duration = player.getDuration();
                                 let rate = player.getPlaybackRate();
                             
-                                {_bridgeName}.{nameof(JavascriptBridge.NotifyTime)}(currentTime, duration);
-                                {_bridgeName}.{nameof(JavascriptBridge.NotifyPlaybackRate)}(rate);
+                                {_bridgeName}.{nameof(JavascriptBridge.notifyTime)}(currentTime, duration);
+                                {_bridgeName}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
                             }}
                         }}
 
@@ -134,22 +134,18 @@ public class YoutubePlayerController : ReactiveObject
 
                         // --- Player Control Functions ---
                         window.playVideo = function() {{
-                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('asdf');
                             if (player) player.playVideo();
                         }};
 
                         window.pauseVideo = function() {{
-                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('qwer');
                             if (player) player.pauseVideo();
                         }};
 
                         window.stopVideo = function() {{
-                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('123');
                             if (player) player.stopVideo();
                         }};
 
                         window.seekTo = function(seconds) {{
-                            {_bridgeName}.{nameof(JavascriptBridge.Log)}('4356');
                             if (player) player.seekTo(seconds, true);
                         }};
 
@@ -160,7 +156,7 @@ public class YoutubePlayerController : ReactiveObject
                         window.setPlaybackRate = function(rate) {{
                             if (player) {{
                                 player.setPlaybackRate(rate);
-                                {_bridgeName}.{nameof(JavascriptBridge.NotifyPlaybackRate)}(rate);
+                                {_bridgeName}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
                             }}
                         }};
 
@@ -172,7 +168,7 @@ public class YoutubePlayerController : ReactiveObject
 
                         window.onerror = function(msg, url, line) {{
                             if (typeof {_bridgeName} !== 'undefined') {{
-                                {_bridgeName}.{nameof(JavascriptBridge.NotifyError)}(msg + ' at line ' + line);
+                                {_bridgeName}.{nameof(JavascriptBridge.notifyError)}(msg + ' at line ' + line);
                             }}
                             
                             return false;
