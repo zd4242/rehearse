@@ -1,14 +1,20 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.Json;
 using Rehearse.Models;
+using Rehearse.Models.Archived;
+using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Services;
 
 public class JsonSongDataService : ISongDataService
 {
+    private const string _appDataFolderName = "Rehearse";
+    private const string _saveFileName = "songs.json";
+
     private readonly BehaviorSubject<IReadOnlyList<Song>> _songsUpdatedSubject;
 
     private readonly string _filePath;
@@ -18,8 +24,6 @@ public class JsonSongDataService : ISongDataService
     private readonly IBackupService _backupService;
     private List<Song> _cachedSongs = [];
     private readonly object _lock = new();
-    private const string _appDataFolderName = "Rehearse";
-    private const string _saveFileName = "songs.json";
 
     public IObservable<IReadOnlyList<Song>> SongsUpdated => _songsUpdatedSubject.AsObservable();
 
@@ -51,54 +55,113 @@ public class JsonSongDataService : ISongDataService
     {
         try
         {
-            if (!File.Exists(_filePath))
+            if (File.Exists(_filePath))
             {
-                _cachedSongs = [];
+                var (version, needsMigration) = await LoadAndMigrateSongsFromFile();
+
+                if (needsMigration)
+                {
+                    await SaveToFileAsync();
+                    _notificationService.ShowInformation($"Migrated {_cachedSongs.Count} songs to new version {version} format.");
+                }
+
+                await _backupService.CreateBackupAsync(_cachedSongs);
             }
             else
             {
-                using var stream = File.OpenRead(_filePath);
-                _cachedSongs = await JsonSerializer.DeserializeAsync<List<Song>>(stream, _jsonOptions) ?? [];
-
-                // Create backup on application startup
-                await _backupService.CreateBackupAsync(_cachedSongs);
+                _cachedSongs = [];
             }
 
             NotifySongsUpdated();
-
             _notificationService.ShowInformation($"Loaded {_cachedSongs.Count} songs.");
             return _cachedSongs;
         }
         catch (Exception ex)
         {
             _loggingService.Error($"Error loading songs: {ex.Message}", ex);
-
-            // Attempt to restore from most recent backup on error
-            try
-            {
-                var backups = await _backupService.GetAvailableBackupsAsync();
-                if (backups.Any())
-                {
-                    var mostRecentBackup = backups.OrderByDescending(x => x.Value).First();
-                    var restoredSongs = await _backupService.RestoreFromBackupAsync(mostRecentBackup.Key);
-
-                    if (restoredSongs != null)
-                    {
-                        _cachedSongs = [.. restoredSongs];
-                        NotifySongsUpdated();
-
-                        _notificationService.ShowWarning($"Restored {_cachedSongs.Count} songs from backup.");
-                        return _cachedSongs;
-                    }
-                }
-            }
-            catch (Exception backupEx)
-            {
-                _loggingService.Error("Failed to restore from backup", backupEx);
-            }
-
-            throw;
+            return await AttemptRestoreFromBackup();
         }
+    }
+
+    private async Task<(int version, bool needsMigration)> LoadAndMigrateSongsFromFile()
+    {
+        using var stream = File.OpenRead(_filePath);
+        using var doc = await JsonDocument.ParseAsync(stream);
+
+        var version = DetermineVersion(doc);
+        _loggingService.Debug($"SONG DATA version {version}");
+
+        stream.Position = 0;
+
+        if (version == 1)
+        {
+            _cachedSongs = await LoadV1Format(stream, doc);
+            return (version, true);
+        }
+        else if (version == 2)
+        {
+            var data = await JsonSerializer.DeserializeAsync<SongData>(stream, _jsonOptions);
+            _cachedSongs = data?.Songs ?? [];
+            return (version, false);
+        }
+
+        throw new NotSupportedException($"Unsupported data format version: {version}");
+    }
+
+    private static int DetermineVersion(JsonDocument doc)
+    {
+        if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+            doc.RootElement.TryGetProperty(nameof(SongData.Version), out var versionProp))
+        {
+            return versionProp.GetInt32();
+        }
+        return 1; // Old format
+    }
+
+    private async Task<List<Song>> LoadV1Format(Stream stream, JsonDocument doc)
+    {
+        List<OldV1Song> oldSongs;
+
+        if (doc.RootElement.ValueKind == JsonValueKind.Array)
+        {
+            oldSongs = await JsonSerializer.DeserializeAsync<List<OldV1Song>>(stream, _jsonOptions) ?? [];
+        }
+        else
+        {
+            var oldData = await JsonSerializer.DeserializeAsync<OldV1SongData>(stream, _jsonOptions);
+            oldSongs = oldData?.Songs ?? [];
+        }
+
+        return MigrateFromV1ToV2(oldSongs);
+    }
+
+    private async Task<IEnumerable<Song>> AttemptRestoreFromBackup()
+    {
+        try
+        {
+            var backups = await _backupService.GetAvailableBackupsAsync();
+            if (backups.Count == 0)
+            {
+                throw new InvalidOperationException("No backups available for restore");
+            }
+
+            var mostRecentBackup = backups.OrderByDescending(x => x.Value).First();
+            var restoredSongs = await _backupService.RestoreFromBackupAsync(mostRecentBackup.Key);
+
+            if (restoredSongs != null)
+            {
+                _cachedSongs = [.. restoredSongs];
+                NotifySongsUpdated();
+                _notificationService.ShowWarning($"Restored {_cachedSongs.Count} songs from backup.");
+                return _cachedSongs;
+            }
+        }
+        catch (Exception backupEx)
+        {
+            _loggingService.Error("Failed to restore from backup", backupEx);
+        }
+
+        throw new InvalidOperationException("Failed to load songs and restore from backup");
     }
 
     public async Task SaveSongAsync(Song song, bool showSuccessNotification = true)
@@ -162,8 +225,15 @@ public class JsonSongDataService : ISongDataService
                 songsToSave = [.. _cachedSongs];
             }
 
+            var dataFile = new SongData
+            {
+                Songs = songsToSave
+            };
+
             using var stream = File.Create(_filePath);
-            await JsonSerializer.SerializeAsync(stream, songsToSave, _jsonOptions);
+            await JsonSerializer.SerializeAsync(stream, dataFile, _jsonOptions);
+
+            _loggingService.Debug("finish save");
         }
         catch (Exception ex)
         {
@@ -178,5 +248,49 @@ public class JsonSongDataService : ISongDataService
         {
             _songsUpdatedSubject.OnNext([.. _cachedSongs]);
         }
+    }
+
+    private static List<Song> MigrateFromV1ToV2(List<OldV1Song> oldSongs)
+    {
+        return oldSongs.Select(old => new Song
+        {
+            Id = old.Id,
+            Title = old.Title,
+            Artist = old.Artist,
+            Notes = old.Notes,
+            DateAdded = old.DateAdded,
+            LastPracticed = old.LastPracticed,
+            IsFavorite = old.IsFavorite,
+            Tags = old.Tags,
+            Media = new ObservableCollection<SongMedia>(CreateMediaFromOldV1Song(old))
+        }).ToList();
+    }
+
+    private static List<SongMedia> CreateMediaFromOldV1Song(OldV1Song oldSong)
+    {
+        var media = new List<SongMedia>();
+
+        // Create YouTube media if URL exists
+        if (!string.IsNullOrEmpty(oldSong.YouTubeUrl))
+        {
+            media.Add(new YouTubeVideoMedia
+            {
+                Id = Guid.NewGuid(),
+                YouTubeUrl = oldSong.YouTubeUrl,
+                LoopSections = new ObservableCollection<LoopSection>(oldSong.LoopSections)
+            });
+        }
+
+        // Create Tablature media if images exist
+        if (oldSong.ImageIds.Any())
+        {
+            media.Add(new TablatureMedia
+            {
+                Id = Guid.NewGuid(),
+                ImageIds = new ObservableCollection<Guid>(oldSong.ImageIds)
+            });
+        }
+
+        return media;
     }
 }

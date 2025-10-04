@@ -63,7 +63,7 @@
                            Width="16"
                            Height="16"
                            VerticalAlignment="Center"/>
-                    <TextBlock Text="Song Library"
+                    <TextBlock Text="Rehearse"
                              VerticalAlignment="Center"
                              Foreground="White"/>
                 </StackPanel>

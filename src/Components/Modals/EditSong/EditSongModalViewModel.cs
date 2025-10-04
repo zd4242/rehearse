@@ -13,7 +13,7 @@ public class EditSongModalViewModel : ViewModelBase
     [Reactive] public string Title { get; set; }
     [Reactive] public string Artist { get; set; }
     [Reactive] public string Notes { get; set; }
-    [Reactive] public string YoutubeUrl { get; set; }
+    // [Reactive] public string YoutubeUrl { get; set; }
     [Reactive] public bool ShowNotes { get; set; }
 
     [Reactive] public ObservableCollection<string> CurrentTags { get; set; } = [];
@@ -35,7 +35,7 @@ public class EditSongModalViewModel : ViewModelBase
         Title = song.Title;
         Artist = song.Artist ?? string.Empty;
         Notes = song.Notes;
-        YoutubeUrl = song.YouTubeUrl ?? string.Empty;
+        // YoutubeUrl = song.YouTubeUrl ?? string.Empty;
 
         CurrentTags = new ObservableCollection<string>(song.Tags ?? []);
         AllKnownTagsForSuggestions = allKnownTags ?? [];
@@ -72,7 +72,7 @@ public class EditSongModalViewModel : ViewModelBase
     {
         _song.Title = Title;
         _song.Artist = Artist;
-        _song.YouTubeUrl = YoutubeUrl;
+        // _song.YouTubeUrl = YoutubeUrl;
         _song.Tags = [.. CurrentTags]; // Save tags
 
         if (ShowNotes)

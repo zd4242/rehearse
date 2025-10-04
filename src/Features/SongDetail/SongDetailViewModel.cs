@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -7,12 +8,15 @@ using System.Windows.Input;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using Rehearse.Components.Modals.Confirmation;
 using Rehearse.Components.Modals.EditSong;
 using Rehearse.Core;
 using Rehearse.Features.TablatureDisplay;
 using Rehearse.Features.VideoPlayer;
 using Rehearse.Models;
+using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
+using static Rehearse.Features.TablatureDisplay.TablatureDisplayViewModel;
 
 namespace Rehearse.Features.SongDetail;
 
@@ -27,8 +31,11 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public bool IsNotesVisible { get; set; }
     [Reactive] public bool HasInitialized { get; set; }
 
-    public TablatureDisplayViewModel TablatureDisplayViewModel { get; }
-    public VideoPlayerViewModel VideoPlayerViewModel { get; }
+    [Reactive] public ObservableCollection<SongTabViewModel> SongTabViewModels { get; set; } = [];
+    [Reactive] public SongTabViewModel? SelectedTab { get; set; }
+    [Reactive] public bool IsHomeTabSelected { get; set; }
+
+    public ICommand? AddTabCommand { get; } // Called with TabType enum or similar
 
     public ICommand NavigateBackCommand { get; }
     public ICommand ToggleNotesCommand { get; }
@@ -44,7 +51,8 @@ public class SongDetailViewModel : ViewModelBase
     private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
-
+    private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
+    private readonly Func<VideoPlayerViewModel> _videoPlayerVmFactory;
     private Song? _currentSong;
 
     public SongDetailViewModel(
@@ -63,12 +71,8 @@ public class SongDetailViewModel : ViewModelBase
         _loggingService = loggingService;
         _modalService = modalService;
         _tagManagementService = tagManagementService;
-
-        TablatureDisplayViewModel = tablatureDisplayVmFactory();
-        TablatureDisplayViewModel.DisposeWith(Disposables);
-
-        VideoPlayerViewModel = videoPlayerVmFactory();
-        VideoPlayerViewModel.DisposeWith(Disposables);
+        _tablatureDisplayVmFactory = tablatureDisplayVmFactory;
+        _videoPlayerVmFactory = videoPlayerVmFactory;
 
         _navigateBackSubject = new Subject<Unit>();
         _navigateBackSubject.DisposeWith(Disposables);
@@ -85,7 +89,7 @@ public class SongDetailViewModel : ViewModelBase
 
         SaveNotesCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            if (_currentSong != null)
+            if (_currentSong != null && Notes != null)
             {
                 _currentSong.Notes = Notes;
                 await _songDataService.SaveSongAsync(_currentSong);
@@ -98,56 +102,24 @@ public class SongDetailViewModel : ViewModelBase
                 _modalService.ShowModal(CreateEditSongViewModel(_currentSong));
         });
 
-        // Subscribe to all TablatureDisplay events
-        TablatureDisplayViewModel.ImageReordered.Subscribe(async args =>
-        {
-            if (_currentSong != null)
-            {
-                var imageId = _currentSong.ImageIds[args.OldIndex];
-                _currentSong.ImageIds.RemoveAt(args.OldIndex);
-                _currentSong.ImageIds.Insert(args.NewIndex, imageId);
-                await _songDataService.SaveSongAsync(_currentSong);
-            }
-        }).DisposeWith(Disposables);
-
-        TablatureDisplayViewModel.ImageDeleted.Subscribe(async args =>
-        {
-            if (_currentSong != null)
-            {
-                _currentSong.ImageIds.RemoveAt(args.Index);
-                await _songDataService.SaveSongAsync(_currentSong);
-                _imageStorageService.DeleteImage(args.ImageId, "png");
-            }
-        }).DisposeWith(Disposables);
-
-        TablatureDisplayViewModel.ImageAddRequested.Subscribe(async args =>
+        AddTabCommand = ReactiveCommand.Create(() =>
         {
             if (_currentSong == null)
                 return;
 
-            try
+            var tablatureMedia = new TablatureMedia { Title = "New Tablature", ImageIds = [] };
+            _currentSong.Media.Add(tablatureMedia);
+
+            var tabVm = CreateSongTabViewModelFromMedia(tablatureMedia);
+            if (tabVm != null)
             {
-                // Create new image in storage
-                var newImageId = Guid.NewGuid();
-                await _imageStorageService.SaveImageAsync(args.ImageData, newImageId, "png");
-
-                // Add to song
-                _currentSong.ImageIds.Add(newImageId);
-                await _songDataService.SaveSongAsync(_currentSong);
-
-                // Add to viewer
-                using var stream = new MemoryStream(args.ImageData);
-                var bitmap = new Bitmap(stream);
-                TablatureDisplayViewModel.AddImage(newImageId, bitmap);
-
-                notificationService.ShowSuccess("Image added successfully");
+                SongTabViewModels.Add(tabVm);
+                SelectedTab = tabVm;
             }
-            catch (Exception ex)
-            {
-                loggingService.Error("Failed to add new image", ex);
-                notificationService.ShowError("Failed to add image. Please try again.");
-            }
-        }).DisposeWith(Disposables);
+
+            // Optionally save the song
+            _songDataService.SaveSongAsync(_currentSong);
+        });
     }
 
     public void LoadSong(Song song)
@@ -160,19 +132,132 @@ public class SongDetailViewModel : ViewModelBase
         HasInitialized = false;
         IsNotesVisible = false;
 
-        VideoPlayerViewModel.Song = song;
+        // Clear existing tabs
+        DisposeSongTabViewModels();
+        SongTabViewModels.Clear();
 
-        // Load any tablature images in the background
-        Observable.Start(() =>
-                song.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png"))),
-                RxApp.TaskpoolScheduler)
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(TablatureDisplayViewModel.LoadImages)
-            .DisposeWith(Disposables);
+        // Always add home tab
+        var homeTab = new SongTabViewModel
+        {
+            Title = "Home",
+            IsHomeTab = true,
+            Media = null!, // No underlying tab model
+            ViewModel = null
+        };
+        SongTabViewModels.Add(homeTab);
 
+        // Create tabs from song data
+        foreach (var media in song.Media)
+        {
+            var tabVm = CreateSongTabViewModelFromMedia(media);
+            if (tabVm != null)
+                SongTabViewModels.Add(tabVm);
+        }
+
+        SelectedTab = homeTab;
+
+        // Update the "Last Practiced" property after a delay
         Observable.Timer(TimeSpan.FromSeconds(_lastPracticedUpdateDelaySeconds), RxApp.TaskpoolScheduler)
                 .Subscribe(async _ => await UpdateSongLastPracticed(song))
                 .DisposeWith(Disposables); // This timer gets cancelled when the user navigates back (and this VM is disposed)
+    }
+
+    // private void AddTab(SongMedia media)
+    // {
+    //     if (media is YouTubeVideoMedia youTubeVideoMedia)
+    //     {
+
+    //     }
+    //     else if (media is TablatureMedia tablatureMedia)
+    //     {
+    //         // // Load any tablature images in the background
+    //         // Observable.Start(() =>
+    //         //         tablatureMedia.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png"))),
+    //         //         RxApp.TaskpoolScheduler)
+    //         //     .ObserveOn(RxApp.MainThreadScheduler)
+    //         //     .Subscribe(TablatureDisplayViewModel.LoadImages)
+    //         //     .DisposeWith(Disposables);
+    //     }
+    // }
+
+    private SongTabViewModel? CreateSongTabViewModelFromMedia(SongMedia songMedia)
+    {
+        ViewModelBase? viewModel = null;
+        string title = songMedia.Title;
+
+        switch (songMedia)
+        {
+            case YouTubeVideoMedia videoMedia:
+                var videoVm = _videoPlayerVmFactory();
+
+                // Triggers observables within VM
+                videoVm.Song = _currentSong;
+                videoVm.YoutubeVideoMedia = videoMedia;
+
+                viewModel = videoVm;
+                break;
+
+            case TablatureMedia tablatureMedia:
+                viewModel = CreateTablatureDisplayViewModel(tablatureMedia);
+                break;
+        }
+
+        if (viewModel == null)
+            return null;
+
+        var tabVm = new SongTabViewModel
+        {
+            Media = songMedia,
+            ViewModel = viewModel,
+            Title = songMedia.Title,
+            IsHomeTab = false,
+            CloseCommand = ReactiveCommand.Create(() => ConfirmAndCloseTab(songMedia))
+        };
+
+        viewModel.DisposeWith(Disposables);
+        return tabVm;
+    }
+
+    private TablatureDisplayViewModel? CreateTablatureDisplayViewModel(TablatureMedia tablatureMedia)
+    {
+        var tablatureVm = _tablatureDisplayVmFactory();
+
+        // Subscribe to all TablatureDisplay events
+        tablatureVm.ImageReordered.Subscribe(async args =>
+        {
+            if (_currentSong != null)
+            {
+                var imageId = tablatureMedia.ImageIds[args.OldIndex];
+                tablatureMedia.ImageIds.RemoveAt(args.OldIndex);
+                tablatureMedia.ImageIds.Insert(args.NewIndex, imageId);
+                await _songDataService.SaveSongAsync(_currentSong);
+            }
+        }).DisposeWith(Disposables);
+
+        tablatureVm.ImageDeleted.Subscribe(async args =>
+        {
+            if (_currentSong != null)
+            {
+                tablatureMedia.ImageIds.RemoveAt(args.Index);
+                await _songDataService.SaveSongAsync(_currentSong);
+                _imageStorageService.DeleteImage(args.ImageId, "png");
+            }
+        }).DisposeWith(Disposables);
+
+        tablatureVm.ImageAddRequested.Subscribe(async args =>
+        {
+            await HandleImageAddRequested(args, tablatureMedia, tablatureVm);
+        }).DisposeWith(Disposables);
+
+        // Load images for this tab
+        Observable.Start(() =>
+                tablatureMedia.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png"))),
+                RxApp.TaskpoolScheduler)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(tablatureVm.LoadImages)
+            .DisposeWith(Disposables);
+
+        return tablatureVm;
     }
 
     private EditSongModalViewModel CreateEditSongViewModel(Song song)
@@ -210,10 +295,99 @@ public class SongDetailViewModel : ViewModelBase
         await _songDataService.SaveSongAsync(song, showSuccessNotification: false);
     }
 
+    // private async Task AddNewTab(TabType tabType)
+    // {
+    //     if (_currentSong == null) return;
+
+    //     SongTab newTab = tabType switch
+    //     {
+    //         TabType.YouTubeVideo => new YouTubeVideoTab { Id = Guid.NewGuid() },
+    //         TabType.Tablature => new TablatureTab { Id = Guid.NewGuid() },
+    //         _ => throw new ArgumentException("Unknown tab type")
+    //     };
+
+    //     _currentSong.SongTabs.Add(newTab);
+    //     await _songDataService.SaveSongAsync(_currentSong);
+
+    //     var tabVm = CreateSongTabViewModel(newTab);
+    //     if (tabVm != null)
+    //     {
+    //         SongTabViewModels.Add(tabVm);
+    //         SelectedTab = tabVm;
+    //     }
+    // }
+
+    private void ConfirmAndCloseTab(SongMedia media)
+    {
+        var confirmVm = new ConfirmationModalViewModel
+        {
+            Prompt = $"Are you sure you want to delete the \"{media.Title}\" tab?",
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal),
+            ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+            {
+                if (_currentSong != null)
+                {
+                    _currentSong.Media.Remove(media);
+                    await _songDataService.SaveSongAsync(_currentSong);
+
+                    var tabVm = SongTabViewModels.FirstOrDefault(t => t.Media == media);
+                    if (tabVm != null)
+                    {
+                        tabVm.ViewModel?.Dispose();
+                        SongTabViewModels.Remove(tabVm);
+                        SelectedTab = SongTabViewModels.FirstOrDefault();
+                    }
+                }
+                _modalService.CloseModal();
+            })
+        };
+
+        _modalService.ShowModal(confirmVm);
+    }
+
+    private async Task HandleImageAddRequested(ImageAddRequestEventArgs args, TablatureMedia tablatureMedia,
+        TablatureDisplayViewModel tablatureVm)
+    {
+        if (_currentSong == null)
+            return;
+
+        try
+        {
+            // Create new image in storage
+            var newImageId = Guid.NewGuid();
+            await _imageStorageService.SaveImageAsync(args.ImageData, newImageId, "png");
+
+            // Add to song
+            tablatureMedia.ImageIds.Add(newImageId);
+            await _songDataService.SaveSongAsync(_currentSong);
+
+            // Add to viewer
+            using var stream = new MemoryStream(args.ImageData);
+            var bitmap = new Bitmap(stream);
+            tablatureVm.AddImage(newImageId, bitmap);
+
+            _notificationService.ShowSuccess("Image added successfully");
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error("Failed to add new image", ex);
+            _notificationService.ShowError("Failed to add image. Please try again.");
+        }
+    }
+
+    private void DisposeSongTabViewModels()
+    {
+        foreach (var tab in SongTabViewModels)
+        {
+            tab.ViewModel?.Dispose();
+        }
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            DisposeSongTabViewModels();
             _navigateBackSubject.Dispose();
         }
         base.Dispose(disposing);

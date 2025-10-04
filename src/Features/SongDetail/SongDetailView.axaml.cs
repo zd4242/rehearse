@@ -28,30 +28,30 @@ public partial class SongDetailView : UserControl
             // TODO: replace with other keybinds rather than global listener?
 
             // Handle keyboard shortcuts globally for the window
-            _keyDownHandler = Observable.FromEventPattern<KeyEventArgs>(
-                h => topLevel.KeyDown += h,
-                h => topLevel.KeyDown -= h
-            )
-            .Subscribe(x =>
-            {
-                if (DataContext is SongDetailViewModel viewModel && !viewModel.IsNotesVisible)
-                {
-                    switch (x.EventArgs.Key)
-                    {
-                        case Key.Left:
-                        case Key.Down:
-                            viewModel.TablatureDisplayViewModel.PreviousImageCommand.Execute(null);
-                            break;
-                        case Key.Right:
-                        case Key.Up:
-                            viewModel.TablatureDisplayViewModel.NextImageCommand.Execute(null);
-                            break;
-                        case Key.V when x.EventArgs.KeyModifiers == KeyModifiers.Control:
-                            viewModel.TablatureDisplayViewModel.HandleImagePasteCommand.Execute(null);
-                            break;
-                    }
-                }
-            });
+            // _keyDownHandler = Observable.FromEventPattern<KeyEventArgs>(
+            //     h => topLevel.KeyDown += h,
+            //     h => topLevel.KeyDown -= h
+            // )
+            // .Subscribe(x =>
+            // {
+            //     if (DataContext is SongDetailViewModel viewModel && !viewModel.IsNotesVisible)
+            //     {
+            //         switch (x.EventArgs.Key)
+            //         {
+            //             case Key.Left:
+            //             case Key.Down:
+            //                 viewModel.TablatureDisplayViewModel.PreviousImageCommand.Execute(null);
+            //                 break;
+            //             case Key.Right:
+            //             case Key.Up:
+            //                 viewModel.TablatureDisplayViewModel.NextImageCommand.Execute(null);
+            //                 break;
+            //             case Key.V when x.EventArgs.KeyModifiers == KeyModifiers.Control:
+            //                 viewModel.TablatureDisplayViewModel.HandleImagePasteCommand.Execute(null);
+            //                 break;
+            //         }
+            //     }
+            // });
         }
     }
 

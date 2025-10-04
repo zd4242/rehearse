@@ -284,7 +284,7 @@ public class SongSelectViewModel : ViewModelBase
                     Title = addSongVm.Title,
                     Artist = addSongVm.Artist,
                     Notes = addSongVm.Notes,
-                    YouTubeUrl = addSongVm.YoutubeUrl,
+                    // YouTubeUrl = addSongVm.YoutubeUrl,
                     Tags = [.. addSongVm.CurrentTags]
                 };
 

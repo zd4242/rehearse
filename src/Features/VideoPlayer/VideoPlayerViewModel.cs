@@ -12,6 +12,7 @@ using Rehearse.Components.Modals.TextEdit;
 using Rehearse.Core;
 using Rehearse.Enums;
 using Rehearse.Models;
+using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
 using WebViewControl;
 
@@ -27,13 +28,15 @@ public class VideoPlayerViewModel : ViewModelBase
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
     private readonly IAudioPlaybackService _audioPlaybackService;
+    private bool _loopingInProgress = false;
     private bool _isInitializing = false;
     private bool _isDisposed = false;
 
     [Reactive] public WebView? WebView { get; set; }
     [Reactive] public YoutubePlayerController? YoutubePlayerController { get; private set; }
 
-    [Reactive] public Song? Song { get; set; }
+    [Reactive] public Song? Song { get; set; } // Need for saving
+    [Reactive] public YouTubeVideoMedia? YoutubeVideoMedia { get; set; }
     [Reactive] public string? YoutubeUrl { get; set; }
     [Reactive] private string ParsedVideoId { get; set; } = string.Empty;
 
@@ -96,7 +99,7 @@ public class VideoPlayerViewModel : ViewModelBase
         {
             if (YoutubePlayerController == null)
                 return;
-            
+
             if (IsPlaying)
                 YoutubePlayerController.PauseVideo();
             else
@@ -168,14 +171,14 @@ public class VideoPlayerViewModel : ViewModelBase
             .Subscribe(tuple => InitializePlayerInstance(tuple.Item1!, tuple.Item2!)) // Pass WebView and VideoId
             .DisposeWith(Disposables);
 
-        // Update LoopSections when Song changes
-        this.WhenAnyValue(x => x.Song)
+        // Update LoopSections when VideoMedia changes
+        this.WhenAnyValue(x => x.YoutubeVideoMedia)
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(song =>
+            .Subscribe(tab =>
             {
-                if (song != null)
+                if (tab != null)
                 {
-                    LoopSections = song.LoopSections;
+                    LoopSections = tab.LoopSections;
                     SelectedLoopSections = (LoopSections.Count > 0) ? [LoopSections.First()] : [];
                 }
                 else
@@ -186,10 +189,10 @@ public class VideoPlayerViewModel : ViewModelBase
             })
             .DisposeWith(Disposables);
 
-        // Bind to Song's YoutubeUrl
-        this.WhenAnyValue(x => x.Song)
-             .Select(song => song == null ? Observable.Return<string?>(null) : song.WhenAnyValue(s => s.YouTubeUrl))
-             .Switch() // Subscribes to the URL observable of the current song
+        // Bind to VideoMedia's YoutubeUrl
+        this.WhenAnyValue(x => x.YoutubeVideoMedia)
+             .Select(tab => tab == null ? Observable.Return<string?>(null) : tab.WhenAnyValue(t => t.YouTubeUrl))
+             .Switch()
              .ObserveOn(RxApp.MainThreadScheduler)
              .BindTo(this, vm => vm.YoutubeUrl)
              .DisposeWith(Disposables);
@@ -392,7 +395,11 @@ public class VideoPlayerViewModel : ViewModelBase
 
     private async Task RestartLoopAsync()
     {
-        if (SelectedLoopSections.Count == 0)
+        if (_loopingInProgress)
+        {
+            return;
+        }
+        else if (SelectedLoopSections.Count == 0)
         {
             _loggingService.Warning($"No active loop sections in {nameof(RestartLoopAsync)}.");
             return;
@@ -405,6 +412,8 @@ public class VideoPlayerViewModel : ViewModelBase
             return;
         }
 
+        _loopingInProgress = true;
+
         YoutubePlayerController?.SeekTo(seekTime.Value);
         if (PlayLoopIntroTicks && NumLoopIntroTicks > 0)
         {
@@ -412,6 +421,8 @@ public class VideoPlayerViewModel : ViewModelBase
             await _audioPlaybackService.PlayMetronomeTicksAsync(NumLoopIntroTicks, 700);
             YoutubePlayerController?.PlayVideo();
         }
+
+        _loopingInProgress = false;
     }
 
     public void IncreaseNumLoopIntroTicks(int amount = 1)
@@ -444,12 +455,15 @@ public class VideoPlayerViewModel : ViewModelBase
 
     private async Task SaveLoopSectionsAsync()
     {
-        if (Song != null)
+        if (YoutubeVideoMedia != null && Song != null)
         {
-            Song.LoopSections = LoopSections;
+            YoutubeVideoMedia.LoopSections = LoopSections;
 
             try
             {
+                // Note: You'll need to pass the parent Song here
+                // This will require adding a Song reference or changing your architecture
+                // For now, this won't compile - see note below
                 await _songDataService.SaveSongAsync(Song, false);
             }
             catch (Exception ex)
@@ -507,7 +521,7 @@ public class VideoPlayerViewModel : ViewModelBase
                     }
                 })
         };
-        
+
         _modalService.ShowModal(confirmationVm);
     }
 
@@ -533,12 +547,12 @@ public class VideoPlayerViewModel : ViewModelBase
     {
         if (_isDisposed)
             return;
-        
+
         if (disposing)
         {
             YoutubePlayerController?.StopVideo();
             YoutubePlayerController = null;
-            
+
             // WebView cleanup
             try
             {
@@ -556,10 +570,10 @@ public class VideoPlayerViewModel : ViewModelBase
             {
                 _loggingService.Error($"Error clearing WebView content during Dispose: {ex.Message}", ex);
             }
-            
+
             WebView = null; // release reference
         }
-        
+
         _isDisposed = true;
         base.Dispose(disposing);
         _loggingService.Debug("VideoPlayerViewModel disposed.");

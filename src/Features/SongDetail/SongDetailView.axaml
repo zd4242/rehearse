@@ -142,18 +142,29 @@
 
         <!-- Main Content Grid -->
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-            <TabControl Grid.Column="0">
-                <!-- Video Player Tab -->
-                <TabItem Header="Video Player">
-                    <videoPlayer:VideoPlayerView DataContext="{Binding VideoPlayerViewModel}"/>
-                </TabItem>
-
-                <!-- Tablature Tab -->
-                <TabItem Header="Tablature">
-                    <tablatureDisplay:TablatureDisplayView DataContext="{Binding TablatureDisplayViewModel}"/>
-                </TabItem>
+            <TabControl ItemsSource="{Binding SongTabViewModels}"
+                        SelectedItem="{Binding SelectedTab}">
+                <TabControl.ItemTemplate>
+                    <DataTemplate x:DataType="songDetail:SongTabViewModel">
+                        <TextBlock Text="{Binding Title}" />
+                    </DataTemplate>
+                </TabControl.ItemTemplate>
+                
+                <TabControl.ContentTemplate>
+                    <DataTemplate x:DataType="songDetail:SongTabViewModel">
+                        <ContentControl Content="{Binding ViewModel}" />
+                    </DataTemplate>
+                </TabControl.ContentTemplate>
             </TabControl>
 
+            <Button Grid.Column="1"
+                    Content="+"
+                    Command="{Binding AddTabCommand}"
+                    Width="35"
+                    Height="35"
+                    Margin="4,0,0,0"
+                    ToolTip.Tip="Add Tab"/>
+                    
             <!-- Notes Panel -->
             <Grid Classes="notesPanel"
                 Classes.initialized="{Binding HasInitialized}"

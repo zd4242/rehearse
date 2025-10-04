@@ -21,10 +21,10 @@
         </StackPanel>
 
         <!-- YT Url -->
-        <StackPanel Spacing="5">
+        <!-- <StackPanel Spacing="5">
             <TextBlock Text="Youtube URL:"/>
             <TextBox Text="{Binding YoutubeUrl}"/>
-        </StackPanel>
+        </StackPanel> -->
 
         <!-- Tags -->
         <StackPanel Spacing="5">
