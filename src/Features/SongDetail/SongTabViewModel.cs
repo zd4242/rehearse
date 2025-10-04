@@ -9,7 +9,7 @@ namespace Rehearse.Features.SongDetail;
 public class SongTabViewModel : ReactiveObject
 {
     [Reactive] public required SongMedia Media { get; set; } 
-    [Reactive] public ViewModelBase? ViewModel { get; set; } // VideoPlayerVM or TablatureDisplayVM
+    [Reactive] public ViewModelBase? ViewModel { get; set; }
     [Reactive] public string Title { get; set; } = string.Empty;
     [Reactive] public bool IsHomeTab { get; set; }
 

@@ -3,6 +3,7 @@ using System.IO;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.Json;
+using Rehearse.Enums;
 using Rehearse.Models;
 using Rehearse.Models.Archived;
 using Rehearse.Models.Media;
@@ -23,7 +24,7 @@ public class JsonSongDataService : ISongDataService
     private readonly ILoggingService _loggingService;
     private readonly IBackupService _backupService;
     private List<Song> _cachedSongs = [];
-    private readonly object _lock = new();
+    private readonly object _songCacheLock = new();
 
     public IObservable<IReadOnlyList<Song>> SongsUpdated => _songsUpdatedSubject.AsObservable();
 
@@ -83,39 +84,42 @@ public class JsonSongDataService : ISongDataService
         }
     }
 
-    private async Task<(int version, bool needsMigration)> LoadAndMigrateSongsFromFile()
+    private async Task<(SongVersion version, bool needsMigration)> LoadAndMigrateSongsFromFile()
     {
-        using var stream = File.OpenRead(_filePath);
+        await using var stream = File.OpenRead(_filePath);
         using var doc = await JsonDocument.ParseAsync(stream);
 
         var version = DetermineVersion(doc);
-        _loggingService.Debug($"SONG DATA version {version}");
 
         stream.Position = 0;
 
-        if (version == 1)
+        switch (version)
         {
-            _cachedSongs = await LoadV1Format(stream, doc);
-            return (version, true);
-        }
-        else if (version == 2)
-        {
-            var data = await JsonSerializer.DeserializeAsync<SongData>(stream, _jsonOptions);
-            _cachedSongs = data?.Songs ?? [];
-            return (version, false);
-        }
+            case SongVersion.V1:
+                _cachedSongs = await LoadV1Format(stream, doc);
+                return (version, true);
 
-        throw new NotSupportedException($"Unsupported data format version: {version}");
+            case SongVersion.V2:
+                var data = await JsonSerializer.DeserializeAsync<SongData>(stream, _jsonOptions);
+                _cachedSongs = data?.Songs ?? [];
+                return (version, false);
+
+            default:
+                throw new NotSupportedException($"Unsupported data format version: {version}");
+        }
     }
 
-    private static int DetermineVersion(JsonDocument doc)
+    private static SongVersion DetermineVersion(JsonDocument doc)
     {
-        if (doc.RootElement.ValueKind == JsonValueKind.Object &&
-            doc.RootElement.TryGetProperty(nameof(SongData.Version), out var versionProp))
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty(nameof(SongData.Version), out var versionProp)
+            && versionProp.TryGetInt32(out var versionInt)
+            && Enum.IsDefined(typeof(SongVersion), versionInt))
         {
-            return versionProp.GetInt32();
+            return (SongVersion)versionInt;
         }
-        return 1; // Old format
+
+        return SongVersion.V1; // original unversioned format
     }
 
     private async Task<List<Song>> LoadV1Format(Stream stream, JsonDocument doc)
@@ -168,7 +172,7 @@ public class JsonSongDataService : ISongDataService
     {
         try
         {
-            lock (_lock)
+            lock (_songCacheLock)
             {
                 var existingSong = _cachedSongs.FirstOrDefault(s => s.Id == song.Id);
                 if (existingSong != null)
@@ -200,7 +204,7 @@ public class JsonSongDataService : ISongDataService
 
     public async Task DeleteSongAsync(Song song)
     {
-        lock (_lock)
+        lock (_songCacheLock)
         {
             _cachedSongs.RemoveAll(s => s.Id == song.Id);
         }
@@ -220,7 +224,7 @@ public class JsonSongDataService : ISongDataService
         try
         {
             List<Song> songsToSave;
-            lock (_lock)
+            lock (_songCacheLock)
             {
                 songsToSave = [.. _cachedSongs];
             }
@@ -244,7 +248,7 @@ public class JsonSongDataService : ISongDataService
 
     private void NotifySongsUpdated()
     {
-        lock (_lock)
+        lock (_songCacheLock)
         {
             _songsUpdatedSubject.OnNext([.. _cachedSongs]);
         }

@@ -1,7 +1,9 @@
+using Rehearse.Enums;
+
 namespace Rehearse.Models.Archived;
 
 public class OldV1SongData
 {
-    public int Version { get; } = 1;
+    public SongVersion Version { get; } = SongVersion.V1;
     public List<OldV1Song> Songs { get; set; } = [];
 }

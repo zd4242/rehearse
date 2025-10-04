@@ -172,6 +172,7 @@ $RECYCLE.BIN/
 #################
 .vscode/*
 !.vscode/launch.json
+.editorconfig
 
 #################
 ## Cake
@@ -226,3 +227,6 @@ src/Browser/Avalonia.Browser/staticwebassets
 *repomix*.txt
 *repomix*.xml
 .repomix/
+
+FodyWeavers.xsd
+package-lock.json
