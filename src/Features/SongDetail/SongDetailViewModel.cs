@@ -11,12 +11,14 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Components.Modals.Confirmation;
 using Rehearse.Components.Modals.EditSong;
 using Rehearse.Core;
-using Rehearse.Features.TablatureDisplay;
-using Rehearse.Features.VideoPlayer;
+using Rehearse.Features.Tabs;
+using Rehearse.Features.Tabs.Home;
+using Rehearse.Features.Tabs.TablatureDisplay;
+using Rehearse.Features.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
-using static Rehearse.Features.TablatureDisplay.TablatureDisplayViewModel;
+using static Rehearse.Features.Tabs.TablatureDisplay.TablatureDisplayViewModel;
 
 namespace Rehearse.Features.SongDetail;
 
@@ -35,8 +37,6 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public SongTabViewModel? SelectedTab { get; set; }
     [Reactive] public bool IsHomeTabSelected { get; set; }
 
-    public ICommand? AddTabCommand { get; } // Called with TabType enum or similar
-
     public ICommand NavigateBackCommand { get; }
     public ICommand ToggleNotesCommand { get; }
     public ICommand SaveNotesCommand { get; }
@@ -52,7 +52,8 @@ public class SongDetailViewModel : ViewModelBase
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
     private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
-    private readonly Func<VideoPlayerViewModel> _videoPlayerVmFactory;
+    private readonly Func<YouTubeVideoPlayerViewModel> _videoPlayerVmFactory;
+    private readonly Func<IObserver<SongMedia>, HomeTabViewModel> _homeTabVmFactory;
     private Song? _currentSong;
 
     public SongDetailViewModel(
@@ -63,7 +64,8 @@ public class SongDetailViewModel : ViewModelBase
         IModalService modalService,
         ITagManagementService tagManagementService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
-        Func<VideoPlayerViewModel> videoPlayerVmFactory)
+        Func<YouTubeVideoPlayerViewModel> videoPlayerVmFactory,
+        Func<IObserver<SongMedia>, HomeTabViewModel> homeTabVmFactory)
     {
         _imageStorageService = imageStorageService;
         _songDataService = songDataService;
@@ -73,6 +75,7 @@ public class SongDetailViewModel : ViewModelBase
         _tagManagementService = tagManagementService;
         _tablatureDisplayVmFactory = tablatureDisplayVmFactory;
         _videoPlayerVmFactory = videoPlayerVmFactory;
+        _homeTabVmFactory = homeTabVmFactory;
 
         _navigateBackSubject = new Subject<Unit>();
         _navigateBackSubject.DisposeWith(Disposables);
@@ -101,25 +104,6 @@ public class SongDetailViewModel : ViewModelBase
             if (_currentSong != null)
                 _modalService.ShowModal(CreateEditSongViewModel(_currentSong));
         });
-
-        AddTabCommand = ReactiveCommand.Create(() =>
-        {
-            if (_currentSong == null)
-                return;
-
-            var tablatureMedia = new TablatureMedia { Title = "New Tablature", ImageIds = [] };
-            _currentSong.Media.Add(tablatureMedia);
-
-            var tabVm = CreateSongTabViewModelFromMedia(tablatureMedia);
-            if (tabVm != null)
-            {
-                SongTabViewModels.Add(tabVm);
-                SelectedTab = tabVm;
-            }
-
-            // Optionally save the song
-            _songDataService.SaveSongAsync(_currentSong);
-        });
     }
 
     public void LoadSong(Song song)
@@ -136,13 +120,30 @@ public class SongDetailViewModel : ViewModelBase
         DisposeSongTabViewModels();
         SongTabViewModels.Clear();
 
+        var addNewTabSubject = new Subject<SongMedia>().DisposeWith(Disposables);
+        addNewTabSubject.Subscribe(media =>
+        {
+            if ( _currentSong == null )
+                return;
+            
+            _currentSong.Media.Add(media);
+            var tabVm = CreateSongTabViewModelFromMedia(media);
+            if (tabVm != null)
+            {
+                SongTabViewModels.Add(tabVm);
+                SelectedTab = tabVm;
+            }
+            
+            _songDataService.SaveSongAsync(_currentSong);
+        }).DisposeWith(Disposables);
+        
         // Always add home tab
         var homeTab = new SongTabViewModel
         {
             Title = "Home",
             IsHomeTab = true,
-            Media = null!, // No underlying tab model
-            ViewModel = null
+            Media = null, // No underlying tab model for the home tab
+            ViewModel = _homeTabVmFactory(addNewTabSubject)
         };
         SongTabViewModels.Add(homeTab);
 
@@ -161,24 +162,6 @@ public class SongDetailViewModel : ViewModelBase
                 .Subscribe(async _ => await UpdateSongLastPracticed(song))
                 .DisposeWith(Disposables); // This timer gets cancelled when the user navigates back (and this VM is disposed)
     }
-
-    // private void AddTab(SongMedia media)
-    // {
-    //     if (media is YouTubeVideoMedia youTubeVideoMedia)
-    //     {
-
-    //     }
-    //     else if (media is TablatureMedia tablatureMedia)
-    //     {
-    //         // // Load any tablature images in the background
-    //         // Observable.Start(() =>
-    //         //         tablatureMedia.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png"))),
-    //         //         RxApp.TaskpoolScheduler)
-    //         //     .ObserveOn(RxApp.MainThreadScheduler)
-    //         //     .Subscribe(TablatureDisplayViewModel.LoadImages)
-    //         //     .DisposeWith(Disposables);
-    //     }
-    // }
 
     private SongTabViewModel? CreateSongTabViewModelFromMedia(SongMedia songMedia)
     {

@@ -4,11 +4,11 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Models.Media;
 
-namespace Rehearse.Features.SongDetail;
+namespace Rehearse.Features.Tabs;
 
 public class SongTabViewModel : ReactiveObject
 {
-    [Reactive] public required SongMedia Media { get; set; } 
+    [Reactive] public SongMedia? Media { get; set; } 
     [Reactive] public ViewModelBase? ViewModel { get; set; }
     [Reactive] public string Title { get; set; } = string.Empty;
     [Reactive] public bool IsHomeTab { get; set; }

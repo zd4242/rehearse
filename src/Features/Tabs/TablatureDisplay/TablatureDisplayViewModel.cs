@@ -8,7 +8,7 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Services.Contracts;
 
-namespace Rehearse.Features.TablatureDisplay;
+namespace Rehearse.Features.Tabs.TablatureDisplay;
 
 public class TablatureDisplayViewModel : ViewModelBase
 {

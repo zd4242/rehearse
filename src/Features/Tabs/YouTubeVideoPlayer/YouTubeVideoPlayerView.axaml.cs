@@ -1,16 +1,16 @@
 using Avalonia.Input;
 
-namespace Rehearse.Features.VideoPlayer;
+namespace Rehearse.Features.Tabs.YouTubeVideoPlayer;
 
-public partial class VideoPlayerView : UserControl
+public partial class YouTubeVideoPlayerView : UserControl
 {
-    public VideoPlayerView()
+    public YouTubeVideoPlayerView()
     {
         InitializeComponent();
 
         webView.WebViewInitialized += () =>
         {
-            if (DataContext is VideoPlayerViewModel vm)
+            if (DataContext is YouTubeVideoPlayerViewModel vm)
             {
                 vm.WebView = webView;
             }
@@ -19,7 +19,7 @@ public partial class VideoPlayerView : UserControl
 
     private void OnPlaybackRateWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is not VideoPlayerViewModel viewModel) 
+        if (DataContext is not YouTubeVideoPlayerViewModel viewModel) 
             return;
         
         switch (e.Delta.Y)
@@ -36,7 +36,7 @@ public partial class VideoPlayerView : UserControl
 
     private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is not VideoPlayerViewModel viewModel)
+        if (DataContext is not YouTubeVideoPlayerViewModel viewModel)
             return;
         
         switch (e.Delta.Y)

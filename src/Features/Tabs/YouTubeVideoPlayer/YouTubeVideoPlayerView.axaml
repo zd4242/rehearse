@@ -2,10 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:models="using:Rehearse.Models"
              xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
-             xmlns:videoPlayer="clr-namespace:Rehearse.Features.VideoPlayer"
+             xmlns:ytVideoPlayer="clr-namespace:Rehearse.Features.Tabs.YouTubeVideoPlayer"
              xmlns:converters="clr-namespace:Rehearse.Converters"
-             x:Class="Rehearse.Features.VideoPlayer.VideoPlayerView"
-             x:DataType="videoPlayer:VideoPlayerViewModel"
+             x:Class="Rehearse.Features.Tabs.YouTubeVideoPlayer.YouTubeVideoPlayerView"
+             x:DataType="ytVideoPlayer:YouTubeVideoPlayerViewModel"
              Focusable="True">
     <UserControl.Resources>
         <converters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
@@ -239,7 +239,7 @@
                                         <CheckBox Grid.Column="0"
                                                 Margin="0,0,5,0"
                                                 IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                                IsVisible="{Binding $parent[UserControl].((videoPlayer:VideoPlayerViewModel)DataContext).MultiLoopSectionModeActive}"
+                                                IsVisible="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).MultiLoopSectionModeActive}"
                                                 VerticalAlignment="Center"
                                                 Focusable="False"/>
 
@@ -248,7 +248,7 @@
 
                                         <!-- Col 2 & 3: Buttons (unchanged) -->
                                         <Button Grid.Column="2" Classes="HoverButton"
-                                                Command="{Binding $parent[UserControl].((videoPlayer:VideoPlayerViewModel)DataContext).EditLoopSectionNameCommand}"
+                                                Command="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).EditLoopSectionNameCommand}"
                                                 CommandParameter="{Binding}"
                                                 Height="24" Width="24"
                                                 Margin="0,0,2,0"
@@ -257,7 +257,7 @@
                                                     Width="12" Height="12"/>
                                         </Button>
                                         <Button Grid.Column="3" Classes="HoverButton"
-                                                Command="{Binding $parent[UserControl].((videoPlayer:VideoPlayerViewModel)DataContext).DeleteLoopSectionCommand}"
+                                                Command="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).DeleteLoopSectionCommand}"
                                                 CommandParameter="{Binding}"
                                                 Height="24" Width="24"
                                                 Margin="0,0,7,0"

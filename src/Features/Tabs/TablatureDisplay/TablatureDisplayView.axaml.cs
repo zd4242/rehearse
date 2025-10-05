@@ -1,4 +1,4 @@
-namespace Rehearse.Features.TablatureDisplay;
+namespace Rehearse.Features.Tabs.TablatureDisplay;
 
 public partial class TablatureDisplayView : UserControl
 {

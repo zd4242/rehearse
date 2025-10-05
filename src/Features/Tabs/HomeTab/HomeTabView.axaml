@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:home="clr-namespace:Rehearse.Features.Tabs.Home"
+             xmlns:media="clr-namespace:Rehearse.Models.Media"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="Rehearse.Features.Tabs.Home.HomeTabView"
+             x:DataType="home:HomeTabViewModel">
+    <StackPanel Orientation="Vertical" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Button Command="{Binding AddNewTabCommand}" CommandParameter="{x:Type media:TablatureMedia}" Content="Add New Tablature Display" />
+        <Button Command="{Binding AddNewTabCommand}" CommandParameter="{x:Type media:YouTubeVideoMedia}" Content="Add New YouTube Video" />
+    </StackPanel>
+</UserControl>

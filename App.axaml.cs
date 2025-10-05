@@ -8,8 +8,10 @@ using Rehearse.Components.Notifications;
 using Rehearse.Features.MainWindow;
 using Rehearse.Features.SongDetail;
 using Rehearse.Features.SongSelect;
-using Rehearse.Features.TablatureDisplay;
-using Rehearse.Features.VideoPlayer;
+using Rehearse.Features.Tabs.Home;
+using Rehearse.Features.Tabs.TablatureDisplay;
+using Rehearse.Features.Tabs.YouTubeVideoPlayer;
+using Rehearse.Models.Media;
 using Rehearse.Services;
 using Rehearse.Services.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
@@ -50,9 +52,11 @@ public partial class App : Application
         services.AddSingleton<NotificationOverlayViewModel>();
 
         services.AddTransient<TablatureDisplayViewModel>();
-        services.AddTransient<VideoPlayerViewModel>();
+        services.AddTransient<YouTubeVideoPlayerViewModel>();
         services.AddTransient<Func<TablatureDisplayViewModel>>(sp => sp.GetRequiredService<TablatureDisplayViewModel>);
-        services.AddTransient<Func<VideoPlayerViewModel>>(sp => sp.GetRequiredService<VideoPlayerViewModel>);
+        services.AddTransient<Func<YouTubeVideoPlayerViewModel>>(sp => sp.GetRequiredService<YouTubeVideoPlayerViewModel>);
+        services.AddTransient<HomeTabViewModel>();
+        services.AddTransient<Func<IObserver<SongMedia>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
 
         _serviceProvider = services.BuildServiceProvider();
     }

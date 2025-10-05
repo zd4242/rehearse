@@ -16,9 +16,9 @@ using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
 using WebViewControl;
 
-namespace Rehearse.Features.VideoPlayer;
+namespace Rehearse.Features.Tabs.YouTubeVideoPlayer;
 
-public class VideoPlayerViewModel : ViewModelBase
+public class YouTubeVideoPlayerViewModel : ViewModelBase
 {
     private const int _minLoopIntroTicks = 1;
     private const int _maxLoopIntroTicks = 8;
@@ -82,7 +82,7 @@ public class VideoPlayerViewModel : ViewModelBase
     public ReactiveCommand<LoopSection, Unit> EditLoopSectionNameCommand { get; private set; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; private set; }
 
-    public VideoPlayerViewModel(
+    public YouTubeVideoPlayerViewModel(
         IModalService modalService,
         ILoggingService loggingService,
         ISongDataService songDataService,
@@ -576,6 +576,6 @@ public class VideoPlayerViewModel : ViewModelBase
 
         _isDisposed = true;
         base.Dispose(disposing);
-        _loggingService.Debug("VideoPlayerViewModel disposed.");
+        _loggingService.Debug("YouTubeVideoPlayerViewModel disposed.");
     }
 }

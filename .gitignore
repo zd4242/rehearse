@@ -172,7 +172,6 @@ $RECYCLE.BIN/
 #################
 .vscode/*
 !.vscode/launch.json
-.editorconfig
 
 #################
 ## Cake
@@ -230,3 +229,4 @@ src/Browser/Avalonia.Browser/staticwebassets
 
 FodyWeavers.xsd
 package-lock.json
+.editorconfig
