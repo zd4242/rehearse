@@ -236,8 +236,6 @@ public class JsonSongDataService : ISongDataService
 
             using var stream = File.Create(_filePath);
             await JsonSerializer.SerializeAsync(stream, dataFile, _jsonOptions);
-
-            _loggingService.Debug("finish save");
         }
         catch (Exception ex)
         {

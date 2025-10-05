@@ -104,6 +104,20 @@ public class SongDetailViewModel : ViewModelBase
             if (_currentSong != null)
                 _modalService.ShowModal(CreateEditSongViewModel(_currentSong));
         });
+
+        // Manage the IsSelected state of tabs
+        this.WhenAnyValue(x => x.SelectedTab)
+            .Subscribe(selected =>
+            {
+                if (SongTabViewModels == null)
+                    return;
+                    
+                foreach (var tab in SongTabViewModels)
+                {
+                    tab.IsSelected = tab == selected;
+                }
+            })
+            .DisposeWith(Disposables);
     }
 
     public void LoadSong(Song song)
@@ -123,9 +137,9 @@ public class SongDetailViewModel : ViewModelBase
         var addNewTabSubject = new Subject<SongMedia>().DisposeWith(Disposables);
         addNewTabSubject.Subscribe(media =>
         {
-            if ( _currentSong == null )
+            if (_currentSong == null)
                 return;
-            
+
             _currentSong.Media.Add(media);
             var tabVm = CreateSongTabViewModelFromMedia(media);
             if (tabVm != null)
@@ -133,15 +147,14 @@ public class SongDetailViewModel : ViewModelBase
                 SongTabViewModels.Add(tabVm);
                 SelectedTab = tabVm;
             }
-            
+
             _songDataService.SaveSongAsync(_currentSong);
         }).DisposeWith(Disposables);
-        
+
         // Always add home tab
         var homeTab = new SongTabViewModel
         {
-            Title = "Home",
-            IsHomeTab = true,
+            Title = "+",
             Media = null, // No underlying tab model for the home tab
             ViewModel = _homeTabVmFactory(addNewTabSubject)
         };
@@ -155,7 +168,7 @@ public class SongDetailViewModel : ViewModelBase
                 SongTabViewModels.Add(tabVm);
         }
 
-        SelectedTab = homeTab;
+        SelectedTab = SongTabViewModels.Count > 1 ? SongTabViewModels[1] : homeTab;
 
         // Update the "Last Practiced" property after a delay
         Observable.Timer(TimeSpan.FromSeconds(_lastPracticedUpdateDelaySeconds), RxApp.TaskpoolScheduler)
@@ -193,7 +206,6 @@ public class SongDetailViewModel : ViewModelBase
             Media = songMedia,
             ViewModel = viewModel,
             Title = songMedia.Title,
-            IsHomeTab = false,
             CloseCommand = ReactiveCommand.Create(() => ConfirmAndCloseTab(songMedia))
         };
 
@@ -277,28 +289,6 @@ public class SongDetailViewModel : ViewModelBase
         song.LastPracticed = DateTime.Now;
         await _songDataService.SaveSongAsync(song, showSuccessNotification: false);
     }
-
-    // private async Task AddNewTab(TabType tabType)
-    // {
-    //     if (_currentSong == null) return;
-
-    //     SongTab newTab = tabType switch
-    //     {
-    //         TabType.YouTubeVideo => new YouTubeVideoTab { Id = Guid.NewGuid() },
-    //         TabType.Tablature => new TablatureTab { Id = Guid.NewGuid() },
-    //         _ => throw new ArgumentException("Unknown tab type")
-    //     };
-
-    //     _currentSong.SongTabs.Add(newTab);
-    //     await _songDataService.SaveSongAsync(_currentSong);
-
-    //     var tabVm = CreateSongTabViewModel(newTab);
-    //     if (tabVm != null)
-    //     {
-    //         SongTabViewModels.Add(tabVm);
-    //         SelectedTab = tabVm;
-    //     }
-    // }
 
     private void ConfirmAndCloseTab(SongMedia media)
     {

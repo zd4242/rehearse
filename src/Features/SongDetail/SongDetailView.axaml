@@ -33,6 +33,22 @@
             <Setter Property="Margin" Value="0,0,4,0"/>
         </Style>
 
+        <Style Selector="TabItem Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TabItem Button:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#22FFFFFF"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="TabItem Button PathIcon">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Opacity" Value="0.7"/>
+        </Style>
+
         <!-- Notes Panel Animation -->
         <Style Selector="Grid.notesPanel[Tag=true].initialized">
             <Style.Animations>
@@ -143,11 +159,18 @@
 
         <!-- Main Content Grid -->
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-            <TabControl ItemsSource="{Binding SongTabViewModels}"
+            <!-- <TabControl ItemsSource="{Binding SongTabViewModels}"
                         SelectedItem="{Binding SelectedTab}">
                 <TabControl.ItemTemplate>
                     <DataTemplate x:DataType="tabs:SongTabViewModel">
-                        <TextBlock Text="{Binding Title}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                            <Button Command="{Binding CloseCommand}"
+                                    IsVisible="{Binding IsClosable}"
+                                    ToolTip.Tip="Close Tab">
+                                <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
+                            </Button>
+                        </StackPanel>
                     </DataTemplate>
                 </TabControl.ItemTemplate>
                 
@@ -156,8 +179,42 @@
                         <ContentControl Content="{Binding ViewModel}" />
                     </DataTemplate>
                 </TabControl.ContentTemplate>
-            </TabControl>
+            </TabControl> -->
+
+             <DockPanel>
+                <TabStrip DockPanel.Dock="Top"
+                            ItemsSource="{Binding SongTabViewModels}"
+                            SelectedItem="{Binding SelectedTab}">
+                    <TabStrip.ItemTemplate>
+                        <DataTemplate x:DataType="tabs:SongTabViewModel">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                                <Button Command="{Binding CloseCommand}"
+                                        IsVisible="{Binding IsClosable}"
+                                        ToolTip.Tip="Close Tab">
+                                    <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
+                                </Button>
+                            </StackPanel>
+                        </DataTemplate>
+                    </TabStrip.ItemTemplate>
+                </TabStrip>
+                
+                <ItemsControl ItemsSource="{Binding SongTabViewModels}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Grid/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
                     
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="tabs:SongTabViewModel">
+                            <ContentControl Content="{Binding ViewModel}"
+                                            IsVisible="{Binding IsSelected}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+
             <!-- Notes Panel -->
             <Grid Classes="notesPanel"
                 Classes.initialized="{Binding HasInitialized}"

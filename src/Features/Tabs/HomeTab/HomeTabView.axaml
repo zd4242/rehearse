@@ -8,7 +8,7 @@
              x:Class="Rehearse.Features.Tabs.Home.HomeTabView"
              x:DataType="home:HomeTabViewModel">
     <StackPanel Orientation="Vertical" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Button Command="{Binding AddNewTabCommand}" CommandParameter="{x:Type media:TablatureMedia}" Content="Add New Tablature Display" />
-        <Button Command="{Binding AddNewTabCommand}" CommandParameter="{x:Type media:YouTubeVideoMedia}" Content="Add New YouTube Video" />
+        <Button Command="{Binding AddTablatureCommand}" Content="Add New Tablature Display" />
+        <Button Command="{Binding AddYouTubeVideoCommand}" Content="Add New YouTube Video" />
     </StackPanel>
 </UserControl>

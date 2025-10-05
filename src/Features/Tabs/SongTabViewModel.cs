@@ -11,7 +11,8 @@ public class SongTabViewModel : ReactiveObject
     [Reactive] public SongMedia? Media { get; set; } 
     [Reactive] public ViewModelBase? ViewModel { get; set; }
     [Reactive] public string Title { get; set; } = string.Empty;
-    [Reactive] public bool IsHomeTab { get; set; }
+    [Reactive] public bool IsSelected { get; set; }
 
     public ICommand? CloseCommand { get; set; }
+    public bool IsClosable => CloseCommand != null;
 }

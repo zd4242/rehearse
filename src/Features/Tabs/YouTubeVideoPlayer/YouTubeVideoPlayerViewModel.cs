@@ -37,8 +37,10 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
 
     [Reactive] public Song? Song { get; set; } // Need for saving
     [Reactive] public YouTubeVideoMedia? YoutubeVideoMedia { get; set; }
-    [Reactive] public string? YoutubeUrl { get; set; }
+    [Reactive] public string? VideoUrl { get; set; }
+    [Reactive] public string? InputUrl { get; set; }
     [Reactive] private string ParsedVideoId { get; set; } = string.Empty;
+    [Reactive] private bool HasInitializedPlayer { get; set; }
 
     [Reactive] public ObservableCollection<LoopSection> SelectedLoopSections { get; set; } = [];
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
@@ -79,6 +81,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     public ICommand SetLoopEndCommand { get; private set; }
     public ICommand AddNewLoopSectionCommand { get; private set; }
     public ICommand RestartLoopCommand { get; private set; }
+    public ICommand SaveUrlCommand { get; private set; }
     public ReactiveCommand<LoopSection, Unit> EditLoopSectionNameCommand { get; private set; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; private set; }
 
@@ -94,6 +97,8 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         _songDataService = songDataService;
         _notificationService = notificationService;
         _audioPlaybackService = audioPlaybackService;
+
+        SaveUrlCommand = ReactiveCommand.CreateFromTask(SaveUrlAsync);
 
         PlayPauseVideoCommand = ReactiveCommand.Create(() =>
         {
@@ -162,13 +167,14 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             .BindTo(this, vm => vm.ModalOpen)
             .DisposeWith(Disposables);
 
-        // When WebView is set AND we have a ParsedVideoId AND CurrentState is Loading, initialize the player
-        this.WhenAnyValue(x => x.WebView, x => x.ParsedVideoId, x => x.CurrentState)
-            .Where(tuple => tuple.Item1 != null && // WebView is set
-                            !string.IsNullOrWhiteSpace(tuple.Item2) && // ParsedVideoId is valid
-                            tuple.Item3 == VideoPlayerDisplayState.Loading) // CurrentState is Loading
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(tuple => InitializePlayerInstance(tuple.Item1!, tuple.Item2!)) // Pass WebView and VideoId
+        // When WebView is set OR ParsedVideoId changes, re-initialize the player
+        this.WhenAnyValue(x => x.WebView, x => x.ParsedVideoId)
+            .DistinctUntilChanged()
+            .Where(tuple => tuple.Item1 != null 
+                            && !string.IsNullOrWhiteSpace(tuple.Item2)
+                            && !HasInitializedPlayer)
+            .Throttle(TimeSpan.FromMilliseconds(100), RxApp.MainThreadScheduler)
+            .Subscribe(tuple => InitializePlayerInstance(tuple.Item1!, tuple.Item2!))
             .DisposeWith(Disposables);
 
         // Update LoopSections when VideoMedia changes
@@ -189,16 +195,16 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             })
             .DisposeWith(Disposables);
 
-        // Bind to VideoMedia's YoutubeUrl
+        // Bind to VideoMedia's video URL
         this.WhenAnyValue(x => x.YoutubeVideoMedia)
              .Select(tab => tab == null ? Observable.Return<string?>(null) : tab.WhenAnyValue(t => t.YouTubeUrl))
              .Switch()
              .ObserveOn(RxApp.MainThreadScheduler)
-             .BindTo(this, vm => vm.YoutubeUrl)
+             .BindTo(this, vm => vm.VideoUrl)
              .DisposeWith(Disposables);
 
         // When VideoUrl changes, parse it and update state
-        this.WhenAnyValue(x => x.YoutubeUrl)
+        this.WhenAnyValue(x => x.VideoUrl)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(HandleYoutubeUrlChange)
             .DisposeWith(Disposables);
@@ -317,14 +323,25 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
 
     private void HandleYoutubeUrlChange(string? url)
     {
-        // Stop and clear previous player/state if any
-        if (YoutubePlayerController != null)
+        // Only reset if the URL actually changed to a different video
+        var newVideoId = string.IsNullOrWhiteSpace(url) ? string.Empty : GetYoutubeVideoId(url);
+
+        if (newVideoId == ParsedVideoId && HasInitializedPlayer)
+        {
+            // Same video, keep the existing player
+            return;
+        }
+
+        // Only stop and clear if we're actually changing videos
+        if (YoutubePlayerController != null && newVideoId != ParsedVideoId)
         {
             YoutubePlayerController.StopVideo();
             YoutubePlayerController = null;
+            HasInitializedPlayer = false;
         }
 
-        ParsedVideoId = string.Empty; // Reset parsed video ID
+        InputUrl = url;
+        ParsedVideoId = string.Empty;
 
         if (string.IsNullOrWhiteSpace(url))
         {
@@ -340,22 +357,18 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         else
         {
             ParsedVideoId = videoId;
-            CurrentState = VideoPlayerDisplayState.Loading;
+            if (!HasInitializedPlayer)
+            {
+                CurrentState = VideoPlayerDisplayState.Loading;
+            }
         }
     }
 
-    private void InitializePlayerInstance(WebView webView, string videoId) // videoId is ParsedVideoId
+    private void InitializePlayerInstance(WebView webView, string videoId)
     {
-        if (_isInitializing || YoutubePlayerController != null)
+        if (_isInitializing || HasInitializedPlayer) // Add the second condition
         {
-            _loggingService.Debug($"VideoPlayerVM: InitializePlayerInstance skipped (already initializing or controller exists).");
-            return;
-        }
-
-        // Defensive check, should be guaranteed by the observable's filter
-        if (CurrentState != VideoPlayerDisplayState.Loading)
-        {
-            _loggingService.Warning($"VideoPlayerVM: InitializePlayerInstance called but CurrentState is {CurrentState} (expected Loading). Aborting for VideoId '{videoId}'.");
+            _loggingService.Debug($"VideoPlayerVM: InitializePlayerInstance skipped.");
             return;
         }
 
@@ -363,14 +376,16 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
 
         try
         {
-            // videoId = "QEJpZjg8GuA"; 
+            YoutubePlayerController?.StopVideo();
             YoutubePlayerController = new YoutubePlayerController(webView, videoId, _loggingService);
+            HasInitializedPlayer = true;
         }
         catch (Exception ex)
         {
-            _loggingService.Error($"VideoPlayerVM: Failed to create YoutubePlayerController for VideoId '{videoId}'. Exception: {ex.Message}", ex);
+            _loggingService.Error($"VideoPlayerVM: Failed to create YoutubePlayerController. Exception: {ex.Message}", ex);
             YoutubePlayerController = null;
             CurrentState = VideoPlayerDisplayState.Error;
+            HasInitializedPlayer = false;
         }
         finally
         {
@@ -391,6 +406,18 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             return match.Groups[1].Value;
 
         return null;
+    }
+
+    private async Task SaveUrlAsync()
+    {
+        if (YoutubeVideoMedia != null && !string.IsNullOrWhiteSpace(InputUrl))
+        {
+            YoutubeVideoMedia.YouTubeUrl = InputUrl;
+            if (Song != null)
+            {
+                await _songDataService.SaveSongAsync(Song, false);
+            }
+        }
     }
 
     private async Task RestartLoopAsync()

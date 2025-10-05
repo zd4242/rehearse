@@ -8,7 +8,8 @@ namespace Rehearse.Features.Tabs.Home;
 
 public class HomeTabViewModel : ViewModelBase
 {
-    public ICommand AddNewTabCommand { get; }
+    public ICommand AddTablatureCommand { get; }
+    public ICommand AddYouTubeVideoCommand { get; }
     
     private readonly IObserver<SongMedia> _addNewTabObserver;
 
@@ -16,19 +17,17 @@ public class HomeTabViewModel : ViewModelBase
     {
         _addNewTabObserver = addNewTabObserver;
         
-        AddNewTabCommand = ReactiveCommand.Create<SongMedia>(media =>
-        {
-            _addNewTabObserver.OnNext(media);
-        });
+        AddTablatureCommand = ReactiveCommand.Create(AddTablature);
+        AddYouTubeVideoCommand = ReactiveCommand.Create(AddYouTubeVideo);
     }
 
-    public void AddTablature()
+    private void AddTablature()
     {
         var newMedia = new TablatureMedia { Title = "New Tablature", ImageIds = [] };
         _addNewTabObserver.OnNext(newMedia);
     }
 
-    public void AddYouTubeVideo()
+    private void AddYouTubeVideo()
     {
         var newMedia = new YouTubeVideoMedia() { Title = "New YouTube Video" };
         _addNewTabObserver.OnNext(newMedia);
