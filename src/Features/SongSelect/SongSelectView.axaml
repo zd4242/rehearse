@@ -168,6 +168,7 @@
                     </TextBox.InnerRightContent>
                 </TextBox>
 
+                <!-- Tags -->
                 <Button Content="Filter by Tag" Background="Transparent" Padding="8,4">
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard">
