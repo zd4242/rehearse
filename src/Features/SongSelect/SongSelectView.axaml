@@ -78,6 +78,24 @@
             <Setter Property="Background" Value="#40000000"/>
         </Style>
 
+        <Style Selector="RadioButton.no-bullet">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      Background="{TemplateBinding Background}"
+                                      Padding="{TemplateBinding Padding}"
+                                      CornerRadius="4"/>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="Padding" Value="8 6"/>
+        </Style>
+        <Style Selector="RadioButton.no-bullet:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#4d4d4d"/>
+        </Style>
+        <Style Selector="RadioButton.no-bullet:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="#5a5a5a"/>
+        </Style>
+
         <Style Selector="PathIcon.starIcon">
             <Setter Property="Foreground" Value="#808080"/>
         </Style>
@@ -131,15 +149,6 @@
                         VerticalAlignment="Center"
                         Margin="0,0,16,0">
 
-                <!-- Toggle View Button -->
-                <Button Command="{Binding ToggleViewCommand}"
-                        Margin="0,0,8,0"
-                        Background="Transparent">
-                    <PathIcon Data="{Binding ViewType, Converter={StaticResource ViewTypeToIconConverter}}"
-                            Width="16"
-                            Height="16"/>
-                </Button>
-
                 <!-- Search Box -->
                 <TextBox Name="{x:Static songSelect:SongSelectView.SearchBoxName}" 
                         Width="200"
@@ -168,44 +177,87 @@
                     </TextBox.InnerRightContent>
                 </TextBox>
 
-                <!-- Tags -->
-                <Button Content="Filter by Tag" Background="Transparent" Padding="8,4">
+                <!-- Filter and Sort Menu -->
+                <Button Background="Transparent" Padding="8,4">
                     <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard">
-                            <Border MaxHeight="300" MinWidth="200" Background="#333" Padding="5">
-                                <ScrollViewer>
-                                    <ItemsControl ItemsSource="{Binding TagFilterOptions}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="components1:TagFilterItemViewModel"> <!-- Ensure vm namespace points to where TagFilterItemViewModel is defined -->
-                                                <CheckBox Content="{Binding Name}"
-                                                          IsChecked="{Binding IsSelected}"
-                                                          Margin="5"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
+                        <Flyout Placement="BottomEdgeAlignedRight" ShowMode="Standard">
+                            <Border Background="Transparent" Padding="3" CornerRadius="4" MinWidth="200">
+                                <StackPanel Spacing="10">
+                                    
+                                    <!-- View Options, grid vs list -->
+                                    <TextBlock Text="View As" FontWeight="SemiBold" FontSize="14"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+                                        <RadioButton GroupName="ViewType" Classes="no-bullet"
+                                                     Command="{Binding ToggleViewCommand}"
+                                                     IsChecked="{Binding ViewType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static enums:SongViewType.Grid}}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="M3,3V11H11V3H3M9,9H5V5H9V9M3,13V21H11V13H3M9,19H5V15H9V19M13,3V11H21V3H13M19,9H15V5H19V9M13,13V21H21V13H13M19,19H15V15H19V19Z"/>
+                                                <TextBlock Text="Grid" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="ViewType" Classes="no-bullet"
+                                                     Command="{Binding ToggleViewCommand}"
+                                                     IsChecked="{Binding ViewType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static enums:SongViewType.Details}}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="M3,4H21V6H3V4M3,11H21V13H3V11M3,18H21V20H3V18Z"/>
+                                                <TextBlock Text="List" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </StackPanel>
+                                    
+                                    <Separator Margin="0,2"/>
+
+                                    <!-- Sort Options -->
+                                    <TextBlock Text="Sort By" FontWeight="SemiBold" FontSize="14"/>
+                                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                        <ComboBox Grid.Column="0"
+                                                  ItemsSource="{Binding SortOptions}"
+                                                  SelectedItem="{Binding SelectedSortOption}"
+                                                  HorizontalAlignment="Stretch">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Converter={StaticResource SortOptionDisplayConverter}}"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+
+                                        <Button Grid.Column="1" 
+                                                Command="{Binding ToggleSortOrderCommand}"
+                                                Background="Transparent"
+                                                VerticalAlignment="Center"
+                                                Margin="8,0,0,0">
+                                            <PathIcon Data="{Binding SortDescending, Converter={StaticResource SortDirectionIconConverter}}"
+                                                Width="16"
+                                                Height="16"/>
+                                        </Button>
+                                    </Grid>
+                                    
+                                    <Separator Margin="0,2"/>
+
+                                    <!-- Tag Filters -->
+                                    <TextBlock Text="Filter by Tag" FontWeight="SemiBold" FontSize="14"/>
+                                    <Border MaxHeight="200" Background="#4a4a4a" CornerRadius="4">
+                                        <ScrollViewer>
+                                            <ItemsControl ItemsSource="{Binding TagFilterOptions}" Margin="5">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="components1:TagFilterItemViewModel">
+                                                        <CheckBox Content="{Binding Name}"
+                                                                  IsChecked="{Binding IsSelected}"
+                                                                  Margin="2"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </Border>
+                                </StackPanel>
                             </Border>
                         </Flyout>
                     </Button.Flyout>
-                </Button>
-
-                <!-- Sort Options -->
-                <ComboBox ItemsSource="{Binding SortOptions}"
-                        SelectedItem="{Binding SelectedSortOption}"
-                        Width="130">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Converter={StaticResource SortOptionDisplayConverter}}"/>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-
-                <!-- Sort Direction Toggle -->
-                <Button Command="{Binding ToggleSortOrderCommand}"
-                        Background="Transparent">
-                    <PathIcon Data="{Binding SortDescending, Converter={StaticResource SortDirectionIconConverter}}"
-                        Width="16"
-                        Height="16"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="M14,12V19.88C14.04,20.18 13.94,20.5 13.71,20.71C13.32,21.1 12.69,21.1 12.3,20.71L10.29,18.7C10.06,18.47 9.96,18.16 10,17.87V12H9.97L4.21,4.62C3.87,4.19 3.95,3.56 4.38,3.22C4.57,3.08 4.78,3 5,3H19C19.22,3 19.43,3.08 19.62,3.22C20.05,3.56 20.13,4.19 19.79,4.62L14.03,12H14Z" 
+                                  Width="16" Height="16"/>
+                        <TextBlock Text="Filters" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </Button>
             </StackPanel>
 
@@ -361,7 +413,7 @@
                 </ItemsControl>
             </ScrollViewer>
 
-            <!-- Details View -->
+            <!-- List View -->
             <ListBox ItemsSource="{Binding FilteredSongs}"
                     Background="Transparent"
                     IsVisible="{Binding ViewType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static enums:SongViewType.Details}}"
