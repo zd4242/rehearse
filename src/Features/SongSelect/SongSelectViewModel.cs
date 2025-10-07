@@ -22,6 +22,7 @@ public class SongSelectViewModel : ViewModelBase
     [Reactive] public ObservableCollection<Song> FilteredSongs { get; set; } = [];
     [Reactive] public ObservableCollection<TagFilterItemViewModel> TagFilterOptions { get; set; } = [];
     [Reactive] public SongViewType ViewType { get; set; } = SongViewType.Grid;
+    [Reactive] public bool ShowFavoritedSongsFirst { get; internal set; } = true;
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -157,6 +158,11 @@ public class SongSelectViewModel : ViewModelBase
 
         // Load songs
         _ = LoadSongsAsync();
+
+        this.WhenAnyValue(x => x.ShowFavoritedSongsFirst)
+            .WhereNotNull()
+            .Subscribe(x => ApplySearchFilters())
+            .DisposeWith(Disposables);
     }
 
     private async Task LoadSongsAsync()
@@ -246,22 +252,42 @@ public class SongSelectViewModel : ViewModelBase
     {
         IOrderedEnumerable<Song> sortedQuery;
 
-        var initialQuery = list.OrderByDescending(s => s.IsFavorite);
-
-        sortedQuery = SelectedSortOption switch
+        if (ShowFavoritedSongsFirst)
         {
-            SongSortOption.Title => SortDescending
-                ? initialQuery.ThenByDescending(s => s.Title)
-                : initialQuery.ThenBy(s => s.Title),
+            var initialQuery = list.OrderByDescending(s => s.IsFavorite);
 
-            SongSortOption.Artist => SortDescending
-                ? initialQuery.ThenByDescending(s => s.Artist ?? string.Empty)
-                : initialQuery.ThenBy(s => s.Artist ?? string.Empty),
+            sortedQuery = SelectedSortOption switch
+            {
+                SongSortOption.Title => SortDescending
+                    ? initialQuery.ThenByDescending(s => s.Title)
+                    : initialQuery.ThenBy(s => s.Title),
 
-            SongSortOption.LastPracticed or _ => SortDescending
-                ? initialQuery.ThenByDescending(s => s.LastPracticed)
-                : initialQuery.ThenBy(s => s.LastPracticed)
-        };
+                SongSortOption.Artist => SortDescending
+                    ? initialQuery.ThenByDescending(s => s.Artist ?? string.Empty)
+                    : initialQuery.ThenBy(s => s.Artist ?? string.Empty),
+
+                SongSortOption.LastPracticed or _ => SortDescending
+                    ? initialQuery.ThenByDescending(s => s.LastPracticed)
+                    : initialQuery.ThenBy(s => s.LastPracticed)
+            };
+        }
+        else
+        {
+            sortedQuery = SelectedSortOption switch
+            {
+                SongSortOption.Title => SortDescending
+                    ? list.OrderByDescending(s => s.Title)
+                    : list.OrderBy(s => s.Title),
+
+                SongSortOption.Artist => SortDescending
+                    ? list.OrderByDescending(s => s.Artist ?? string.Empty)
+                    : list.OrderBy(s => s.Artist ?? string.Empty),
+
+                SongSortOption.LastPracticed or _ => SortDescending
+                    ? list.OrderByDescending(s => s.LastPracticed)
+                    : list.OrderBy(s => s.LastPracticed)
+            };
+        }
 
         var sortedList = sortedQuery.ToList();
         list.Clear();
