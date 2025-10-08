@@ -9,6 +9,7 @@
              Focusable="True">
     <UserControl.Resources>
         <converters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
+        <converters:TimeSpanPartConverter x:Key="TimeSpanPartConverter"/>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -316,16 +317,44 @@
                         <!-- Loop Start / End Buttons (acts on ActiveLoopSection) -->
                         <Grid ColumnDefinitions="Auto,Auto,Auto" HorizontalAlignment="Center" Margin="0,12,0,0">
                             <StackPanel Grid.Column="0" Orientation="Vertical" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding LoopingStartTime, StringFormat='{}( {0:m\\:ss} )'}"
-                                           Foreground="White" Padding="0,0,0,3" HorizontalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
+                                    <TextBlock Text="( " Foreground="White"/>
+                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}" Foreground="White"/>
+                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}" Foreground="White"/>
+                                    <TextBlock Text="." Foreground="White" FontSize="10" Margin="2,0,0,0">
+                                        <TextBlock.RenderTransform>
+                                            <TranslateTransform Y="1"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" Foreground="White" FontSize="10" Margin="1,0,0,0">
+                                        <TextBlock.RenderTransform>
+                                            <TranslateTransform Y="1"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                    <TextBlock Text=" )" Foreground="White"/>
+                                </StackPanel>
                                 <Button Command="{Binding SetLoopStartCommand}" Padding="10,5" Content="Start"/>
                             </StackPanel>
                             
                             <TextBlock Grid.Column="1" Text="—" Foreground="White" VerticalAlignment="Center" FontSize="16" Margin="15,0,15,25"/>
                             
                             <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding LoopingEndTime, StringFormat='{}( {0:m\\:ss} )'}"
-                                           Foreground="White" Padding="0,0,0,3" HorizontalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
+                                    <TextBlock Text="( " Foreground="White"/>
+                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}" Foreground="White"/>
+                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}" Foreground="White"/>
+                                    <TextBlock Text="." Foreground="White" FontSize="10" Margin="2,0,0,0">
+                                        <TextBlock.RenderTransform>
+                                            <TranslateTransform Y="1"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" Foreground="White" FontSize="10" Margin="1,0,0,0">
+                                        <TextBlock.RenderTransform>
+                                            <TranslateTransform Y="1"/>
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                    <TextBlock Text=" )" Foreground="White"/>
+                                </StackPanel>
                                 <Button Command="{Binding SetLoopEndCommand}" Padding="10,5" Content="End"/>
                             </StackPanel>
                         </Grid>
