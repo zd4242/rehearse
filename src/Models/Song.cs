@@ -17,7 +17,7 @@ public class Song : ReactiveObject
     [Reactive] public bool IsFavorite { get; set; }
     [Reactive] public ObservableCollection<SongMedia> Media { get; set; } = [];
 
-    public IList<string> Tags { get; set; } = [];
+    [Reactive] public ObservableCollection<string> Tags { get; set; } = [];
 
     public Song()
     {

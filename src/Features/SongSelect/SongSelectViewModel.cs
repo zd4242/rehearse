@@ -218,14 +218,13 @@ public class SongSelectViewModel : ViewModelBase
         {
             var search = SearchText.Trim().ToLower();
             songs = songs.Where(song =>
-                song.Title.ToLower().Contains(search) ||
+                song.Title.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
                 (song.Artist?.ToLower()?.Contains(search) ?? false));
         }
 
         var selectedFilterTags = TagFilterOptions
             .Where(tfo => tfo.IsSelected)
-            .Select(tfo => tfo.Name)
-            .ToList();
+            .Select(tfo => tfo.Name);
 
         if (selectedFilterTags.Any())
         {

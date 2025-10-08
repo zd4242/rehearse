@@ -23,8 +23,8 @@ public class TagManagementService : ITagManagementService, IDisposable
     {
         // 1. Prepare initial tags (sorted distinct default tags)
         var initialTags = _defaultTags
-            .Distinct(StringComparer.OrdinalIgnoreCase) // Ensure defaults are unique if they weren't
-            .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase) // And sorted
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
             .ToList()
             .AsReadOnly();
 

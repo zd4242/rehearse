@@ -263,7 +263,7 @@ public class JsonSongDataService : ISongDataService
             DateAdded = old.DateAdded,
             LastPracticed = old.LastPracticed,
             IsFavorite = old.IsFavorite,
-            Tags = old.Tags,
+            Tags = new ObservableCollection<string>(old.Tags),
             Media = new ObservableCollection<SongMedia>(CreateMediaFromOldV1Song(old))
         }).ToList();
     }
