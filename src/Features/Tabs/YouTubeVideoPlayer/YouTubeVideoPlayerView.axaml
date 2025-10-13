@@ -53,6 +53,7 @@
         </Style>
         <Style Selector="ListBoxItem:pointerover Button.HoverButton">
             <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Background" Value="#2A2A2A"/>
         </Style>
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="5,2,2,2"/>
@@ -77,6 +78,25 @@
                 </TransformGroup>
             </Setter>
         </Style>
+
+        <Style Selector="StackPanel.TimeDisplay TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="LetterSpacing" Value="1.8"/>
+        </Style>
+        <Style Selector="StackPanel.TimeDisplay TextBlock.Fractional">
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+
+        <Style Selector="StackPanel.TimeDisplay-Small TextBlock">
+            <Setter Property="Foreground" Value="LightGray"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="LetterSpacing" Value="1"/>
+        </Style>
+        <Style Selector="StackPanel.TimeDisplay-Small TextBlock.Fractional">
+            <Setter Property="FontSize" Value="10"/>
+        </Style>
+
     </UserControl.Styles>
 
     <UserControl.KeyBindings>
@@ -207,10 +227,10 @@
 
                 <Border Grid.Column="1" Classes="vertical-separator"/>
 
-                <!-- Center Column Loop Controls - REFACTORED SECTION -->
+                <!-- Center (+right) Column Loop Controls -->
                 <Grid Grid.Column="2" ColumnDefinitions="Auto,20,Auto" VerticalAlignment="Top" >
                     <!-- Column 0: ListBox for Loop Sections & Multi-Select Toggle -->
-                    <DockPanel Grid.Column="0" LastChildFill="True" MinWidth="220" MaxWidth="250">
+                    <DockPanel Grid.Column="0" LastChildFill="True" MinWidth="300" MaxWidth="350">
                         <!-- Header for ListBox: Title and Add Button -->
                         <Border DockPanel.Dock="Top" Padding="5,0,2,5">
                             <Grid ColumnDefinitions="*,Auto">
@@ -237,7 +257,7 @@
 
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:LoopSection">
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="28">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="28">
                                         <!-- Col 0: Checkbox for multi select mode -->
                                         <CheckBox Grid.Column="0"
                                                 Margin="0,0,5,0"
@@ -247,27 +267,71 @@
                                                 Focusable="False"/>
 
                                         <!-- Col 1: Name -->
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
 
-                                        <!-- Col 2 & 3: Buttons (unchanged) -->
-                                        <Button Grid.Column="2" Classes="HoverButton"
-                                                Command="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).EditLoopSectionNameCommand}"
-                                                CommandParameter="{Binding}"
-                                                Height="24" Width="24"
-                                                Margin="0,0,2,0"
-                                                ToolTip.Tip="Edit Name">
-                                            <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" 
-                                                    Width="12" Height="12"/>
-                                        </Button>
-                                        <Button Grid.Column="3" Classes="HoverButton"
-                                                Command="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).DeleteLoopSectionCommand}"
-                                                CommandParameter="{Binding}"
-                                                Height="24" Width="24"
-                                                Margin="0,0,7,0"
-                                                ToolTip.Tip="Delete Loop">
-                                            <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
-                                                    Width="12" Height="12"/>
-                                        </Button>
+                                        <!-- Col 2: Time and Buttons overlay -->
+                                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                                            <!-- Time Display -->
+                                            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Classes="TimeDisplay TimeDisplay-Small">
+                                                <TextBlock Text="("/>
+                                                <!-- Start Time -->
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
+                                                    <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
+                                                    <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
+                                                        <TextBlock.RenderTransform>
+                                                            <TranslateTransform Y="1"/>
+                                                        </TextBlock.RenderTransform>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" 
+                                                               Classes="Fractional" Margin="0,0,0,0">
+                                                        <TextBlock.RenderTransform>
+                                                            <TranslateTransform Y="1"/>
+                                                        </TextBlock.RenderTransform>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <TextBlock Text="-" VerticalAlignment="Center"/>
+                                                <!-- End Time -->
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
+                                                    <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
+                                                    <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
+                                                        <TextBlock.RenderTransform>
+                                                            <TranslateTransform Y="1"/>
+                                                        </TextBlock.RenderTransform>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" 
+                                                               Classes="Fractional" Margin="0,0,0,0">
+                                                        <TextBlock.RenderTransform>
+                                                            <TranslateTransform Y="1"/>
+                                                        </TextBlock.RenderTransform>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <TextBlock Text=")"/>
+                                            </StackPanel>
+                        
+                                            <!-- Buttons -->
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <Button Classes="HoverButton"
+                                                        Command="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).EditLoopSectionNameCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Height="24" Width="24"
+                                                        Margin="0,0,2,0"
+                                                        ToolTip.Tip="Edit Name">
+                                                    <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" 
+                                                            Width="12" Height="12"/>
+                                                </Button>
+                                                <Button Classes="HoverButton"
+                                                        Command="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).DeleteLoopSectionCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Height="24" Width="24"
+                                                        Margin="0,0,7,0"
+                                                        ToolTip.Tip="Delete Loop">
+                                                    <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
+                                                            Width="12" Height="12"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -317,21 +381,22 @@
                         <!-- Loop Start / End Buttons (acts on ActiveLoopSection) -->
                         <Grid ColumnDefinitions="Auto,Auto,Auto" HorizontalAlignment="Center" Margin="0,12,0,0">
                             <StackPanel Grid.Column="0" Orientation="Vertical" HorizontalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
-                                    <TextBlock Text="( " Foreground="White"/>
-                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}" Foreground="White"/>
-                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}" Foreground="White"/>
-                                    <TextBlock Text="." Foreground="White" FontSize="10" Margin="2,0,0,0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3" Classes="TimeDisplay">
+                                    <TextBlock Text="("/>
+                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
+                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
+                                    <TextBlock Text="." Classes="Fractional">
                                         <TextBlock.RenderTransform>
                                             <TranslateTransform Y="1"/>
                                         </TextBlock.RenderTransform>
                                     </TextBlock>
-                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" Foreground="White" FontSize="10" Margin="1,0,0,0">
+                                    <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}"
+                                               Classes="Fractional" Margin="1,0,0,0">
                                         <TextBlock.RenderTransform>
                                             <TranslateTransform Y="1"/>
                                         </TextBlock.RenderTransform>
                                     </TextBlock>
-                                    <TextBlock Text=" )" Foreground="White"/>
+                                    <TextBlock Text=")"/>
                                 </StackPanel>
                                 <Button Command="{Binding SetLoopStartCommand}" Padding="10,5" Content="Start"/>
                             </StackPanel>
@@ -339,21 +404,22 @@
                             <TextBlock Grid.Column="1" Text="—" Foreground="White" VerticalAlignment="Center" FontSize="16" Margin="15,0,15,25"/>
                             
                             <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
-                                    <TextBlock Text="( " Foreground="White"/>
-                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}" Foreground="White"/>
-                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}" Foreground="White"/>
-                                    <TextBlock Text="." Foreground="White" FontSize="10" Margin="2,0,0,0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3" Classes="TimeDisplay">
+                                    <TextBlock Text="("/>
+                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
+                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
+                                    <TextBlock Text="." Classes="Fractional">
                                         <TextBlock.RenderTransform>
                                             <TranslateTransform Y="1"/>
                                         </TextBlock.RenderTransform>
                                     </TextBlock>
-                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" Foreground="White" FontSize="10" Margin="1,0,0,0">
+                                    <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" 
+                                               Classes="Fractional" Margin="1,0,0,0">
                                         <TextBlock.RenderTransform>
                                             <TranslateTransform Y="1"/>
                                         </TextBlock.RenderTransform>
                                     </TextBlock>
-                                    <TextBlock Text=" )" Foreground="White"/>
+                                    <TextBlock Text=")"/>
                                 </StackPanel>
                                 <Button Command="{Binding SetLoopEndCommand}" Padding="10,5" Content="End"/>
                             </StackPanel>
