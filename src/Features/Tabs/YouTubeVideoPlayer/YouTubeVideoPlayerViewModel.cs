@@ -170,7 +170,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         // When WebView is set OR ParsedVideoId changes, re-initialize the player
         this.WhenAnyValue(x => x.WebView, x => x.ParsedVideoId)
             .DistinctUntilChanged()
-            .Where(tuple => tuple.Item1 != null 
+            .Where(tuple => tuple.Item1 != null
                             && !string.IsNullOrWhiteSpace(tuple.Item2)
                             && !HasInitializedPlayer)
             .Throttle(TimeSpan.FromMilliseconds(100), RxApp.MainThreadScheduler)
@@ -462,6 +462,56 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         NumLoopIntroTicks = Math.Max(_minLoopIntroTicks, Math.Min(_maxLoopIntroTicks, NumLoopIntroTicks - amount));
     }
 
+    public async Task AdjustActiveLoopStartTime(double delta)
+    {
+        await AdjustActiveLoopTime(delta,
+            section => section.StartTime,
+            (section, time) => section.StartTime = time,
+            (section, clampedTime) => section.EndTime.HasValue
+                ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds)
+                : clampedTime);
+    }
+
+    public async Task AdjustActiveLoopEndTime(double delta)
+    {
+        await AdjustActiveLoopTime(delta,
+            section => section.EndTime,
+            (section, time) => section.EndTime = time,
+            (section, clampedTime) => section.StartTime.HasValue
+                ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds)
+                : clampedTime);
+    }
+
+    private async Task AdjustActiveLoopTime(
+        double delta,
+        Func<LoopSection, TimeSpan?> timeGetter,
+        Action<LoopSection, TimeSpan> timeSetter,
+        Func<LoopSection, double, double> boundaryConstraint)
+    {
+        if (SelectedLoopSections.Count != 1)
+            return;
+
+        var loopSection = SelectedLoopSections[0];
+        var currentTime = timeGetter(loopSection);
+
+        if (!currentTime.HasValue)
+            return;
+
+        var newTimeSeconds = currentTime.Value.TotalSeconds + delta;
+        var clampedTimeSeconds = Math.Max(0, Math.Min(newTimeSeconds, Duration.TotalSeconds));
+
+        // Apply boundary constraint (e.g., start < end)
+        clampedTimeSeconds = boundaryConstraint(loopSection, clampedTimeSeconds);
+
+        if (clampedTimeSeconds != currentTime.Value.TotalSeconds)
+        {
+            timeSetter(loopSection, TimeSpan.FromSeconds(clampedTimeSeconds));
+            UpdateLoopSectionTimings(SelectedLoopSections);
+            await SaveLoopSectionsAsync();
+        }
+    }
+
+
     private async Task AddNewLoopSectionAsync()
     {
         if (YoutubePlayerController != null)
@@ -488,9 +538,6 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
 
             try
             {
-                // Note: You'll need to pass the parent Song here
-                // This will require adding a Song reference or changing your architecture
-                // For now, this won't compile - see note below
                 await _songDataService.SaveSongAsync(Song, false);
             }
             catch (Exception ex)
@@ -552,14 +599,14 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         _modalService.ShowModal(confirmationVm);
     }
 
-    private void UpdateLoopSectionTimings(IEnumerable<LoopSection> loopSections)
+    private void UpdateLoopSectionTimings(IEnumerable<LoopSection> selectedLoopSections)
     {
-        if (loopSections != null && loopSections.Any())
+        if (selectedLoopSections != null && selectedLoopSections.Any())
         {
-            LoopingStartTime = loopSections.Min(s => s.StartTime);
-            LoopingEndTime = loopSections.Max(s => s.EndTime);
+            LoopingStartTime = selectedLoopSections.Min(s => s.StartTime);
+            LoopingEndTime = selectedLoopSections.Max(s => s.EndTime);
             LoopSectionTimesValid = LoopingStartTime != null && LoopingEndTime != null && LoopingStartTime < LoopingEndTime;
-            SingleActiveLoopSection = loopSections.Count() == 1;
+            SingleActiveLoopSection = selectedLoopSections.Count() == 1;
         }
         else
         {

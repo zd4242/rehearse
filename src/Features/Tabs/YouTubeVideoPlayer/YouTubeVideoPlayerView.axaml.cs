@@ -38,15 +38,49 @@ public partial class YouTubeVideoPlayerView : UserControl
     {
         if (DataContext is not YouTubeVideoPlayerViewModel viewModel)
             return;
-        
+
         switch (e.Delta.Y)
         {
             case > 0:
                 viewModel.IncreaseNumLoopIntroTicks();
                 break;
-            
+
             case < 0:
                 viewModel.DecreaseNumLoopIntroTicks();
+                break;
+        }
+    }
+
+    private async void OnActiveLoopStartTimeWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not YouTubeVideoPlayerViewModel viewModel)
+            return;
+        
+        switch (e.Delta.Y)
+        {
+            case > 0:
+                await viewModel.AdjustActiveLoopStartTime(.05);
+                break;
+            
+            case < 0:
+                await viewModel.AdjustActiveLoopStartTime(-.05);
+                break;
+        }
+    }
+
+    private async void OnActiveLoopEndTimeWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not YouTubeVideoPlayerViewModel viewModel)
+            return;
+
+        switch (e.Delta.Y)
+        {
+            case > 0:
+                await viewModel.AdjustActiveLoopEndTime(.05);
+                break;
+
+            case < 0:
+                await viewModel.AdjustActiveLoopEndTime(-.05);
                 break;
         }
     }

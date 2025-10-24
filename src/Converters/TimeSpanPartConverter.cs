@@ -16,7 +16,7 @@ public class TimeSpanPartConverter : IValueConverter
         {
             "Minutes" => ts.TotalSeconds >= 60 ? ts.ToString("m\\:") : string.Empty,
             "Seconds" => ts.TotalSeconds >= 60 ? ts.ToString("ss") : ((int)ts.TotalSeconds).ToString(),
-            "Fraction" => (ts.Milliseconds / 10).ToString(),
+            "Fraction" => (ts.Milliseconds / 10).ToString("D2"),
             _ => string.Empty
         };
     }
