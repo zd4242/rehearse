@@ -93,6 +93,7 @@
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="LetterSpacing" Value="1"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="StackPanel.TimeDisplay TextBlock.Fractional">
             <Setter Property="FontSize" Value="11"/>
@@ -102,6 +103,7 @@
             <Setter Property="Foreground" Value="LightGray"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="LetterSpacing" Value=".7"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="StackPanel.TimeDisplay-Small TextBlock.Fractional">
             <Setter Property="FontSize" Value="10"/>
@@ -288,7 +290,12 @@
                                         <!-- Col 2: Time and Buttons overlay -->
                                         <Grid Grid.Column="2" VerticalAlignment="Center">
                                             <!-- Time Display -->
-                                            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Classes="TimeDisplay TimeDisplay-Small">
+                                            <StackPanel Orientation="Horizontal" 
+                                                        Spacing="2" 
+                                                        VerticalAlignment="Center" 
+                                                        HorizontalAlignment="Right" 
+                                                        Classes="TimeDisplay TimeDisplay-Small"
+                                                        Margin="0,0,4,0">
                                                 <TextBlock Text="("/>
                                                 <!-- Start Time -->
                                                 <StackPanel Orientation="Horizontal">
