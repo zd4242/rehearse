@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -20,14 +18,15 @@ namespace Rehearse.Features.Tabs.YouTubeVideoPlayer;
 
 public class YouTubeVideoPlayerViewModel : ViewModelBase
 {
-    private const int _minLoopIntroTicks = 1;
-    private const int _maxLoopIntroTicks = 8;
 
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
     private readonly IAudioPlaybackService _audioPlaybackService;
+
+    public LoopingManager LoopManager { get; }
+
     private bool _loopingInProgress = false;
     private bool _isInitializing = false;
     private bool _isDisposed = false;
@@ -42,16 +41,6 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     [Reactive] private string ParsedVideoId { get; set; } = string.Empty;
     [Reactive] private bool HasInitializedPlayer { get; set; }
 
-    [Reactive] public ObservableCollection<LoopSection> SelectedLoopSections { get; set; } = [];
-    [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
-    [Reactive] public TimeSpan? LoopingStartTime { get; set; }
-    [Reactive] public TimeSpan? LoopingEndTime { get; set; }
-    [Reactive] private bool LoopSectionTimesValid { get; set; }
-    [Reactive] private bool SingleActiveLoopSection { get; set; }
-    [Reactive] public bool MultiLoopSectionModeActive { get; set; }
-    public SelectionMode CurrentLoopSectionSelectionMode =>
-        MultiLoopSectionModeActive ? SelectionMode.Multiple | SelectionMode.Toggle : SelectionMode.Single;
-
     [Reactive] public TimeSpan CurrentTime { get; private set; }
     [Reactive] public TimeSpan Duration { get; private set; }
     [Reactive] public string? PlayerState { get; private set; }
@@ -59,8 +48,6 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     [Reactive] public bool ModalOpen { get; private set; } = false;
     [Reactive] public bool IsPlaying { get; private set; }
     [Reactive] public bool LoopingActive { get; private set; }
-    [Reactive] public bool PlayLoopIntroTicks { get; internal set; }
-    [Reactive] public int NumLoopIntroTicks { get; set; } = 3;
     [Reactive] public double PlaybackRate { get; private set; } = 1.0;
 
     [Reactive] public VideoPlayerDisplayState CurrentState { get; private set; } = VideoPlayerDisplayState.Loading;
@@ -98,6 +85,8 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         _notificationService = notificationService;
         _audioPlaybackService = audioPlaybackService;
 
+        LoopManager = new LoopingManager();
+
         SaveUrlCommand = ReactiveCommand.CreateFromTask(SaveUrlAsync);
 
         PlayPauseVideoCommand = ReactiveCommand.Create(() =>
@@ -117,31 +106,32 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.IncreasePlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 
-        var canSetLoopTimes = this.WhenAnyValue(x => x.SingleActiveLoopSection, x => x.LoopingStartTime, x => x.LoopingEndTime)
-                                .Select(tuple => tuple is { Item1: true, Item2: not null, Item3: not null })
-                                .ObserveOn(RxApp.MainThreadScheduler);
+        var canSetLoopTimes = this.WhenAnyValue(
+                x => x.LoopManager.SingleActiveLoopSection,
+                x => x.LoopManager.LoopingStartTime,
+                x => x.LoopManager.LoopingEndTime)
+            .Select(tuple => tuple is { Item1: true, Item2: not null, Item3: not null })
+            .ObserveOn(RxApp.MainThreadScheduler);
 
         SetLoopStartCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            if (SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
+            if (LoopManager.SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
             {
-                SelectedLoopSections[0].StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
-                UpdateLoopSectionTimings(SelectedLoopSections);
+                LoopManager.SelectedLoopSections[0].StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
                 await SaveLoopSectionsAsync();
             }
         }, canSetLoopTimes);
 
         SetLoopEndCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            if (SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
+            if (LoopManager.SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
             {
-                SelectedLoopSections[0].EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
-                UpdateLoopSectionTimings(SelectedLoopSections);
+                LoopManager.SelectedLoopSections[0].EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
                 await SaveLoopSectionsAsync();
             }
         }, canSetLoopTimes);
 
-        var anyLoopSectionSelected = this.WhenAnyValue(x => x.LoopSectionTimesValid)
+        var anyLoopSectionSelected = this.WhenAnyValue(x => x.LoopManager.LoopSectionTimesValid)
                                          .Select(isValid => isValid)
                                          .ObserveOn(RxApp.MainThreadScheduler);
 
@@ -184,13 +174,16 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             {
                 if (tab != null)
                 {
-                    LoopSections = tab.LoopSections;
-                    SelectedLoopSections = (LoopSections.Count > 0) ? [LoopSections.First()] : [];
+                    // Pass the collections to the manager
+                    LoopManager.LoopSections = tab.LoopSections;
+                    LoopManager.SelectedLoopSections = (tab.LoopSections.Count > 0)
+                        ? [tab.LoopSections.First()]
+                        : [];
                 }
                 else
                 {
-                    LoopSections.Clear();
-                    SelectedLoopSections = [];
+                    LoopManager.LoopSections.Clear();
+                    LoopManager.SelectedLoopSections = [];
                 }
             })
             .DisposeWith(Disposables);
@@ -209,7 +202,10 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             .Subscribe(HandleYoutubeUrlChange)
             .DisposeWith(Disposables);
 
-        this.WhenAnyValue(x => x.CurrentTime, x => x.LoopingActive, x => x.LoopingStartTime, x => x.LoopingEndTime)
+        this.WhenAnyValue(x => x.CurrentTime,
+                          x => x.LoopManager.LoopingActive,
+                          x => x.LoopManager.LoopingStartTime,
+                          x => x.LoopManager.LoopingEndTime)
             .Where(tuple => tuple.Item2 && tuple.Item3 != null && tuple.Item4 != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(async tuple =>
@@ -220,31 +216,6 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
                     await RestartLoopAsync();
                 }
             })
-            .DisposeWith(Disposables);
-
-        this.WhenAnyValue(x => x.MultiLoopSectionModeActive)
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(_ => this.RaisePropertyChanged(nameof(CurrentLoopSectionSelectionMode)))
-            .DisposeWith(Disposables);
-
-        // Bind to selected loop section changes
-        this.WhenAnyValue(x => x.SelectedLoopSections)
-            .Select(sections =>
-            {
-                if (sections == null)
-                {
-                    return Observable.Return(Enumerable.Empty<LoopSection>().ToList() as IReadOnlyList<LoopSection>);
-                }
-
-                return Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
-                        handler => sections.CollectionChanged += handler,
-                        handler => sections.CollectionChanged -= handler)
-                    .Select(_ => sections.ToList() as IReadOnlyList<LoopSection>)
-                    .StartWith(sections.ToList());
-            })
-            .Switch()
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(UpdateLoopSectionTimings)
             .DisposeWith(Disposables);
     }
 
@@ -426,13 +397,13 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         {
             return;
         }
-        else if (SelectedLoopSections.Count == 0)
+        else if (LoopManager.SelectedLoopSections.Count == 0)
         {
             _loggingService.Warning($"No active loop sections in {nameof(RestartLoopAsync)}.");
             return;
         }
 
-        var seekTime = SelectedLoopSections.Min(x => x.StartTime)?.TotalSeconds;
+        var seekTime = LoopManager.SelectedLoopSections.Min(x => x.StartTime)?.TotalSeconds;
         if (seekTime == null)
         {
             _loggingService.Warning($"null start time in {nameof(RestartLoopAsync)}.");
@@ -442,24 +413,14 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         _loopingInProgress = true;
 
         YoutubePlayerController?.SeekTo(seekTime.Value);
-        if (PlayLoopIntroTicks && NumLoopIntroTicks > 0)
+        if (LoopManager.PlayLoopIntroTicks && LoopManager.NumLoopIntroTicks > 0)
         {
             YoutubePlayerController?.PauseVideo();
-            await _audioPlaybackService.PlayMetronomeTicksAsync(NumLoopIntroTicks, 700);
+            await _audioPlaybackService.PlayMetronomeTicksAsync(LoopManager.NumLoopIntroTicks, 700);
             YoutubePlayerController?.PlayVideo();
         }
 
         _loopingInProgress = false;
-    }
-
-    public void IncreaseNumLoopIntroTicks(int amount = 1)
-    {
-        NumLoopIntroTicks = Math.Max(_minLoopIntroTicks, Math.Min(_maxLoopIntroTicks, NumLoopIntroTicks + amount));
-    }
-
-    public void DecreaseNumLoopIntroTicks(int amount = 1)
-    {
-        NumLoopIntroTicks = Math.Max(_minLoopIntroTicks, Math.Min(_maxLoopIntroTicks, NumLoopIntroTicks - amount));
     }
 
     public async Task AdjustActiveLoopStartTime(double delta)
@@ -488,10 +449,10 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         Action<LoopSection, TimeSpan> timeSetter,
         Func<LoopSection, double, double> boundaryConstraint)
     {
-        if (SelectedLoopSections.Count != 1)
+        if (LoopManager.SelectedLoopSections.Count != 1)
             return;
 
-        var loopSection = SelectedLoopSections[0];
+        var loopSection = LoopManager.SelectedLoopSections[0];
         var currentTime = timeGetter(loopSection);
 
         if (!currentTime.HasValue)
@@ -506,11 +467,9 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         if (clampedTimeSeconds != currentTime.Value.TotalSeconds)
         {
             timeSetter(loopSection, TimeSpan.FromSeconds(clampedTimeSeconds));
-            UpdateLoopSectionTimings(SelectedLoopSections);
             await SaveLoopSectionsAsync();
         }
     }
-
 
     private async Task AddNewLoopSectionAsync()
     {
@@ -519,13 +478,13 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             var currentTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
             var newSection = new LoopSection
             {
-                Name = $"Section {LoopSections.Count + 1}",
+                Name = $"Section {LoopManager.LoopSections.Count + 1}",
                 StartTime = currentTime,
                 EndTime = currentTime.Add(TimeSpan.FromSeconds(5)) // Default 5 second duration
             };
 
-            LoopSections.Add(newSection);
-            SelectedLoopSections = [newSection];
+            LoopManager.LoopSections.Add(newSection);
+            LoopManager.SelectedLoopSections = [newSection];
             await SaveLoopSectionsAsync();
         }
     }
@@ -534,7 +493,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     {
         if (YoutubeVideoMedia != null && Song != null)
         {
-            YoutubeVideoMedia.LoopSections = LoopSections;
+            YoutubeVideoMedia.LoopSections = LoopManager.LoopSections;
 
             try
             {
@@ -582,8 +541,8 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
                 {
                     try
                     {
-                        LoopSections.Remove(section);
-                        SelectedLoopSections.Remove(section);
+                        LoopManager.LoopSections.Remove(section);
+                        LoopManager.SelectedLoopSections.Remove(section);
 
                         await SaveLoopSectionsAsync();
                         _modalService.CloseModal();
@@ -597,24 +556,6 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         };
 
         _modalService.ShowModal(confirmationVm);
-    }
-
-    private void UpdateLoopSectionTimings(IEnumerable<LoopSection> selectedLoopSections)
-    {
-        if (selectedLoopSections != null && selectedLoopSections.Any())
-        {
-            LoopingStartTime = selectedLoopSections.Min(s => s.StartTime);
-            LoopingEndTime = selectedLoopSections.Max(s => s.EndTime);
-            LoopSectionTimesValid = LoopingStartTime != null && LoopingEndTime != null && LoopingStartTime < LoopingEndTime;
-            SingleActiveLoopSection = selectedLoopSections.Count() == 1;
-        }
-        else
-        {
-            LoopingStartTime = null;
-            LoopingEndTime = null;
-            LoopSectionTimesValid = false;
-            SingleActiveLoopSection = false;
-        }
     }
 
     protected override void Dispose(bool disposing)

@@ -262,9 +262,9 @@
                         </Border>
 
                         <!-- ListBox for Loop Sections -->
-                        <ListBox ItemsSource="{Binding LoopSections}"
-                                SelectedItems="{Binding SelectedLoopSections}"
-                                SelectionMode="{Binding CurrentLoopSectionSelectionMode}"
+                        <ListBox ItemsSource="{Binding LoopManager.LoopSections}"
+                                SelectedItems="{Binding LoopManager.SelectedLoopSections}"
+                                SelectionMode="{Binding LoopManager.CurrentLoopSectionSelectionMode}"
                                 Background="#2A2A2A"
                                 BorderThickness="1" BorderBrush="{StaticResource MediumGrayBrush}"
                                 CornerRadius="3"
@@ -278,7 +278,7 @@
                                         <CheckBox Grid.Column="0"
                                                 Margin="0,0,5,0"
                                                 IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                                IsVisible="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).MultiLoopSectionModeActive}"
+                                                IsVisible="{Binding $parent[UserControl].((ytVideoPlayer:YouTubeVideoPlayerViewModel)DataContext).LoopManager.MultiLoopSectionModeActive}"
                                                 VerticalAlignment="Center"
                                                 Focusable="False"/>
 
@@ -359,13 +359,12 @@
                     <!-- Column 2: Loop Toggles and Times -->
                     <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <ToggleSwitch OnContent="Looping Enabled"
-                                      OffContent="Looping Disabled"
-                                      IsChecked="{Binding LoopingActive}"
-                                      Command="{Binding ToggleLoopCommand}"
-                                      HorizontalAlignment="Stretch" 
-                                      HorizontalContentAlignment="Left"/>
+                                    OffContent="Looping Disabled"
+                                    IsChecked="{Binding LoopManager.LoopingActive}"
+                                    HorizontalAlignment="Stretch" 
+                                    HorizontalContentAlignment="Left"/>
 
-                        <CheckBox IsChecked="{Binding PlayLoopIntroTicks}"
+                        <CheckBox IsChecked="{Binding LoopManager.PlayLoopIntroTicks}"
                                   HorizontalAlignment="Left"
                                   Margin="17,0,0,0" 
                                   VerticalContentAlignment="Center">
@@ -375,7 +374,7 @@
                                     <Border Classes="InteractiveBorder" Padding="6,3"
                                             PointerWheelChanged="OnNumLoopIntroTicksWheelChanged"
                                             ToolTip.Tip="Scroll to change number of ticks">
-                                        <TextBlock Text="{Binding NumLoopIntroTicks}" VerticalAlignment="Center" Foreground="White"/>
+                                        <TextBlock Text="{Binding LoopManager.NumLoopIntroTicks}" VerticalAlignment="Center" Foreground="White"/>
                                     </Border>
                                     <TextBlock Text="Intro Ticks" VerticalAlignment="Center"/>
                                 </StackPanel>
@@ -384,7 +383,7 @@
                     
                         <!-- Multi-section mode toggle -->
                         <CheckBox Content="Multi-section mode"
-                                IsChecked="{Binding MultiLoopSectionModeActive}"
+                                IsChecked="{Binding LoopManager.MultiLoopSectionModeActive}"
                                 HorizontalAlignment="Left"
                                 Margin="17,0,0,0">
                             <CheckBox.ContentTemplate>
@@ -408,21 +407,19 @@
                                         PointerWheelChanged="OnActiveLoopStartTimeWheelChanged"
                                         ToolTip.Tip="Scroll to fine tune the loop section start time">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Classes="TimeDisplay">
-                                        <TextBlock Text="("/>
-                                        <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
-                                        <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
+                                        <TextBlock Text="{Binding LoopManager.LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
+                                        <TextBlock Text="{Binding LoopManager.LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
                                         <TextBlock Text="." Classes="Fractional">
                                             <TextBlock.RenderTransform>
                                                 <TranslateTransform Y="1"/>
                                             </TextBlock.RenderTransform>
                                         </TextBlock>
-                                        <TextBlock Text="{Binding LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}"
+                                        <TextBlock Text="{Binding LoopManager.LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}"
                                                 Classes="Fractional" Margin="1,0,0,0">
                                             <TextBlock.RenderTransform>
                                                 <TranslateTransform Y="1"/>
                                             </TextBlock.RenderTransform>
                                         </TextBlock>
-                                        <TextBlock Text=")"/>
                                     </StackPanel>
                                 </Border>
 
@@ -438,21 +435,19 @@
                                         PointerWheelChanged="OnActiveLoopEndTimeWheelChanged"
                                         ToolTip.Tip="Scroll to fine tune the loop section end time">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Classes="TimeDisplay">
-                                        <TextBlock Text="("/>
-                                        <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
-                                        <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
+                                        <TextBlock Text="{Binding LoopManager.LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
+                                        <TextBlock Text="{Binding LoopManager.LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
                                         <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
                                             <TextBlock.RenderTransform>
                                                 <TranslateTransform Y="1"/>
                                             </TextBlock.RenderTransform>
                                         </TextBlock>
-                                        <TextBlock Text="{Binding LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" 
+                                        <TextBlock Text="{Binding LoopManager.LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" 
                                                 Classes="Fractional" Margin="1,0,0,0">
                                             <TextBlock.RenderTransform>
                                                 <TranslateTransform Y="1"/>
                                             </TextBlock.RenderTransform>
                                         </TextBlock>
-                                        <TextBlock Text=")"/>
                                     </StackPanel>
                                 </Border>
 
