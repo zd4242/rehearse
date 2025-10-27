@@ -42,11 +42,11 @@ public partial class YouTubeVideoPlayerView : UserControl
         switch (e.Delta.Y)
         {
             case > 0:
-                viewModel.LoopManager.IncreaseNumLoopIntroTicks();
+                viewModel.LoopingManager.IncreaseNumLoopIntroTicks();
                 break;
 
             case < 0:
-                viewModel.LoopManager.DecreaseNumLoopIntroTicks();
+                viewModel.LoopingManager.DecreaseNumLoopIntroTicks();
                 break;
         }
     }

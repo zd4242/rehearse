@@ -25,7 +25,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     private readonly INotificationService _notificationService;
     private readonly IAudioPlaybackService _audioPlaybackService;
 
-    public LoopingManager LoopManager { get; }
+    public LoopingManager LoopingManager { get; }
 
     private bool _loopingInProgress = false;
     private bool _isInitializing = false;
@@ -85,7 +85,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         _notificationService = notificationService;
         _audioPlaybackService = audioPlaybackService;
 
-        LoopManager = new LoopingManager();
+        LoopingManager = new LoopingManager();
 
         SaveUrlCommand = ReactiveCommand.CreateFromTask(SaveUrlAsync);
 
@@ -107,31 +107,31 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => YoutubePlayerController?.DecreasePlaybackRate(0.1));
 
         var canSetLoopTimes = this.WhenAnyValue(
-                x => x.LoopManager.SingleActiveLoopSection,
-                x => x.LoopManager.LoopingStartTime,
-                x => x.LoopManager.LoopingEndTime)
+                x => x.LoopingManager.SingleActiveLoopSection,
+                x => x.LoopingManager.LoopingStartTime,
+                x => x.LoopingManager.LoopingEndTime)
             .Select(tuple => tuple is { Item1: true, Item2: not null, Item3: not null })
             .ObserveOn(RxApp.MainThreadScheduler);
 
         SetLoopStartCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            if (LoopManager.SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
+            if (LoopingManager.SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
             {
-                LoopManager.SelectedLoopSections[0].StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                LoopingManager.SelectedLoopSections[0].StartTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
                 await SaveLoopSectionsAsync();
             }
         }, canSetLoopTimes);
 
         SetLoopEndCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            if (LoopManager.SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
+            if (LoopingManager.SelectedLoopSections.Count == 1 && YoutubePlayerController != null)
             {
-                LoopManager.SelectedLoopSections[0].EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
+                LoopingManager.SelectedLoopSections[0].EndTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
                 await SaveLoopSectionsAsync();
             }
         }, canSetLoopTimes);
 
-        var anyLoopSectionSelected = this.WhenAnyValue(x => x.LoopManager.LoopSectionTimesValid)
+        var anyLoopSectionSelected = this.WhenAnyValue(x => x.LoopingManager.LoopSectionTimesValid)
                                          .Select(isValid => isValid)
                                          .ObserveOn(RxApp.MainThreadScheduler);
 
@@ -175,15 +175,15 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
                 if (tab != null)
                 {
                     // Pass the collections to the manager
-                    LoopManager.LoopSections = tab.LoopSections;
-                    LoopManager.SelectedLoopSections = (tab.LoopSections.Count > 0)
+                    LoopingManager.LoopSections = tab.LoopSections;
+                    LoopingManager.SelectedLoopSections = (tab.LoopSections.Count > 0)
                         ? [tab.LoopSections.First()]
                         : [];
                 }
                 else
                 {
-                    LoopManager.LoopSections.Clear();
-                    LoopManager.SelectedLoopSections = [];
+                    LoopingManager.LoopSections.Clear();
+                    LoopingManager.SelectedLoopSections = [];
                 }
             })
             .DisposeWith(Disposables);
@@ -203,9 +203,9 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.CurrentTime,
-                          x => x.LoopManager.LoopingActive,
-                          x => x.LoopManager.LoopingStartTime,
-                          x => x.LoopManager.LoopingEndTime)
+                          x => x.LoopingManager.LoopingActive,
+                          x => x.LoopingManager.LoopingStartTime,
+                          x => x.LoopingManager.LoopingEndTime)
             .Where(tuple => tuple.Item2 && tuple.Item3 != null && tuple.Item4 != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(async tuple =>
@@ -387,13 +387,13 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         {
             return;
         }
-        else if (LoopManager.SelectedLoopSections.Count == 0)
+        else if (LoopingManager.SelectedLoopSections.Count == 0)
         {
             _loggingService.Warning($"No active loop sections in {nameof(RestartLoopAsync)}.");
             return;
         }
 
-        var seekTime = LoopManager.SelectedLoopSections.Min(x => x.StartTime)?.TotalSeconds;
+        var seekTime = LoopingManager.SelectedLoopSections.Min(x => x.StartTime)?.TotalSeconds;
         if (seekTime == null)
         {
             _loggingService.Warning($"null start time in {nameof(RestartLoopAsync)}.");
@@ -403,10 +403,10 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         _loopingInProgress = true;
 
         YoutubePlayerController?.SeekTo(seekTime.Value);
-        if (LoopManager.PlayLoopIntroTicks && LoopManager.NumLoopIntroTicks > 0)
+        if (LoopingManager.PlayLoopIntroTicks && LoopingManager.NumLoopIntroTicks > 0)
         {
             YoutubePlayerController?.PauseVideo();
-            await _audioPlaybackService.PlayMetronomeTicksAsync(LoopManager.NumLoopIntroTicks, 700);
+            await _audioPlaybackService.PlayMetronomeTicksAsync(LoopingManager.NumLoopIntroTicks, 700);
             YoutubePlayerController?.PlayVideo();
         }
 
@@ -439,10 +439,10 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         Action<LoopSection, TimeSpan> timeSetter,
         Func<LoopSection, double, double> boundaryConstraint)
     {
-        if (LoopManager.SelectedLoopSections.Count != 1)
+        if (LoopingManager.SelectedLoopSections.Count != 1)
             return;
 
-        var loopSection = LoopManager.SelectedLoopSections[0];
+        var loopSection = LoopingManager.SelectedLoopSections[0];
         var currentTime = timeGetter(loopSection);
 
         if (!currentTime.HasValue)
@@ -468,13 +468,13 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             var currentTime = TimeSpan.FromSeconds(YoutubePlayerController.CurrentTime);
             var newSection = new LoopSection
             {
-                Name = $"Section {LoopManager.LoopSections.Count + 1}",
+                Name = $"Section {LoopingManager.LoopSections.Count + 1}",
                 StartTime = currentTime,
                 EndTime = currentTime.Add(TimeSpan.FromSeconds(5)) // Default 5 second duration
             };
 
-            LoopManager.LoopSections.Add(newSection);
-            LoopManager.SelectedLoopSections = [newSection];
+            LoopingManager.LoopSections.Add(newSection);
+            LoopingManager.SelectedLoopSections = [newSection];
             await SaveLoopSectionsAsync();
         }
     }
@@ -483,7 +483,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     {
         if (YoutubeVideoMedia != null && Song != null)
         {
-            YoutubeVideoMedia.LoopSections = LoopManager.LoopSections;
+            YoutubeVideoMedia.LoopSections = LoopingManager.LoopSections;
 
             try
             {
@@ -531,8 +531,8 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
                 {
                     try
                     {
-                        LoopManager.LoopSections.Remove(section);
-                        LoopManager.SelectedLoopSections.Remove(section);
+                        LoopingManager.LoopSections.Remove(section);
+                        LoopingManager.SelectedLoopSections.Remove(section);
 
                         await SaveLoopSectionsAsync();
                         _modalService.CloseModal();
