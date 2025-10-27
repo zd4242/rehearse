@@ -295,7 +295,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     private void HandleYoutubeUrlChange(string? url)
     {
         // Only reset if the URL actually changed to a different video
-        var newVideoId = string.IsNullOrWhiteSpace(url) ? string.Empty : GetYoutubeVideoId(url);
+        var newVideoId = GetYoutubeVideoId(url);
 
         if (newVideoId == ParsedVideoId && HasInitializedPlayer)
         {
@@ -303,8 +303,8 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             return;
         }
 
-        // Only stop and clear if we're actually changing videos
-        if (YoutubePlayerController != null && newVideoId != ParsedVideoId)
+        // Stop and clear the player if it's currently active
+        if (YoutubePlayerController != null)
         {
             YoutubePlayerController.StopVideo();
             YoutubePlayerController = null;
@@ -312,26 +312,16 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         }
 
         InputUrl = url;
-        ParsedVideoId = string.Empty;
 
-        if (string.IsNullOrWhiteSpace(url))
+        if (string.IsNullOrWhiteSpace(newVideoId))
         {
-            CurrentState = VideoPlayerDisplayState.InvalidUrl;
-            return;
-        }
-
-        var videoId = GetYoutubeVideoId(url);
-        if (string.IsNullOrWhiteSpace(videoId))
-        {
+            ParsedVideoId = string.Empty;
             CurrentState = VideoPlayerDisplayState.InvalidUrl;
         }
         else
         {
-            ParsedVideoId = videoId;
-            if (!HasInitializedPlayer)
-            {
-                CurrentState = VideoPlayerDisplayState.Loading;
-            }
+            ParsedVideoId = newVideoId;
+            CurrentState = VideoPlayerDisplayState.Loading;
         }
     }
 
