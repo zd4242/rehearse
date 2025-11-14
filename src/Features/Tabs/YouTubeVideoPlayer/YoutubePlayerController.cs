@@ -8,6 +8,7 @@ namespace Rehearse.Features.Tabs.YouTubeVideoPlayer;
 public class YoutubePlayerController : ReactiveObject
 {
     private const string _bridgeName = "bridge";
+    private const string _fakeOrigin = "https://youtube-player.local";
 
     private readonly ILoggingService _loggingService;
     private readonly string _videoId;
@@ -28,13 +29,23 @@ public class YoutubePlayerController : ReactiveObject
         // Register a bridge object between C# and .js
         _webView.RegisterJavascriptObject(_bridgeName, new JavascriptBridge(this, loggingService));
 
+        // Subscribe to the resource loading event
+        _webView.BeforeResourceLoad += OnBeforeResourceLoad;
+        _webView.ShowDeveloperTools();
+
+        // Load the content from our fake origin
+        _webView.LoadUrl(_fakeOrigin);
+
         // Wait a bit for the bridge to be ready before loading content
-        Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
+        // Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private void LoadContent()
+    private void OnBeforeResourceLoad(ResourceHandler resourceHandler)
     {
-        var htmlContent = $@"
+        // Check if the request is for our fake origin
+        if (resourceHandler.Url.StartsWith(_fakeOrigin))
+        {
+            var htmlContent = $@"
                 <!DOCTYPE html>
                 <html>
                 <head>
@@ -88,7 +99,7 @@ public class YoutubePlayerController : ReactiveObject
                                     'enablejsapi': 1,
                                     'rel': 0,
                                     'modestbranding': 1,
-                                    'origin': window.location.origin
+                                    'origin': '{_fakeOrigin}'
                                 }}
                             }});
                         }}
@@ -175,14 +186,8 @@ public class YoutubePlayerController : ReactiveObject
                 </body>
                 </html>";
 
-        try
-        {
-            // _webView.ShowDeveloperTools();
-            _webView.LoadHtml(htmlContent);
-        }
-        catch (Exception ex)
-        {
-            _loggingService.Error($"Error loading content: {ex}");
+            // Serve the HTML content for the fake URL request
+            resourceHandler.RespondWithText(htmlContent);
         }
     }
 
