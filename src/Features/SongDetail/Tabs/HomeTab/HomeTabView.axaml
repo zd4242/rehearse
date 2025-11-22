@@ -2,11 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:home="clr-namespace:Rehearse.Features.Tabs.Home"
+             xmlns:home="clr-namespace:Rehearse.Features.SongDetail.Tabs.Home"
              xmlns:media="clr-namespace:Rehearse.Models.Media"
+             xmlns:homeTab="clr-namespace:Rehearse.Features.SongDetail.Tabs.HomeTab"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="Rehearse.Features.Tabs.Home.HomeTabView"
-             x:DataType="home:HomeTabViewModel">
+             x:Class="Rehearse.Features.SongDetail.Tabs.HomeTab.HomeTabView"
+             x:DataType="homeTab:HomeTabViewModel">
     <StackPanel Orientation="Vertical" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Button Command="{Binding AddTablatureCommand}" Content="Add New Tablature Display" />
         <Button Command="{Binding AddYouTubeVideoCommand}" Content="Add New YouTube Video" />

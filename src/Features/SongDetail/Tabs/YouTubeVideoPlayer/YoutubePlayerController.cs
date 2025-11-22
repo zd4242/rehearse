@@ -3,7 +3,7 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Services.Contracts;
 using WebViewControl;
 
-namespace Rehearse.Features.Tabs.YouTubeVideoPlayer;
+namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 
 public class YoutubePlayerController : ReactiveObject
 {
@@ -200,9 +200,14 @@ public class YoutubePlayerController : ReactiveObject
     public void SkipForwards(double seconds) => SeekTo(CurrentTime + seconds);
     public void SkipBackwards(double seconds) => SeekTo(CurrentTime - seconds);
 
-    private void SetPlaybackRate(double rate) => ExecutePlayerCommand("setPlaybackRate", $"{rate}");
+    public void SetPlaybackRate(double rate)
+    {
+        rate = Math.Min(2.0, Math.Max(0.1, rate)); // Clamp between 0.1 and 2.0
+
+        ExecutePlayerCommand("setPlaybackRate", $"{rate}");
+    }
     public void IncreasePlaybackRate(double increment = 0.1) => SetPlaybackRate(PlaybackRate + increment);
-    public void DecreasePlaybackRate(double decrement = 0.1) => SetPlaybackRate(Math.Max(0.1, PlaybackRate - decrement));
+    public void DecreasePlaybackRate(double decrement = 0.1) => SetPlaybackRate(PlaybackRate - decrement);
 
     private void ExecutePlayerCommand(string functionName, string argsString = "")
     {

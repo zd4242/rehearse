@@ -78,4 +78,10 @@
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="src\Features\SongDetail\Tabs\HomeTab\HomeTabView.axaml" />
+    <AdditionalFiles Include="src\Features\SongDetail\Tabs\TablatureDisplay\TablatureDisplayView.axaml" />
+    <AdditionalFiles Include="src\Features\SongDetail\Tabs\YouTubeVideoPlayer\YouTubeVideoPlayerView.axaml" />
+  </ItemGroup>
 </Project>

@@ -1,9 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Rehearse.Features.Tabs.TablatureDisplay"
+             xmlns:vm="clr-namespace:Rehearse.Features.SongDetail.Tabs.TablatureDisplay"
              xmlns:converters="clr-namespace:Rehearse.Converters"
-             x:Class="Rehearse.Features.Tabs.TablatureDisplay.TablatureDisplayView"
-             x:DataType="vm:TablatureDisplayViewModel">
+             xmlns:tablatureDisplay="clr-namespace:Rehearse.Features.SongDetail.Tabs.TablatureDisplay"
+             x:Class="Rehearse.Features.SongDetail.Tabs.TablatureDisplay.TablatureDisplayView"
+             x:DataType="tablatureDisplay:TablatureDisplayViewModel">
 
     <UserControl.Resources>
         <converters:ImageManagementModeTextConverter x:Key="ImageManagementModeTextConverter"/>

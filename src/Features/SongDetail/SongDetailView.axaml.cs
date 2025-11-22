@@ -1,6 +1,6 @@
 using Avalonia.Input;
 using System.Reactive.Linq;
-using Rehearse.Features.Tabs.TablatureDisplay;
+using Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 
 namespace Rehearse.Features.SongDetail;
 

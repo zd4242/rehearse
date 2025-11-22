@@ -1,6 +1,6 @@
 using Rehearse.Services.Contracts;
 
-namespace Rehearse.Features.Tabs.YouTubeVideoPlayer;
+namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 
 public class JavascriptBridge(YoutubePlayerController controller, ILoggingService loggingService)
 {

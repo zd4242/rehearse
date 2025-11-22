@@ -4,7 +4,7 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Models.Media;
 
-namespace Rehearse.Features.Tabs;
+namespace Rehearse.Features.SongDetail.Tabs;
 
 public class SongTabViewModel : ReactiveObject
 {

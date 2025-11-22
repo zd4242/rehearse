@@ -12,14 +12,14 @@ using Rehearse.Components.Modals.Confirmation;
 using Rehearse.Components.Modals.EditSong;
 using Rehearse.Components.Modals.YouTubeDownload;
 using Rehearse.Core;
-using Rehearse.Features.Tabs;
-using Rehearse.Features.Tabs.Home;
-using Rehearse.Features.Tabs.TablatureDisplay;
-using Rehearse.Features.Tabs.YouTubeVideoPlayer;
+using Rehearse.Features.SongDetail.Tabs;
+using Rehearse.Features.SongDetail.Tabs.HomeTab;
+using Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
+using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
-using static Rehearse.Features.Tabs.TablatureDisplay.TablatureDisplayViewModel;
+using static Rehearse.Features.SongDetail.Tabs.TablatureDisplay.TablatureDisplayViewModel;
 
 namespace Rehearse.Features.SongDetail;
 

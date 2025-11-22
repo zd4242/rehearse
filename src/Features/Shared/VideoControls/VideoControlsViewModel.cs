@@ -1,0 +1,316 @@
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
+using Rehearse.Components.Modals.Confirmation;
+using Rehearse.Components.Modals.TextEdit;
+using Rehearse.Core;
+using Rehearse.Enums;
+using Rehearse.Features.SongDetail;
+using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
+using Rehearse.Models;
+using Rehearse.Services.Contracts;
+using System.Reactive;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
+
+namespace Rehearse.Features.Shared.VideoControls;
+
+public class VideoControlsViewModel : ViewModelBase
+{
+    private readonly IMediaPlayerAdapter _player;
+    private readonly IAudioPlaybackService _audioPlaybackService;
+    private readonly IModalService _modalService;
+    private readonly INotificationService _notificationService;
+    private readonly ILoggingService _loggingService;
+
+    // Injected from the parent so that it can save changes
+    private readonly Func<Task> _onSaveRequired;
+
+    public LoopingManager LoopingManager { get; }
+
+    // --- State observed from the Adapter ---
+    [ObservableAsProperty] public TimeSpan CurrentTime { get; }
+    [ObservableAsProperty] public TimeSpan Duration { get; }
+    [ObservableAsProperty] public bool IsPlaying { get; }
+    [ObservableAsProperty] public double PlaybackRate { get; }
+    // [ObservableAsProperty] public VideoPlayerDisplayState CurrentState { get; }
+    [ObservableAsProperty] public string StatusText { get; }
+    [ObservableAsProperty] public bool AreControlsEnabled { get; }
+
+    // --- Commands ---
+    public ReactiveCommand<Unit, Unit> PlayPauseCommand { get; }
+    public ReactiveCommand<Unit, Unit> SkipForwardCommand { get; }
+    public ReactiveCommand<Unit, Unit> SkipBackwardCommand { get; }
+    public ReactiveCommand<Unit, Unit> IncreasePlaybackRateCommand { get; }
+    public ReactiveCommand<Unit, Unit> DecreasePlaybackRateCommand { get; }
+
+    // Looping Commands
+    public ReactiveCommand<Unit, Unit> SetLoopStartCommand { get; }
+    public ReactiveCommand<Unit, Unit> SetLoopEndCommand { get; }
+    public ReactiveCommand<Unit, Unit> RestartLoopCommand { get; }
+    public ReactiveCommand<Unit, Unit> AddNewLoopSectionCommand { get; }
+    public ReactiveCommand<LoopSection, Unit> EditLoopSectionNameCommand { get; }
+    public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
+
+    private bool _loopingInProgress;
+
+    public VideoControlsViewModel(
+        IMediaPlayerAdapter player,
+        LoopingManager loopingManager,
+        IAudioPlaybackService audioPlaybackService,
+        IModalService modalService,
+        INotificationService notificationService,
+        ILoggingService loggingService,
+        Func<Task> onSaveRequired)
+    {
+        _player = player;
+        LoopingManager = loopingManager;
+        _audioPlaybackService = audioPlaybackService;
+        _modalService = modalService;
+        _notificationService = notificationService;
+        _loggingService = loggingService;
+        _onSaveRequired = onSaveRequired;
+
+        // 1. Bind Adapter Inputs to Properties
+        _player.CurrentTime
+            .ToPropertyEx(this, x => x.CurrentTime)
+            .DisposeWith(Disposables);
+
+        _player.Duration
+            .ToPropertyEx(this, x => x.Duration)
+            .DisposeWith(Disposables);
+
+        _player.IsPlaying
+            .ToPropertyEx(this, x => x.IsPlaying)
+            .DisposeWith(Disposables);
+
+        _player.PlaybackRate
+            .ToPropertyEx(this, x => x.PlaybackRate)
+            .DisposeWith(Disposables);
+
+        _player.IsReady
+            .ToPropertyEx(this, x => x.AreControlsEnabled)
+            .DisposeWith(Disposables);
+
+        _player.PlaybackStatusText
+            .ToPropertyEx(this, x => x.StatusText)
+            .DisposeWith(Disposables);
+
+        _player.CanControlPlayer
+            .ToPropertyEx(this, x => x.AreControlsEnabled)
+            .DisposeWith(Disposables);
+
+        // 2. Setup Playback Commands
+        PlayPauseCommand = ReactiveCommand.Create(() =>
+        {
+            if (IsPlaying)
+                _player.Pause();
+            else
+                _player.Play();
+        });
+
+        SkipForwardCommand = ReactiveCommand.Create(() =>
+            _player.SeekTo(CurrentTime + TimeSpan.FromSeconds(5)));
+
+        SkipBackwardCommand = ReactiveCommand.Create(() =>
+            _player.SeekTo(CurrentTime - TimeSpan.FromSeconds(5)));
+
+        IncreasePlaybackRateCommand = ReactiveCommand.Create(() => AdjustPlaybackRate(0.1));
+        DecreasePlaybackRateCommand = ReactiveCommand.Create(() => AdjustPlaybackRate(-0.1));
+
+        // 3. Setup Looping Commands
+        var canSetLoopTimes = this.WhenAnyValue(
+             x => x.LoopingManager.SingleActiveLoopSection)
+             .ObserveOn(RxApp.MainThreadScheduler);
+
+        SetLoopStartCommand = ReactiveCommand.CreateFromTask(SetLoopStartAsync, canSetLoopTimes);
+        SetLoopEndCommand = ReactiveCommand.CreateFromTask(SetLoopEndAsync, canSetLoopTimes);
+        RestartLoopCommand = ReactiveCommand.CreateFromTask(RestartLoopAsync);
+        AddNewLoopSectionCommand = ReactiveCommand.CreateFromTask(AddNewLoopSectionAsync);
+        EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionName);
+        DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
+
+        // 4. Looping time check
+        this.WhenAnyValue(x => x.CurrentTime)
+            .Where(_ => LoopingManager.LoopingActive
+                        && LoopingManager.LoopingStartTime != null
+                        && LoopingManager.LoopingEndTime != null
+                        && !_loopingInProgress)
+            .Subscribe(async time =>
+            {
+                if (time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)
+                {
+                    await RestartLoopAsync();
+                }
+            })
+            .DisposeWith(Disposables);
+    }
+
+    private async Task SetLoopStartAsync()
+    {
+        if (LoopingManager.SelectedLoopSections.Count == 1)
+        {
+            LoopingManager.SelectedLoopSections[0].StartTime = CurrentTime;
+
+            // Notify parent to save
+            await _onSaveRequired();
+        }
+    }
+
+    private async Task SetLoopEndAsync()
+    {
+        if (LoopingManager.SelectedLoopSections.Count == 1)
+        {
+            LoopingManager.SelectedLoopSections[0].EndTime = CurrentTime;
+
+            // Notify parent to save
+            await _onSaveRequired();
+        }
+    }
+
+    private async Task RestartLoopAsync()
+    {
+        if (_loopingInProgress || LoopingManager.SelectedLoopSections.Count == 0)
+            return;
+
+        var startTime = LoopingManager.SelectedLoopSections.Min(x => x.StartTime);
+        if (startTime == null)
+            return;
+
+        _loopingInProgress = true;
+
+        _player.SeekTo(startTime.Value);
+
+        if (LoopingManager.PlayLoopIntroTicks && LoopingManager.NumLoopIntroTicks > 0)
+        {
+            _player.Pause();
+            await _audioPlaybackService.PlayMetronomeTicksAsync(LoopingManager.NumLoopIntroTicks, 700);
+            _player.Play();
+        }
+
+        _loopingInProgress = false;
+    }
+
+    private async Task AddNewLoopSectionAsync()
+    {
+        var newSection = new LoopSection
+        {
+            Name = $"Section {LoopingManager.LoopSections.Count + 1}",
+            StartTime = CurrentTime,
+            EndTime = CurrentTime.Add(TimeSpan.FromSeconds(5))
+        };
+
+        LoopingManager.LoopSections.Add(newSection);
+        LoopingManager.SelectedLoopSections = [newSection]; // Select the new one
+        await _onSaveRequired();
+    }
+
+    private void EditLoopSectionName(LoopSection section)
+    {
+        var textEditVm = new TextEditModalViewModel("Loop Section Name:", section.Name)
+        {
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal),
+
+        };
+
+        textEditVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(textEditVm.Value) && textEditVm.Value.Trim() != section.Name)
+                {
+                    section.Name = textEditVm.Value.Trim();
+                    await _onSaveRequired();
+                }
+                _modalService.CloseModal();
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Failed to rename loop section: {ex.Message}");
+                _loggingService.Error("Failed to save loop section name", ex);
+            }
+        });
+
+        _modalService.ShowModal(textEditVm);
+    }
+
+    private void TryDeleteLoopSection(LoopSection section)
+    {
+        var confirmationVm = new ConfirmationModalViewModel
+        {
+            Prompt = $"Are you sure you want to delete the loop section \"{section.Name}\"?",
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal),
+            ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+                {
+                    try
+                    {
+                        LoopingManager.LoopSections.Remove(section);
+                        LoopingManager.SelectedLoopSections.Remove(section);
+
+                        await _onSaveRequired();
+                        _modalService.CloseModal();
+                    }
+                    catch (Exception ex)
+                    {
+                        _notificationService.ShowError($"Failed to delete: {ex.Message}");
+                        _loggingService.Error("Failed to delete loop section", ex);
+                    }
+                })
+        };
+
+        _modalService.ShowModal(confirmationVm);
+    }
+
+    public async Task AdjustActiveLoopStartTime(double delta)
+    {
+        await AdjustActiveLoopTime(delta,
+            section => section.StartTime,
+            (section, time) => section.StartTime = time,
+            (section, clampedTime) => section.EndTime.HasValue
+                ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds)
+                : clampedTime);
+    }
+
+    public async Task AdjustActiveLoopEndTime(double delta)
+    {
+        await AdjustActiveLoopTime(delta,
+            section => section.EndTime,
+            (section, time) => section.EndTime = time,
+            (section, clampedTime) => section.StartTime.HasValue
+                ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds)
+                : clampedTime);
+    }
+
+    private async Task AdjustActiveLoopTime(
+        double delta,
+        Func<LoopSection, TimeSpan?> timeGetter,
+        Action<LoopSection, TimeSpan> timeSetter,
+        Func<LoopSection, double, double> boundaryConstraint)
+    {
+        if (LoopingManager.SelectedLoopSections.Count != 1)
+            return;
+
+        var loopSection = LoopingManager.SelectedLoopSections[0];
+        var currentTime = timeGetter(loopSection);
+
+        if (!currentTime.HasValue)
+            return;
+
+        var newTimeSeconds = currentTime.Value.TotalSeconds + delta;
+        var clampedTimeSeconds = Math.Max(0, Math.Min(newTimeSeconds, Duration.TotalSeconds));
+
+        // Apply boundary constraint (e.g., start < end)
+        clampedTimeSeconds = boundaryConstraint(loopSection, clampedTimeSeconds);
+
+        if (clampedTimeSeconds != currentTime.Value.TotalSeconds)
+        {
+            timeSetter(loopSection, TimeSpan.FromSeconds(clampedTimeSeconds));
+            await _onSaveRequired();
+        }
+    }
+
+    public void AdjustPlaybackRate(double delta)
+    {
+        // Minimum 0.1, maximum 2.0
+        _player.SetPlaybackRate(Math.Min(Math.Max(0.1, PlaybackRate + delta), 2.0));
+    }
+}

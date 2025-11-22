@@ -1,0 +1,79 @@
+using Avalonia.Input;
+
+namespace Rehearse.Features.Shared.VideoControls;
+
+public partial class VideoControlsView : UserControl
+{
+    public VideoControlsView()
+    {
+        InitializeComponent();
+    }
+
+    private void OnPlaybackRateWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not VideoControlsViewModel viewModel)
+            return;
+
+        switch (e.Delta.Y)
+        {
+            case > 0:
+                viewModel?.AdjustPlaybackRate(0.05);
+                break;
+
+            case < 0:
+                viewModel.AdjustPlaybackRate(-0.05);
+                break;
+        }
+    }
+
+    private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not VideoControlsViewModel viewModel)
+            return;
+
+        switch (e.Delta.Y)
+        {
+            case > 0:
+                viewModel.LoopingManager.IncreaseNumLoopIntroTicks();
+                break;
+
+            case < 0:
+                viewModel.LoopingManager.DecreaseNumLoopIntroTicks();
+                break;
+        }
+    }
+
+    private async void OnActiveLoopStartTimeWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not VideoControlsViewModel viewModel)
+            return;
+
+        switch (e.Delta.Y)
+        {
+            case > 0:
+                await viewModel.AdjustActiveLoopStartTime(.05);
+                break;
+
+            case < 0:
+                await viewModel.AdjustActiveLoopStartTime(-.05);
+                break;
+        }
+    }
+
+    private async void OnActiveLoopEndTimeWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not VideoControlsViewModel viewModel)
+            return;
+
+        switch (e.Delta.Y)
+        {
+            case > 0:
+                await viewModel.AdjustActiveLoopEndTime(.05);
+                break;
+
+            case < 0:
+                await viewModel.AdjustActiveLoopEndTime(-.05);
+                break;
+        }
+    }
+}

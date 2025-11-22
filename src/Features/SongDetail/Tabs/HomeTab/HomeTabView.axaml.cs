@@ -1,4 +1,4 @@
-namespace Rehearse.Features.Tabs.Home;
+namespace Rehearse.Features.SongDetail.Tabs.HomeTab;
 
 public partial class HomeTabView : UserControl
 {

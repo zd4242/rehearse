@@ -1,10 +1,9 @@
-using System.Reactive;
 using System.Windows.Input;
 using ReactiveUI;
 using Rehearse.Core;
 using Rehearse.Models.Media;
 
-namespace Rehearse.Features.Tabs.Home;
+namespace Rehearse.Features.SongDetail.Tabs.HomeTab;
 
 public class HomeTabViewModel : ViewModelBase
 {
