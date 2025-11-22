@@ -41,6 +41,7 @@ public partial class App : Application
         services.AddSingleton<IModalService, ModalService>();
         services.AddSingleton<IAudioPlaybackService, AudioPlaybackService>();
         services.AddSingleton<ITagManagementService, TagManagementService>();
+        services.AddSingleton<IYouTubeVideoDownloaderService, YouTubeVideoDownloaderService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();

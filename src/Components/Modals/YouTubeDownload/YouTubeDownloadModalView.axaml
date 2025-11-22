@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:Rehearse.Components.Modals.YouTubeDownload"
+             mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="350"
+             x:Class="Rehearse.Components.Modals.YouTubeDownload.YouTubeDownloadModalView"
+             x:DataType="vm:YouTubeDownloadModalViewModel">
+    
+    <Border Padding="20" MinWidth="450">
+        <StackPanel Spacing="15">
+            <TextBlock Text="{Binding Title}"
+                       Classes="h2"
+                       HorizontalAlignment="Left"
+                       TextWrapping="Wrap"/>
+
+            <!-- NEW: Loading / Error State -->
+            <StackPanel IsVisible="{Binding IsLoadingData}" Spacing="10" Margin="0,20">
+                <ProgressBar IsIndeterminate="True" HorizontalAlignment="Stretch" />
+                <TextBlock Text="Fetching video formats..." HorizontalAlignment="Center" Opacity="0.7"/>
+            </StackPanel>
+
+            <TextBlock Text="{Binding LoadErrorMessage}" 
+                       Foreground="Red" 
+                       IsVisible="{Binding LoadErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       TextWrapping="Wrap"/>
+            
+            <!-- Video and Audio Quality Selection (Visible only when loaded and no error) -->
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto, Auto" RowSpacing="10" ColumnSpacing="10"
+                  IsVisible="{Binding !IsLoadingData}">
+                
+                <!-- ... Existing Video Quality Block ... -->
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Video Quality:" VerticalAlignment="Center"/>
+                <ComboBox Grid.Row="0" Grid.Column="1"
+                          ItemsSource="{Binding VideoStreams}"
+                          SelectedItem="{Binding SelectedVideoStream}"
+                          IsEnabled="{Binding !IsDownloading}">
+                    <!-- ... Existing ItemTemplate ... -->
+                     <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock>
+                                <Run Text="{Binding VideoQuality.Label}"/>
+                                <Run Text=" - "/><Run Text="{Binding Container.Name}"/>
+                                <Run Text=" ("/><Run Text="{Binding Size.MegaBytes, StringFormat={}{0:F1} MB}"/><Run Text=")"/>
+                            </TextBlock>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <!-- ... Existing Audio Quality Block ... -->
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Audio Quality:" VerticalAlignment="Center"/>
+                <ComboBox Grid.Row="1" Grid.Column="1"
+                          ItemsSource="{Binding AudioStreams}"
+                          SelectedItem="{Binding SelectedAudioStream}"
+                          IsEnabled="{Binding !IsDownloading}">
+                     <!-- ... Existing ItemTemplate ... -->
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock>
+                                <Run Text="{Binding Bitrate, StringFormat={}{0:F0} kbps}"/>
+                                <Run Text=" - "/><Run Text="{Binding Container.Name}"/>
+                                <Run Text=" ("/><Run Text="{Binding Size.MegaBytes, StringFormat={}{0:F1} MB}"/><Run Text=")"/>
+                            </TextBlock>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </Grid>
+            
+            <!-- Download Progress Bar -->
+            <ProgressBar Value="{Binding DownloadProgress}"
+                         Maximum="100"
+                         IsVisible="{Binding IsDownloading}"
+                         Margin="0 10"/>
+
+            <!-- Action Buttons -->
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0 10 0 0">
+                <Button Content="Cancel"
+                        Command="{Binding CancelCommand}"
+                        IsEnabled="{Binding !IsDownloading}"/>
+                <!-- Added IsEnabled binding to prevent clicking download while loading data -->
+                <Button Content="Download"
+                        Command="{Binding ConfirmCommand}"
+                        IsEnabled="{Binding !IsLoadingData}" 
+                        Classes="accent"/>
+            </StackPanel>
+            
+        </StackPanel>
+    </Border>
+</UserControl>

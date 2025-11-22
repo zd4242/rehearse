@@ -31,10 +31,11 @@ public class YoutubePlayerController : ReactiveObject
 
         // Subscribe to the resource loading event
         _webView.BeforeResourceLoad += OnBeforeResourceLoad;
-        _webView.ShowDeveloperTools();
 
         // Load the content from our fake origin
         _webView.LoadUrl(_fakeOrigin);
+
+        // _webView.ShowDeveloperTools();
 
         // Wait a bit for the bridge to be ready before loading content
         // Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());

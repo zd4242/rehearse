@@ -241,6 +241,11 @@
                         </Button>
                     </StackPanel>
 
+                    <Button Grid.Column="1" Command="{Binding RequestDownloadCommand}"
+                        Content="Test" IsVisible="True"  
+                        Width="28" Height="28" Padding="5" 
+                        VerticalAlignment="Center"/>
+
                 </StackPanel>
 
                 <Border Grid.Column="1" Classes="vertical-separator"/>

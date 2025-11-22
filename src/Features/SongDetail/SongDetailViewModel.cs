@@ -10,6 +10,7 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Components.Modals.Confirmation;
 using Rehearse.Components.Modals.EditSong;
+using Rehearse.Components.Modals.YouTubeDownload;
 using Rehearse.Core;
 using Rehearse.Features.Tabs;
 using Rehearse.Features.Tabs.Home;
@@ -51,6 +52,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
+    private readonly IYouTubeVideoDownloaderService _youTubeVideoDownloaderService;
     private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
     private readonly Func<YouTubeVideoPlayerViewModel> _videoPlayerVmFactory;
     private readonly Func<IObserver<SongMedia>, HomeTabViewModel> _homeTabVmFactory;
@@ -63,6 +65,7 @@ public class SongDetailViewModel : ViewModelBase
         ILoggingService loggingService,
         IModalService modalService,
         ITagManagementService tagManagementService,
+        IYouTubeVideoDownloaderService youTubeVideoDownloaderService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<YouTubeVideoPlayerViewModel> videoPlayerVmFactory,
         Func<IObserver<SongMedia>, HomeTabViewModel> homeTabVmFactory)
@@ -73,6 +76,7 @@ public class SongDetailViewModel : ViewModelBase
         _loggingService = loggingService;
         _modalService = modalService;
         _tagManagementService = tagManagementService;
+        _youTubeVideoDownloaderService = youTubeVideoDownloaderService;
         _tablatureDisplayVmFactory = tablatureDisplayVmFactory;
         _videoPlayerVmFactory = videoPlayerVmFactory;
         _homeTabVmFactory = homeTabVmFactory;
@@ -111,7 +115,7 @@ public class SongDetailViewModel : ViewModelBase
             {
                 if (SongTabViewModels == null)
                     return;
-                    
+
                 foreach (var tab in SongTabViewModels)
                 {
                     tab.IsSelected = tab == selected;
@@ -189,6 +193,19 @@ public class SongDetailViewModel : ViewModelBase
                 // Triggers observables within VM
                 videoVm.Song = _currentSong;
                 videoVm.YoutubeVideoMedia = videoMedia;
+
+                // *** ADD THIS SECTION ***
+                // Handle download request from the video player
+                videoVm.DownloadRequested
+                    .ObserveOn(RxApp.MainThreadScheduler)
+                    .Subscribe(_ =>
+                    {
+                        if (videoMedia.YouTubeUrl != null)
+                        {
+                            HandleVideoDownloadRequest(videoMedia.YouTubeUrl);
+                        }
+                    })
+                    .DisposeWith(Disposables); // Ensure subscription is disposed with the tab
 
                 viewModel = videoVm;
                 break;
@@ -348,6 +365,56 @@ public class SongDetailViewModel : ViewModelBase
         }
     }
 
+    private void HandleVideoDownloadRequest(string videoUrl)
+    {
+        try
+        {
+            // Create VM immediately with the URL
+            var downloadModalVm = new YouTubeDownloadModalViewModel(videoUrl, _youTubeVideoDownloaderService)
+            {
+                CancelCommand = ReactiveCommand.Create(_modalService.CloseModal)
+            };
+
+            // Update CanExecute to also check if data has finished loading (IsLoadingData)
+            var canConfirm = downloadModalVm.WhenAnyValue(
+                x => x.SelectedVideoStream,
+                x => x.SelectedAudioStream,
+                x => x.IsDownloading,
+                x => x.IsLoadingData, // Check loading state
+                (v, a, d, l) => v != null && a != null && !d && !l);
+
+            downloadModalVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+            {
+                if (downloadModalVm.SelectedVideoStream == null || downloadModalVm.SelectedAudioStream == null)
+                    return;
+
+                downloadModalVm.IsDownloading = true;
+                var progress = new Progress<double>(p => downloadModalVm.DownloadProgress = p * 100);
+
+                var filePath = await _youTubeVideoDownloaderService.DownloadAndMuxVideoAsync(
+                    downloadModalVm.SelectedVideoStream,
+                    downloadModalVm.SelectedAudioStream,
+                    Guid.NewGuid(),
+                    progress);
+
+                downloadModalVm.IsDownloading = false;
+                _modalService.CloseModal();
+
+                if (filePath != null)
+                {
+                    _notificationService.ShowSuccess($"Video successfully downloaded!");
+                    _loggingService.Information($"Video downloaded to: {filePath}");
+                }
+            }, canConfirm);
+
+            _modalService.ShowModal(downloadModalVm);
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error("Failed to handle video download request.", ex);
+            _notificationService.ShowError($"An error occurred: {ex.Message}");
+        }
+    }
     private void DisposeSongTabViewModels()
     {
         foreach (var tab in SongTabViewModels)

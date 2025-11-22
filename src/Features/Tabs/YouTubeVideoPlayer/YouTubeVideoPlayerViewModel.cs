@@ -1,6 +1,7 @@
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using System.Text.RegularExpressions;
 using System.Windows.Input;
 using ReactiveUI;
@@ -24,12 +25,16 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
     private readonly IAudioPlaybackService _audioPlaybackService;
+    private readonly IYouTubeVideoDownloaderService _youTubeVideoDownloaderService;
 
     public LoopingManager LoopingManager { get; }
 
     private bool _loopingInProgress = false;
     private bool _isInitializing = false;
     private bool _isDisposed = false;
+
+    private readonly Subject<Unit> _downloadRequestedSubject = new();
+    public IObservable<Unit> DownloadRequested => _downloadRequestedSubject.AsObservable();
 
     [Reactive] public WebView? WebView { get; set; }
     [Reactive] public YoutubePlayerController? YoutubePlayerController { get; private set; }
@@ -63,7 +68,6 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     public ICommand SkipBackwardCommand { get; private set; }
     public ICommand IncreasePlaybackRateCommand { get; private set; }
     public ICommand DecreasePlaybackRateCommand { get; private set; }
-
     public ICommand SetLoopStartCommand { get; private set; }
     public ICommand SetLoopEndCommand { get; private set; }
     public ICommand AddNewLoopSectionCommand { get; private set; }
@@ -71,19 +75,22 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
     public ICommand SaveUrlCommand { get; private set; }
     public ReactiveCommand<LoopSection, Unit> EditLoopSectionNameCommand { get; private set; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; private set; }
+    public ICommand RequestDownloadCommand { get; private set; }
 
     public YouTubeVideoPlayerViewModel(
         IModalService modalService,
         ILoggingService loggingService,
         ISongDataService songDataService,
         INotificationService notificationService,
-        IAudioPlaybackService audioPlaybackService)
+        IAudioPlaybackService audioPlaybackService,
+        IYouTubeVideoDownloaderService youTubeVideoDownloaderService)
     {
         _modalService = modalService;
         _loggingService = loggingService;
         _songDataService = songDataService;
         _notificationService = notificationService;
         _audioPlaybackService = audioPlaybackService;
+        _youTubeVideoDownloaderService = youTubeVideoDownloaderService;
 
         LoopingManager = new LoopingManager();
 
@@ -139,6 +146,15 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
         AddNewLoopSectionCommand = ReactiveCommand.Create(AddNewLoopSectionAsync);
         EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionName);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
+
+        var canRequestDownload = this.WhenAnyValue(x => x.VideoUrl)
+                                     .Select(url => !string.IsNullOrWhiteSpace(GetYoutubeVideoId(url)));
+
+        RequestDownloadCommand = ReactiveCommand.Create(() =>
+        {
+            _downloadRequestedSubject.OnNext(Unit.Default);
+        }, canRequestDownload);
+
 
         SetUpObservables();
     }
@@ -577,6 +593,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase
             }
 
             WebView = null; // release reference
+            _downloadRequestedSubject.Dispose();
         }
 
         _isDisposed = true;
