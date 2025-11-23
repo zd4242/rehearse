@@ -1,6 +1,4 @@
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Interactivity;
-using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Rehearse.Features.MainWindow;
@@ -15,6 +13,7 @@ using Rehearse.Models.Media;
 using Rehearse.Services;
 using Rehearse.Services.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
+using Rehearse.Features.Shared.MediaControls;
 
 namespace Rehearse;
 
@@ -60,6 +59,10 @@ public partial class App : Application
         services.AddTransient<HomeTabViewModel>();
         services.AddTransient<Func<IObserver<SongMediaBase>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
 
+        services.AddSingleton<MediaControlsFactory>(sp => 
+            (player, loopingManager, onSave) => 
+                ActivatorUtilities.CreateInstance<MediaControlsViewModel>(sp, player, loopingManager, onSave));
+
         _serviceProvider = services.BuildServiceProvider();
     }
 
@@ -77,22 +80,6 @@ public partial class App : Application
             {
                 concreteHotkeyService.SetTopLevel(desktop.MainWindow);
             }
-
-            // Add global keydown handler here
-            // desktop.MainWindow.AddHandler(InputElement.KeyDownEvent, (s, e) =>
-            // {
-            //     if (e.Key != Key.Escape)
-            //         return;
-
-            //     var modalService = _serviceProvider?.GetRequiredService<IModalService>();
-
-            //     if (modalService?.IsModalOpen != true)
-            //         return;
-
-            //     modalService.CloseModal();
-            //     e.Handled = true; // Prevent further processing of the event
-
-            // }, RoutingStrategies.Tunnel);  // Use Tunneling to ensure the event is handled first
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -111,8 +111,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
         IModalService modalService,
         ILoggingService loggingService,
         ISongDataService songDataService,
-        INotificationService notificationService,
-        IAudioPlaybackService audioPlaybackService)
+        MediaControlsFactory mediaControlsFactory)
     {
         _modalService = modalService;
         _loggingService = loggingService;
@@ -120,13 +119,9 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
 
         LoopingManager = new LoopingManager();
 
-        MediaControlsViewModel = new MediaControlsViewModel(
+        MediaControlsViewModel = mediaControlsFactory(
             this,
             LoopingManager,
-            audioPlaybackService,
-            modalService,
-            notificationService,
-            loggingService,
             async () =>
             {
                 if (Song != null)

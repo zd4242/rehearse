@@ -130,7 +130,7 @@ public class SongDetailViewModel : ViewModelBase
         {
             // MB4 -> navigate back
             hotkeyService.RegisterMouse(
-                new MouseGesture(MouseButton.XButton1, KeyModifiers.None),
+                new MouseGesture(MouseButton.XButton1),
                 NavigateBackCommand
             ).DisposeWith(d);
         });

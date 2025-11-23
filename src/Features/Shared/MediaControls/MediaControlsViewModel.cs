@@ -1,16 +1,22 @@
+using Avalonia.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
+using Rehearse.Features.Shared.Contracts;
+using Rehearse.Features.Shared.Modals.Confirmation;
+using Rehearse.Features.Shared.Modals.TextEdit;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
-using Rehearse.Features.Shared.Contracts;
-using Rehearse.Features.Shared.Modals.Confirmation;
-using Rehearse.Features.Shared.Modals.TextEdit;
 
 namespace Rehearse.Features.Shared.MediaControls;
+
+public delegate MediaControlsViewModel MediaControlsFactory(
+    IMediaPlayerAdapter player,
+    LoopingManager loopingManager,
+    Func<Task> onSaveRequired);
 
 public class MediaControlsViewModel : ViewModelBase
 {
@@ -57,6 +63,7 @@ public class MediaControlsViewModel : ViewModelBase
         IModalService modalService,
         INotificationService notificationService,
         ILoggingService loggingService,
+        IHotkeyService hotkeyService,
         Func<Task> onSaveRequired)
     {
         _player = player;
@@ -140,6 +147,50 @@ public class MediaControlsViewModel : ViewModelBase
                 }
             })
             .DisposeWith(Disposables);
+
+        SetUpHotkeys(hotkeyService);
+    }
+
+    private void SetUpHotkeys(IHotkeyService hotkeyService)
+    {
+        this.WhenActivated(d =>
+        {
+            // left arrow -> restart loop
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Left),
+                RestartLoopCommand
+            ).DisposeWith(d);
+
+            // '<' -> slow down playback rate
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.OemComma, KeyModifiers.Shift),
+                DecreasePlaybackRateCommand
+            ).DisposeWith(d);
+
+            // '>' -> speed up playback rate
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.OemPeriod, KeyModifiers.Shift),
+                IncreasePlaybackRateCommand
+            ).DisposeWith(d);
+
+            // 'J' -> skip backwards
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.J),
+                SkipBackwardCommand
+            ).DisposeWith(d);
+
+            // space or 'K' -> play/pause
+            hotkeyService.RegisterKeys(
+                [new KeyGesture(Key.Space), new KeyGesture(Key.K)],
+                PlayPauseCommand
+            ).DisposeWith(d);
+
+            // 'L' -> skip forward
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.L),
+                SkipForwardCommand
+            ).DisposeWith(d);
+        });
     }
 
     private async Task SetLoopStartAsync()

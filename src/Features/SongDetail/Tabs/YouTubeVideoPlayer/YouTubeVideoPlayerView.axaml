@@ -59,21 +59,6 @@
 
     </UserControl.Styles>
 
-    <UserControl.KeyBindings>
-        <!-- <KeyBinding Gesture="Left" Command="{Binding RestartLoopCommand}" />
-        <KeyBinding Gesture="Space" Command="{Binding PlayPauseVideoCommand}" />
-         -->
-        <!-- Shift + < -->
-        <!-- <KeyBinding Gesture="Shift+OemComma" Command="{Binding DecreasePlaybackRateCommand}" />  -->
-        
-        <!-- Shift + > -->
-        <!-- <KeyBinding Gesture="Shift+OemPeriod" Command="{Binding IncreasePlaybackRateCommand}" />  -->
-
-        <!-- <KeyBinding Gesture="J" Command="{Binding SkipBackwardCommand}" />
-        <KeyBinding Gesture="K" Command="{Binding PlayPauseVideoCommand}" />
-        <KeyBinding Gesture="L" Command="{Binding SkipForwardCommand}" /> -->
-    </UserControl.KeyBindings>
-
     <Grid RowDefinitions="*, 190">
         <!-- === Player Area (Row 0) === -->
         <Panel Grid.Row="0">
