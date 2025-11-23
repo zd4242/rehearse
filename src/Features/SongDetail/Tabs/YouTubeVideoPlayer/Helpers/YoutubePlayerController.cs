@@ -144,23 +144,28 @@ public class YoutubePlayerController : ReactiveObject
 
                         // --- Player Control Functions ---
                         window.playVideo = function() {{
-                            if (player) player.playVideo();
+                            if (player) 
+                                player.playVideo();
                         }};
 
                         window.pauseVideo = function() {{
-                            if (player) player.pauseVideo();
+                            if (player)
+                                player.pauseVideo();
                         }};
 
                         window.stopVideo = function() {{
-                            if (player) player.stopVideo();
+                            if (player)
+                                player.stopVideo();
                         }};
 
                         window.seekTo = function(seconds) {{
-                            if (player) player.seekTo(seconds, true);
+                            if (player)
+                                player.seekTo(seconds, true);
                         }};
 
                         window.setVolume = function(volume) {{
-                            if (player) player.setVolume(volume);
+                            if (player)
+                                player.setVolume(volume);
                         }};
 
                         window.setPlaybackRate = function(rate) {{
@@ -240,4 +245,3 @@ public class YoutubePlayerController : ReactiveObject
         };
     }
 }
-

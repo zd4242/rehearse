@@ -37,7 +37,8 @@ public partial class SongSelectView : UserControl
 
     private void UpdateGridColumns()
     {
-        if (Bounds.Width <= 0) return;
+        if (Bounds.Width <= 0)
+            return;
 
         var targetWidth = 230;
         ColumnCount = Math.Max(1, (int)(Bounds.Width / targetWidth));

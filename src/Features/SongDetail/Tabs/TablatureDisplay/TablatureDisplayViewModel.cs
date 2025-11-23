@@ -192,7 +192,8 @@ public class TablatureDisplayViewModel : ViewModelBase
         }
 
         var result = await ShowDeleteConfirmationDialog();
-        if (!result) return;
+        if (!result)
+            return;
 
         var deletedImage = _images[_currentImageIndex];
 

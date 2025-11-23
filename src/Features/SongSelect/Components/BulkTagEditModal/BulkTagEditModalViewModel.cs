@@ -143,10 +143,12 @@ public class BulkTagEditModalViewModel : ViewModelBase
         // Revert changes on the original song objects
         foreach (var song in _allSongs)
         {
-            if (!_initialTagStates.TryGetValue(song.Id, out var originalTags)) continue;
+            if (!_initialTagStates.TryGetValue(song.Id, out var originalTags))
+                continue;
 
             var currentTags = new HashSet<string>(song.Tags);
-            if (originalTags.SetEquals(currentTags)) continue;
+            if (originalTags.SetEquals(currentTags))
+                continue;
 
             song.Tags.Clear();
             foreach (var tag in originalTags)
