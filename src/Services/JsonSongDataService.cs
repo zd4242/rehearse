@@ -264,13 +264,13 @@ public class JsonSongDataService : ISongDataService
             LastPracticed = old.LastPracticed,
             IsFavorite = old.IsFavorite,
             Tags = new ObservableCollection<string>(old.Tags),
-            Media = new ObservableCollection<SongMedia>(CreateMediaFromOldV1Song(old))
+            Media = new ObservableCollection<SongMediaBase>(CreateMediaFromOldV1Song(old))
         }).ToList();
     }
 
-    private static List<SongMedia> CreateMediaFromOldV1Song(OldV1Song oldSong)
+    private static List<SongMediaBase> CreateMediaFromOldV1Song(OldV1Song oldSong)
     {
-        var media = new List<SongMedia>();
+        var media = new List<SongMediaBase>();
 
         // Create YouTube media if URL exists
         if (!string.IsNullOrEmpty(oldSong.YouTubeUrl))

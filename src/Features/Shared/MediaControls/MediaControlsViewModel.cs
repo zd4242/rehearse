@@ -3,7 +3,6 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Components.Modals.Confirmation;
 using Rehearse.Components.Modals.TextEdit;
 using Rehearse.Core;
-using Rehearse.Enums;
 using Rehearse.Features.SongDetail;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
@@ -12,9 +11,9 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 
-namespace Rehearse.Features.Shared.VideoControls;
+namespace Rehearse.Features.Shared.MediaControls;
 
-public class VideoControlsViewModel : ViewModelBase
+public class MediaControlsViewModel : ViewModelBase
 {
     private readonly IMediaPlayerAdapter _player;
     private readonly IAudioPlaybackService _audioPlaybackService;
@@ -32,8 +31,7 @@ public class VideoControlsViewModel : ViewModelBase
     [ObservableAsProperty] public TimeSpan Duration { get; }
     [ObservableAsProperty] public bool IsPlaying { get; }
     [ObservableAsProperty] public double PlaybackRate { get; }
-    // [ObservableAsProperty] public VideoPlayerDisplayState CurrentState { get; }
-    [ObservableAsProperty] public string StatusText { get; }
+    [ObservableAsProperty] public string? StatusText { get; }
     [ObservableAsProperty] public bool AreControlsEnabled { get; }
 
     // --- Commands ---
@@ -53,7 +51,7 @@ public class VideoControlsViewModel : ViewModelBase
 
     private bool _loopingInProgress;
 
-    public VideoControlsViewModel(
+    public MediaControlsViewModel(
         IMediaPlayerAdapter player,
         LoopingManager loopingManager,
         IAudioPlaybackService audioPlaybackService,

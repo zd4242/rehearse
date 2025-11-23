@@ -3,7 +3,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace Rehearse.Models.Media;
 
-public class TablatureMedia : SongMedia
+public class TablatureMedia : SongMediaBase
 {
     [Reactive] public ObservableCollection<Guid> ImageIds { get; set; } = [];
 

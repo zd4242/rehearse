@@ -5,13 +5,11 @@
              xmlns:ytVideoPlayer="clr-namespace:Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer"
              xmlns:converters="clr-namespace:Rehearse.Converters"
              xmlns:youTubeVideoPlayer="clr-namespace:Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer"
-             xmlns:shared="clr-namespace:Rehearse.Features.Shared.VideoControls"
+             xmlns:shared="clr-namespace:Rehearse.Features.Shared.MediaControls"
              x:Class="Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer.YouTubeVideoPlayerView"
              x:DataType="youTubeVideoPlayer:YouTubeVideoPlayerViewModel"
              Focusable="True">
     <UserControl.Resources>
-        <converters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
-        <converters:TimeSpanPartConverter x:Key="TimeSpanPartConverter"/>
         <SolidColorBrush x:Key="DarkGrayBrush" Color="#333"/>
         <SolidColorBrush x:Key="MediumGrayBrush" Color="#444"/>
     </UserControl.Resources>
@@ -37,36 +35,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
-        <Style Selector="Border.vertical-separator">
-            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
-            <Setter Property="Width" Value="1"/>
-            <Setter Property="Margin" Value="45,25"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-        </Style>
 
-        <!-- Style for borders that have mouse wheel interactions -->
-        <Style Selector="Border.InteractiveBorder">
-            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
-            <Setter Property="CornerRadius" Value="3"/>
-            <Setter Property="Padding" Value="5,3"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-        </Style>
-        
-        <!-- Styles for ListBoxItem hover buttons -->
-        <Style Selector="Button.HoverButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Width" Value="28"/>
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="Padding" Value="4"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="IsVisible" Value="False"/>
-        </Style>
-        <Style Selector="ListBoxItem:pointerover Button.HoverButton">
-            <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Background" Value="#2A2A2A"/>
-        </Style>
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="5,2,2,2"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -89,33 +58,6 @@
                     <TranslateTransform Y="-1"/>
                 </TransformGroup>
             </Setter>
-        </Style>
-
-        <Style Selector="StackPanel.TimeDisplay TextBlock">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="LetterSpacing" Value="1"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style Selector="StackPanel.TimeDisplay TextBlock.Fractional">
-            <Setter Property="FontSize" Value="11"/>
-        </Style>
-
-        <Style Selector="StackPanel.TimeDisplay-Small TextBlock">
-            <Setter Property="Foreground" Value="LightGray"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="LetterSpacing" Value=".7"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style Selector="StackPanel.TimeDisplay-Small TextBlock.Fractional">
-            <Setter Property="FontSize" Value="10"/>
-        </Style>
-
-        <Style Selector="Button.SetLoopSectionTime">
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="Width" Value="60"/>
         </Style>
 
     </UserControl.Styles>
@@ -170,6 +112,6 @@
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
-        <shared:VideoControlsView Grid.Row="1" DataContext="{Binding MediaControlsViewModel}"/>
+        <shared:MediaControlsView Grid.Row="1" DataContext="{Binding MediaControlsViewModel}"/>
     </Grid>
 </UserControl>

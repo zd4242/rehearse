@@ -57,7 +57,7 @@ public partial class App : Application
         services.AddTransient<Func<TablatureDisplayViewModel>>(sp => sp.GetRequiredService<TablatureDisplayViewModel>);
         services.AddTransient<Func<YouTubeVideoPlayerViewModel>>(sp => sp.GetRequiredService<YouTubeVideoPlayerViewModel>);
         services.AddTransient<HomeTabViewModel>();
-        services.AddTransient<Func<IObserver<SongMedia>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
+        services.AddTransient<Func<IObserver<SongMediaBase>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
 
         _serviceProvider = services.BuildServiceProvider();
     }

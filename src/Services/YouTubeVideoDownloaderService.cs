@@ -128,8 +128,11 @@ public class YouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
         }
         finally
         {
-            if (File.Exists(tempVideoPath)) File.Delete(tempVideoPath);
-            if (File.Exists(tempAudioPath)) File.Delete(tempAudioPath);
+            if (File.Exists(tempVideoPath)) 
+                File.Delete(tempVideoPath);
+            
+            if (File.Exists(tempAudioPath)) 
+                File.Delete(tempAudioPath);
         }
     }
 }

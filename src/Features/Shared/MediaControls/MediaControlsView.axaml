@@ -1,10 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="clr-namespace:Rehearse.Features.Shared.VideoControls"
+             xmlns:controls="clr-namespace:Rehearse.Features.Shared.MediaControls"
              xmlns:models="using:Rehearse.Models"
              xmlns:converters="clr-namespace:Rehearse.Converters"
-             x:Class="Rehearse.Features.Shared.VideoControls.VideoControlsView"
-             x:DataType="controls:VideoControlsViewModel">
+             x:Class="Rehearse.Features.Shared.MediaControls.MediaControlsView"
+             x:DataType="controls:MediaControlsViewModel">
     
     <UserControl.Resources>
         <converters:BoolToPlayPauseIconConverter x:Key="PlayPauseIconConverter"/>
@@ -12,6 +12,70 @@
         <SolidColorBrush x:Key="DarkGrayBrush" Color="#333"/>
         <SolidColorBrush x:Key="MediumGrayBrush" Color="#444"/>
     </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Interactive Border (Scroll wheel targets) -->
+        <Style Selector="Border.InteractiveBorder">
+            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="5,3"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Vertical Separator -->
+        <Style Selector="Border.vertical-separator">
+            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Margin" Value="20,10"/> <!-- Adjusted margins for the control context -->
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+        </Style>
+
+        <!-- Loop List Hover Buttons -->
+        <Style Selector="Button.HoverButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Button.HoverButton">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Background" Value="#2A2A2A"/>
+        </Style>
+        
+        <!-- Time Display Styles -->
+        <Style Selector="StackPanel.TimeDisplay TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="StackPanel.TimeDisplay TextBlock.Fractional">
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style Selector="StackPanel.TimeDisplay-Small TextBlock">
+            <Setter Property="Foreground" Value="LightGray"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style Selector="StackPanel.TimeDisplay-Small TextBlock.Fractional">
+            <Setter Property="FontSize" Value="10"/>
+        </Style>
+
+        <!-- Loop Set Buttons -->
+        <Style Selector="Button.SetLoopSectionTime">
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Width" Value="60"/>
+            <!-- Add default button styling here if not in App.axaml -->
+            <Setter Property="Background" Value="{StaticResource DarkGrayBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+    </UserControl.Styles>
 
     <Border Grid.Row="1" Background="{StaticResource DarkGrayBrush}" Padding="15">
         <Grid ColumnDefinitions="Auto,Auto,Auto" IsEnabled="{Binding AreControlsEnabled}" HorizontalAlignment="Center">
@@ -89,12 +153,6 @@
                                 Width="12" Height="12"/>
                     </Button>
                 </StackPanel>
-
-                <!-- <Button Grid.Column="1" Command="{Binding RequestDownloadCommand}"
-                    Content="Test" IsVisible="True"  
-                    Width="28" Height="28" Padding="5" 
-                    VerticalAlignment="Center"/> -->
-
             </StackPanel>
 
             <Border Grid.Column="1" Classes="vertical-separator"/>
@@ -134,7 +192,7 @@
                                     <CheckBox Grid.Column="0"
                                             Margin="0,0,5,0"
                                             IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                            IsVisible="{Binding $parent[UserControl].((controls:VideoControlsViewModel)DataContext).LoopingManager.MultiLoopSectionModeActive}"
+                                            IsVisible="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).LoopingManager.MultiLoopSectionModeActive}"
                                             VerticalAlignment="Center"
                                             Focusable="False"/>
 
@@ -190,7 +248,7 @@
                                         <!-- Buttons -->
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                             <Button Classes="HoverButton"
-                                                    Command="{Binding $parent[UserControl].((controls:VideoControlsViewModel)DataContext).EditLoopSectionNameCommand}"
+                                                    Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).EditLoopSectionNameCommand}"
                                                     CommandParameter="{Binding}"
                                                     Height="24" Width="24"
                                                     Margin="0,0,2,0"
@@ -199,7 +257,7 @@
                                                         Width="12" Height="12"/>
                                             </Button>
                                             <Button Classes="HoverButton"
-                                                    Command="{Binding $parent[UserControl].((controls:VideoControlsViewModel)DataContext).DeleteLoopSectionCommand}"
+                                                    Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteLoopSectionCommand}"
                                                     CommandParameter="{Binding}"
                                                     Height="24" Width="24"
                                                     Margin="0,0,7,0"

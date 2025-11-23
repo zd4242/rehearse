@@ -8,7 +8,7 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Enums;
-using Rehearse.Features.Shared.VideoControls;
+using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Models;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
@@ -22,7 +22,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
 
-    [Reactive] public VideoControlsViewModel? MediaControlsViewModel { get; private set; }
+    [Reactive] public MediaControlsViewModel? MediaControlsViewModel { get; private set; }
 
     public LoopingManager LoopingManager { get; }
 
@@ -95,13 +95,14 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
                 : controller.WhenAnyValue(x => x.PlayerState).Select(s => s ?? string.Empty))
             .Switch();
 
-    // 3. CanControlPlayer: Combine your 'CurrentState' (Loading/Error) with Player Readiness
     public IObservable<bool> CanControlPlayer =>
-        this.WhenAnyValue(x => x.CurrentState, x => x.YoutubePlayerController.IsPlayerReady)
-            .Select(tuple =>
-                tuple.Item1 == VideoPlayerDisplayState.Ready && // Must be loaded
-                tuple.Item2 // Controller must report ready
-            );
+        this.WhenAnyValue(x => x.YoutubePlayerController)
+            .Select(controller => controller == null
+                ? Observable.Return(false)
+                : controller.WhenAnyValue(x => x.IsPlayerReady))
+            .Switch()
+            .CombineLatest(this.WhenAnyValue(x => x.CurrentState),
+                (isReady, state) => isReady && state == VideoPlayerDisplayState.Ready);
 
     public YouTubeVideoPlayerViewModel(
         IModalService modalService,
@@ -116,7 +117,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
 
         LoopingManager = new LoopingManager();
 
-        MediaControlsViewModel = new VideoControlsViewModel(
+        MediaControlsViewModel = new MediaControlsViewModel(
             this,
             LoopingManager,
             audioPlaybackService,
@@ -200,6 +201,17 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
         this.WhenAnyValue(x => x.VideoUrl)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(HandleYoutubeUrlChange)
+            .DisposeWith(Disposables);
+
+        IsReady.Where(ready => ready)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(_ =>
+            {
+                if (CurrentState == VideoPlayerDisplayState.Loading)
+                {
+                    CurrentState = VideoPlayerDisplayState.Ready;
+                }
+            })
             .DisposeWith(Disposables);
     }
 

@@ -10,9 +10,9 @@ public class HomeTabViewModel : ViewModelBase
     public ICommand AddTablatureCommand { get; }
     public ICommand AddYouTubeVideoCommand { get; }
     
-    private readonly IObserver<SongMedia> _addNewTabObserver;
+    private readonly IObserver<SongMediaBase> _addNewTabObserver;
 
-    public HomeTabViewModel(IObserver<SongMedia> addNewTabObserver)
+    public HomeTabViewModel(IObserver<SongMediaBase> addNewTabObserver)
     {
         _addNewTabObserver = addNewTabObserver;
         

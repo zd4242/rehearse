@@ -55,7 +55,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly IYouTubeVideoDownloaderService _youTubeVideoDownloaderService;
     private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
     private readonly Func<YouTubeVideoPlayerViewModel> _videoPlayerVmFactory;
-    private readonly Func<IObserver<SongMedia>, HomeTabViewModel> _homeTabVmFactory;
+    private readonly Func<IObserver<SongMediaBase>, HomeTabViewModel> _homeTabVmFactory;
     private Song? _currentSong;
 
     public SongDetailViewModel(
@@ -68,7 +68,7 @@ public class SongDetailViewModel : ViewModelBase
         IYouTubeVideoDownloaderService youTubeVideoDownloaderService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<YouTubeVideoPlayerViewModel> videoPlayerVmFactory,
-        Func<IObserver<SongMedia>, HomeTabViewModel> homeTabVmFactory)
+        Func<IObserver<SongMediaBase>, HomeTabViewModel> homeTabVmFactory)
     {
         _imageStorageService = imageStorageService;
         _songDataService = songDataService;
@@ -138,7 +138,7 @@ public class SongDetailViewModel : ViewModelBase
         DisposeSongTabViewModels();
         SongTabViewModels.Clear();
 
-        var addNewTabSubject = new Subject<SongMedia>().DisposeWith(Disposables);
+        var addNewTabSubject = new Subject<SongMediaBase>().DisposeWith(Disposables);
         addNewTabSubject.Subscribe(media =>
         {
             if (_currentSong == null)
@@ -180,7 +180,7 @@ public class SongDetailViewModel : ViewModelBase
                 .DisposeWith(Disposables); // This timer gets cancelled when the user navigates back (and this VM is disposed)
     }
 
-    private SongTabViewModel? CreateSongTabViewModelFromMedia(SongMedia songMedia)
+    private SongTabViewModel? CreateSongTabViewModelFromMedia(SongMediaBase songMedia)
     {
         ViewModelBase? viewModel = null;
         string title = songMedia.Title;
@@ -307,7 +307,7 @@ public class SongDetailViewModel : ViewModelBase
         await _songDataService.SaveSongAsync(song, showSuccessNotification: false);
     }
 
-    private void ConfirmAndCloseTab(SongMedia media)
+    private void ConfirmAndCloseTab(SongMediaBase media)
     {
         var confirmVm = new ConfirmationModalViewModel
         {

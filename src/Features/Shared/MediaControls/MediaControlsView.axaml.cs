@@ -1,17 +1,17 @@
 using Avalonia.Input;
 
-namespace Rehearse.Features.Shared.VideoControls;
+namespace Rehearse.Features.Shared.MediaControls;
 
-public partial class VideoControlsView : UserControl
+public partial class MediaControlsView : UserControl
 {
-    public VideoControlsView()
+    public MediaControlsView()
     {
         InitializeComponent();
     }
 
     private void OnPlaybackRateWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is not VideoControlsViewModel viewModel)
+        if (DataContext is not MediaControlsViewModel viewModel)
             return;
 
         switch (e.Delta.Y)
@@ -28,7 +28,7 @@ public partial class VideoControlsView : UserControl
 
     private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is not VideoControlsViewModel viewModel)
+        if (DataContext is not MediaControlsViewModel viewModel)
             return;
 
         switch (e.Delta.Y)
@@ -45,7 +45,7 @@ public partial class VideoControlsView : UserControl
 
     private async void OnActiveLoopStartTimeWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is not VideoControlsViewModel viewModel)
+        if (DataContext is not MediaControlsViewModel viewModel)
             return;
 
         switch (e.Delta.Y)
@@ -62,7 +62,7 @@ public partial class VideoControlsView : UserControl
 
     private async void OnActiveLoopEndTimeWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is not VideoControlsViewModel viewModel)
+        if (DataContext is not MediaControlsViewModel viewModel)
             return;
 
         switch (e.Delta.Y)

@@ -15,7 +15,7 @@ public class Song : ReactiveObject
     [Reactive] public DateTime DateAdded { get; set; } = DateTime.Now;
     [Reactive] public DateTime LastPracticed { get; set; } = DateTime.Now;
     [Reactive] public bool IsFavorite { get; set; }
-    [Reactive] public ObservableCollection<SongMedia> Media { get; set; } = [];
+    [Reactive] public ObservableCollection<SongMediaBase> Media { get; set; } = [];
 
     [Reactive] public ObservableCollection<string> Tags { get; set; } = [];
 
