@@ -5,7 +5,7 @@ using ReactiveUI;
 
 namespace Rehearse.Core;
 
-public class ViewModelBase : ReactiveObject, IDisposable
+public class ViewModelBase : ReactiveObject, IDisposable, IActivatableViewModel
 {
     // Enable ViewModel to request View actions (hotkeys)
     private readonly Subject<string> _viewInteraction = new();
@@ -14,6 +14,8 @@ public class ViewModelBase : ReactiveObject, IDisposable
     {
         _viewInteraction.OnNext(actionName);
     }
+
+    public ViewModelActivator Activator { get; } = new();
 
     protected readonly CompositeDisposable Disposables = [];
 

@@ -1,6 +1,8 @@
+using Avalonia.ReactiveUI;
+
 namespace Rehearse.Features.Shared.Modals.EditSong;
 
-public partial class EditSongModalView : UserControl
+public partial class EditSongModalView : ReactiveUserControl<EditSongModalViewModel>
 {
     public static readonly string TitleTextBoxName = "TitleTextBox";
 

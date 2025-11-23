@@ -1,8 +1,9 @@
 using Avalonia.Input;
+using Avalonia.ReactiveUI;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
-public partial class MediaControlsView : UserControl
+public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewModel>
 {
     public MediaControlsView()
     {

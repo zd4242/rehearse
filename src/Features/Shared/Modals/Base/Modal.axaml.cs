@@ -1,6 +1,8 @@
+using Avalonia.ReactiveUI;
+
 namespace Rehearse.Features.Shared.Modals.Base;
 
-public partial class Modal : UserControl
+public partial class Modal : ReactiveUserControl<ModalViewModel>
 {
     public Modal()
     {

@@ -1,6 +1,8 @@
+using Avalonia.ReactiveUI;
+
 namespace Rehearse.Features.Shared.Modals.TextEdit;
 
-public partial class TextEditModalView : UserControl
+public partial class TextEditModalView : ReactiveUserControl<TextEditModalViewModel>
 {
     public static readonly string TextBoxName = "TextBox";
 

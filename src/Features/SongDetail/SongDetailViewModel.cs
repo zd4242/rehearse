@@ -25,7 +25,7 @@ using static Rehearse.Features.SongDetail.Tabs.TablatureDisplay.TablatureDisplay
 
 namespace Rehearse.Features.SongDetail;
 
-public class SongDetailViewModel : ViewModelBase, IActivatableViewModel
+public class SongDetailViewModel : ViewModelBase
 {
     private static readonly int _lastPracticedUpdateDelaySeconds = 5;
 
@@ -44,8 +44,6 @@ public class SongDetailViewModel : ViewModelBase, IActivatableViewModel
     public ICommand ToggleNotesCommand { get; }
     public ICommand SaveNotesCommand { get; }
     public ICommand EditSongCommand { get; }
-
-    public ViewModelActivator Activator { get; } = new();
 
     private readonly Subject<Unit> _navigateBackSubject;
     public IObservable<Unit> NavigateBack => _navigateBackSubject;

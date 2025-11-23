@@ -12,7 +12,7 @@ using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 
-public class TablatureDisplayViewModel : ViewModelBase, IActivatableViewModel
+public class TablatureDisplayViewModel : ViewModelBase
 {
     private readonly ObservableCollection<(Guid Id, Bitmap Image)> _images;
     public ObservableCollection<Bitmap> Images => new(_images.Select(x => x.Image));
@@ -56,8 +56,6 @@ public class TablatureDisplayViewModel : ViewModelBase, IActivatableViewModel
     public ICommand MoveImageLeftCommand { get; }
     public ICommand MoveImageRightCommand { get; }
     public ICommand DeleteCurrentImageCommand { get; }
-
-    public ViewModelActivator Activator { get; } = new();
 
     // Services
     private readonly INotificationService _notificationService;

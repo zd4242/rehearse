@@ -1,6 +1,8 @@
+using Avalonia.ReactiveUI;
+
 namespace Rehearse.Features.SongSelect.Components.BulkTagEditModal;
 
-public partial class BulkTagEditModalView : UserControl
+public partial class BulkTagEditModalView : ReactiveUserControl<BulkTagEditModalViewModel>
 {
     public static readonly string TitleTextBoxName = "TitleTextBox";
 

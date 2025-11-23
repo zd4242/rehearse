@@ -17,7 +17,7 @@ using Avalonia.Input;
 
 namespace Rehearse.Features.SongSelect;
 
-public class SongSelectViewModel : ViewModelBase, IActivatableViewModel
+public class SongSelectViewModel : ViewModelBase
 {
     [Reactive] public ObservableCollection<Song> Songs { get; set; } = [];
     [Reactive] public ObservableCollection<Song> FilteredSongs { get; set; } = [];
@@ -78,14 +78,11 @@ public class SongSelectViewModel : ViewModelBase, IActivatableViewModel
     private readonly Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
 
-    public ViewModelActivator Activator { get; } = new();
-
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
-
 
     public SongSelectViewModel(
          ISongDataService songDataService,

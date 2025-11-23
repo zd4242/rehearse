@@ -1,6 +1,8 @@
+using Avalonia.ReactiveUI;
+
 namespace Rehearse.Features.Shared.Modals.YouTubeDownload
 {
-    public partial class YouTubeDownloadModalView : UserControl
+    public partial class YouTubeDownloadModalView : ReactiveUserControl<YouTubeDownloadModalViewModel>
     {
         public YouTubeDownloadModalView()
         {

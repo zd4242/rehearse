@@ -1,6 +1,8 @@
+using Avalonia.ReactiveUI;
+
 namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 
-public partial class YouTubeVideoPlayerView : UserControl
+public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPlayerViewModel>
 {
     public YouTubeVideoPlayerView()
     {

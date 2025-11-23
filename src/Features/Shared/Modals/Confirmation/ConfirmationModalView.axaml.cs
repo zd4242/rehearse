@@ -1,6 +1,8 @@
+using Avalonia.ReactiveUI;
+
 namespace Rehearse.Features.Shared.Modals.Confirmation;
 
-public partial class ConfirmationModalView : UserControl
+public partial class ConfirmationModalView : ReactiveUserControl<ConfirmationModalViewModel>
 {
     public static readonly string ConfirmButtonName = "ConfirmButton";
 
