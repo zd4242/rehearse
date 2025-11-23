@@ -10,6 +10,7 @@ using Rehearse.Services.Contracts;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using Rehearse.Features.Shared.Contracts;
 
 namespace Rehearse.Features.Shared.MediaControls;
 

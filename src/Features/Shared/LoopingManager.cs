@@ -5,7 +5,7 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Models;
 
-namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
+namespace Rehearse.Features.Shared;
 
 public class LoopingManager : ReactiveObject
 {

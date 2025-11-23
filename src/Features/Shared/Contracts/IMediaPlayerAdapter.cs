@@ -1,4 +1,4 @@
-namespace Rehearse.Features.SongDetail;
+namespace Rehearse.Features.Shared.Contracts;
 
 public interface IMediaPlayerAdapter
 {
