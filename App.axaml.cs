@@ -42,6 +42,7 @@ public partial class App : Application
         services.AddSingleton<IAudioPlaybackService, AudioPlaybackService>();
         services.AddSingleton<ITagManagementService, TagManagementService>();
         services.AddSingleton<IYouTubeVideoDownloaderService, YouTubeVideoDownloaderService>();
+        services.AddSingleton<IHotkeyService, HotkeyService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();
@@ -71,21 +72,27 @@ public partial class App : Application
                 DataContext = _serviceProvider?.GetRequiredService<MainWindowViewModel>(),
             };
 
-            // Add global keydown handler here
-            desktop.MainWindow.AddHandler(InputElement.KeyDownEvent, (s, e) =>
+            // Register hotkey service
+            if (_serviceProvider?.GetRequiredService<IHotkeyService>() is HotkeyService concreteHotkeyService)
             {
-                if (e.Key != Key.Escape) 
-                    return;
-                
-                var modalService = _serviceProvider?.GetRequiredService<IModalService>();
-                
-                if (modalService?.IsModalOpen != true)
-                    return;
-                
-                modalService.CloseModal();
-                e.Handled = true; // Prevent further processing of the event
-                
-            }, RoutingStrategies.Tunnel);  // Use Tunneling to ensure the event is handled first
+                concreteHotkeyService.SetTopLevel(desktop.MainWindow);
+            }
+
+            // Add global keydown handler here
+            // desktop.MainWindow.AddHandler(InputElement.KeyDownEvent, (s, e) =>
+            // {
+            //     if (e.Key != Key.Escape)
+            //         return;
+
+            //     var modalService = _serviceProvider?.GetRequiredService<IModalService>();
+
+            //     if (modalService?.IsModalOpen != true)
+            //         return;
+
+            //     modalService.CloseModal();
+            //     e.Handled = true; // Prevent further processing of the event
+
+            // }, RoutingStrategies.Tunnel);  // Use Tunneling to ensure the event is handled first
         }
 
         base.OnFrameworkInitializationCompleted();

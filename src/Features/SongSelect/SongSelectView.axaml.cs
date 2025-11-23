@@ -1,14 +1,16 @@
+using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using Avalonia.Input;
+using Avalonia.ReactiveUI;
 using Avalonia.VisualTree;
+using ReactiveUI;
 
 namespace Rehearse.Features.SongSelect;
 
-public partial class SongSelectView : UserControl
+public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
 {
     public static readonly string SearchBoxName = "SearchBox";
 
-    private IDisposable? _keyDownHandler;
     private IDisposable? _pointerPressedHandler;
 
     public static readonly DirectProperty<SongSelectView, int> ColumnCountProperty =
@@ -33,6 +35,34 @@ public partial class SongSelectView : UserControl
 
         AttachedToVisualTree += SongSelectView_AttachedToVisualTree;
         DetachedFromVisualTree += SongSelectView_DetachedFromVisualTree;
+
+        this.WhenActivated(disposables =>
+        {
+            if (ViewModel == null) return;
+
+            ViewModel.ViewInteraction
+                .Subscribe(action =>
+                {
+                    switch (action)
+                    {
+                        case SongSelectViewActions.FocusSearch:
+                            var box = this.FindControl<TextBox>(SearchBoxName);
+                            box?.Focus();
+                            box?.SelectAll();
+                            break;
+
+                        case SongSelectViewActions.ClearAndUnfocusSearch:
+                            var searchBox = this.FindControl<TextBox>(SearchBoxName);
+                            if (searchBox != null && searchBox.IsFocused)
+                            {
+                                searchBox.Clear();
+                                Focus(); // Unfocus the textbox
+                            }
+                            break;
+                    }
+                })
+                .DisposeWith(disposables);
+        });
     }
 
     private void UpdateGridColumns()
@@ -40,11 +70,11 @@ public partial class SongSelectView : UserControl
         if (Bounds.Width <= 0)
             return;
 
-        var targetWidth = 230;
+        const int targetWidth = 230;
         ColumnCount = Math.Max(1, (int)(Bounds.Width / targetWidth));
     }
 
-    private static bool IsPartOfSearchBox(Visual visual, TextBox searchBox)
+    private static bool IsPartOfSearchBox(Visual visual, TextBox? searchBox)
     {
         if (searchBox == null)
             return false;
@@ -67,42 +97,15 @@ public partial class SongSelectView : UserControl
         Focus();
 
         var topLevel = TopLevel.GetTopLevel(this);
-        if (topLevel != null)
-        {
-            var searchTextBox = this.FindControl<TextBox>(SearchBoxName);
-            if (searchTextBox == null)
-                throw new Exception("Cannot find textbox in codebehind");
-
-            // Existing keyboard handler
-            _keyDownHandler = Observable.FromEventPattern<KeyEventArgs>(
-                h => topLevel.KeyDown += h,
-                h => topLevel.KeyDown -= h
-            )
-            .Subscribe(x =>
-            {
-                // Focus search textbox on Ctrl + F
-                if (x.EventArgs.Key == Key.F
-                    && x.EventArgs.KeyModifiers == KeyModifiers.Control
-                    && searchTextBox != null)
-                {
-                    searchTextBox.Focus(); // TODO: Fix this stealing focus from the modal when active. Check if currently focused element is a part (child) of this user control
-                    searchTextBox.SelectAll();
-                    x.EventArgs.Handled = true; // Prevent further processing
-                }
-
-                // Clear and unfocus textbox with ESC
-                else if (x.EventArgs.Key == Key.Escape
-                    && searchTextBox != null
-                    && searchTextBox.IsFocused)
-                {
-                    searchTextBox.Clear();
-                    Focus();
-                    x.EventArgs.Handled = true; // Prevent further processing
-                }
-            });
-
-            // Add pointer pressed handler
-            _pointerPressedHandler = Observable.FromEventPattern<PointerPressedEventArgs>(
+        if (topLevel == null)
+            return;
+        
+        var searchTextBox = this.FindControl<TextBox>(SearchBoxName);
+        if (searchTextBox == null)
+            throw new Exception("Cannot find textbox in code behind");
+        
+        // Add pointer pressed handler
+        _pointerPressedHandler = Observable.FromEventPattern<PointerPressedEventArgs>(
                 h => topLevel.PointerPressed += h,
                 h => topLevel.PointerPressed -= h
             )
@@ -111,24 +114,22 @@ public partial class SongSelectView : UserControl
                 var clickedElement = x.EventArgs.Source as Visual;
                 if (clickedElement == null)
                     return;
-
+                
                 if (searchTextBox.IsFocused && !IsPartOfSearchBox(clickedElement, searchTextBox))
                 {
                     Focus();
                     x.EventArgs.Handled = true; // Indicate we handled the press here
                 }
-
+                
                 // else if (!searchTextBox.IsFocused && this.IsVisualAncestorOf(clickedElement))
                 // {
                 //     Focus();
                 // }
             });
-        }
     }
 
     private void SongSelectView_DetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        _keyDownHandler?.Dispose();
         _pointerPressedHandler?.Dispose();
     }
 }

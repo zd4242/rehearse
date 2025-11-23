@@ -12,10 +12,12 @@ using Rehearse.Features.SongSelect.Components;
 using Rehearse.Features.SongSelect.Components.AddSongModal;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
+using System.Reactive;
+using Avalonia.Input;
 
 namespace Rehearse.Features.SongSelect;
 
-public class SongSelectViewModel : ViewModelBase
+public class SongSelectViewModel : ViewModelBase, IActivatableViewModel
 {
     [Reactive] public ObservableCollection<Song> Songs { get; set; } = [];
     [Reactive] public ObservableCollection<Song> FilteredSongs { get; set; } = [];
@@ -76,17 +78,21 @@ public class SongSelectViewModel : ViewModelBase
     private readonly Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
 
+    public ViewModelActivator Activator { get; } = new();
+
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
 
+
     public SongSelectViewModel(
          ISongDataService songDataService,
          INotificationService notificationService,
          ILoggingService loggingService,
          IModalService modalService,
+         IHotkeyService hotkeyService,
          ITagManagementService tagManagementService)
     {
         _songDataService = songDataService;
@@ -162,6 +168,21 @@ public class SongSelectViewModel : ViewModelBase
             .WhereNotNull()
             .Subscribe(x => ApplySearchFilters())
             .DisposeWith(Disposables);
+
+        this.WhenActivated(d =>
+        {
+            // ctrl+F -> Request "FocusSearch"
+            hotkeyService.Register(
+                new KeyGesture(Key.F, KeyModifiers.Control),
+                ReactiveCommand.Create(() => RequestViewAction(SongSelectViewActions.FocusSearch))
+            ).DisposeWith(d);
+
+            // esc -> Request "ClearSearch"
+            hotkeyService.Register(
+                new KeyGesture(Key.Escape),
+                ReactiveCommand.Create(() => RequestViewAction(SongSelectViewActions.ClearAndUnfocusSearch))
+            ).DisposeWith(d);
+        });
     }
 
     private async Task LoadSongsAsync()
