@@ -25,6 +25,11 @@ public class ModalService(ILoggingService loggingService) : ReactiveObject, IMod
 
     public void ShowModal(ViewModelBase modalViewModel)
     {
+        if (IsModalOpen)
+        {
+            loggingService.Warning("Trying to open a new modal when one is already open.");
+        }
+
         _elementToRestoreFocusTo = null;
 
         var lifetime = GetDesktopLifetime();

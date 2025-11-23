@@ -104,49 +104,18 @@ public class SongSelectViewModel : ViewModelBase
         SongClickCommand = ReactiveCommand.Create((Song song) => _songSelected.OnNext(song)).DisposeWith(Disposables);
         ToggleSortOrderCommand = ReactiveCommand.Create(() => { SortDescending = !SortDescending; }).DisposeWith(Disposables);
         ClearSearchCommand = ReactiveCommand.Create(() => SearchText = string.Empty).DisposeWith(Disposables);
+        ToggleFavoriteCommand = ReactiveCommand.CreateFromTask<Song>(ToggleSongFavoriteStatus).DisposeWith(Disposables);
+        DeleteSongCommand = ReactiveCommand.CreateFromTask<Song>(DeleteSong).DisposeWith(Disposables);
 
         OpenAddSongModalCommand = ReactiveCommand.Create(() =>
         {
             if (!_modalService.IsModalOpen)
-            {
                 _modalService.ShowModal(CreateAddSongViewModel());
-            }
         }).DisposeWith(Disposables);
 
         EditSongCommand = ReactiveCommand.Create<Song>((song) =>
-        {
-            _modalService.ShowModal(CreateEditSongViewModel(song));
-        }).DisposeWith(Disposables);
-
-        ToggleFavoriteCommand = ReactiveCommand.CreateFromTask<Song>(async (song) =>
-        {
-            try
-            {
-                song.IsFavorite = !song.IsFavorite;
-                await _songDataService.SaveSongAsync(song);
-                ApplySearchFilters();
-            }
-            catch (Exception ex)
-            {
-                _notificationService.ShowError($"Failed to update favorite status: {ex.Message}");
-                // Revert the toggle if save failed
-                song.IsFavorite = !song.IsFavorite;
-            }
-        }).DisposeWith(Disposables);
-
-        DeleteSongCommand = ReactiveCommand.CreateFromTask<Song>(async (song) =>
-        {
-            try
-            {
-                await _songDataService.DeleteSongAsync(song);
-                Songs.Remove(song);
-                ApplySearchFilters();
-            }
-            catch (Exception ex)
-            {
-                _notificationService.ShowError($"Failed to delete song: {ex.Message}");
-            }
-        }).DisposeWith(Disposables);
+            _modalService.ShowModal(CreateEditSongViewModel(song))
+        ).DisposeWith(Disposables);
 
         ToggleViewCommand = ReactiveCommand.Create(() =>
         {
@@ -166,9 +135,14 @@ public class SongSelectViewModel : ViewModelBase
             .Subscribe(x => ApplySearchFilters())
             .DisposeWith(Disposables);
 
+        SetUpHotkeys(hotkeyService);
+    }
+
+    private void SetUpHotkeys(IHotkeyService hotkeyService)
+    {
         this.WhenActivated(d =>
         {
-            // ctrl+F -> Request "FocusSearch"
+            // ctrl + 'F' -> Request "FocusSearch"
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.F, KeyModifiers.Control),
                 ReactiveCommand.Create(() => RequestViewAction(SongSelectViewActions.FocusSearch))
@@ -178,6 +152,12 @@ public class SongSelectViewModel : ViewModelBase
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.Escape),
                 ReactiveCommand.Create(() => RequestViewAction(SongSelectViewActions.ClearAndUnfocusSearch))
+            ).DisposeWith(d);
+
+            // ctrl + 'N' -> open add song modal
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.N, KeyModifiers.Control),
+                OpenAddSongModalCommand
             ).DisposeWith(d);
         });
     }
@@ -373,6 +353,35 @@ public class SongSelectViewModel : ViewModelBase
         }).DisposeWith(Disposables);
 
         return editSongVm;
+    }
+
+    private async Task ToggleSongFavoriteStatus(Song song)
+    {
+        try
+        {
+            song.IsFavorite = !song.IsFavorite;
+            await _songDataService.SaveSongAsync(song);
+            ApplySearchFilters();
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"Failed to update favorite status: {ex.Message}");
+            song.IsFavorite = !song.IsFavorite; // Revert the toggle if save failed
+        }
+    }
+
+    private async Task DeleteSong(Song song)
+    {
+        try
+        {
+            await _songDataService.DeleteSongAsync(song);
+            Songs.Remove(song);
+            ApplySearchFilters();
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"Failed to delete song: {ex.Message}");
+        }
     }
 
     protected override void Dispose(bool disposing)

@@ -23,10 +23,6 @@
         <converters:RelativeDateTimeConverter x:Key="RelativeDateTimeConverter"/>
     </UserControl.Resources>
 
-    <UserControl.KeyBindings>
-        <KeyBinding Gesture="Ctrl+N" Command="{Binding OpenAddSongModalCommand}" />
-    </UserControl.KeyBindings>
-
     <UserControl.Styles>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="#1DB954"/>
