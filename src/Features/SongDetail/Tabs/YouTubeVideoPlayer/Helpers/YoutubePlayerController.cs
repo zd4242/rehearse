@@ -35,7 +35,7 @@ public class YoutubePlayerController : ReactiveObject
         // Load the content from our fake origin
         _webView.LoadUrl(_fakeOrigin);
 
-        _webView.ShowDeveloperTools();
+        // _webView.ShowDeveloperTools();
 
         // Wait a bit for the bridge to be ready before loading content
         // Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
@@ -125,7 +125,7 @@ public class YoutubePlayerController : ReactiveObject
                             if (typeof {_bridgeName} === 'undefined')
                                 return;
 
-                            if (player) {{
+                            if (player && typeof player.getCurrentTime === 'function') {{
                                 let currentTime = player.getCurrentTime();
                                 let duration = player.getDuration();
                                 let rate = player.getPlaybackRate();
@@ -223,7 +223,6 @@ public class YoutubePlayerController : ReactiveObject
 
     public void HandlePlayerReady()
     {
-        System.Console.WriteLine("Player ready");
         IsPlayerReady = true;
     }
 
