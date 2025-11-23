@@ -7,6 +7,7 @@ namespace Rehearse.Core;
 
 public class ViewModelBase : ReactiveObject, IDisposable
 {
+    // Enable ViewModel to request View actions (hotkeys)
     private readonly Subject<string> _viewInteraction = new();
     public IObservable<string> ViewInteraction => _viewInteraction.AsObservable();
     protected void RequestViewAction(string actionName)

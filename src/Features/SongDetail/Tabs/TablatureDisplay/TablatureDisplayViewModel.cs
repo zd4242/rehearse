@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Reactive.Disposables;
 using System.Reactive.Subjects;
 using System.Windows.Input;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -10,7 +12,7 @@ using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 
-public class TablatureDisplayViewModel : ViewModelBase
+public class TablatureDisplayViewModel : ViewModelBase, IActivatableViewModel
 {
     private readonly ObservableCollection<(Guid Id, Bitmap Image)> _images;
     public ObservableCollection<Bitmap> Images => new(_images.Select(x => x.Image));
@@ -55,6 +57,8 @@ public class TablatureDisplayViewModel : ViewModelBase
     public ICommand MoveImageRightCommand { get; }
     public ICommand DeleteCurrentImageCommand { get; }
 
+    public ViewModelActivator Activator { get; } = new();
+
     // Services
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
@@ -74,7 +78,8 @@ public class TablatureDisplayViewModel : ViewModelBase
 
     public TablatureDisplayViewModel(
         INotificationService notificationService,
-        ILoggingService loggingService)
+        ILoggingService loggingService,
+        IHotkeyService hotkeyService)
     {
         _notificationService = notificationService;
         _loggingService = loggingService;
@@ -98,6 +103,8 @@ public class TablatureDisplayViewModel : ViewModelBase
         MoveImageLeftCommand = ReactiveCommand.Create(() => AdjustImageOrder(-1));
         MoveImageRightCommand = ReactiveCommand.Create(() => AdjustImageOrder(1));
         DeleteCurrentImageCommand = ReactiveCommand.CreateFromTask(DeleteCurrentImage);
+
+        SetUpHotkeys(hotkeyService);
     }
 
     public void LoadImages(IEnumerable<(Guid Id, Bitmap? Image)> images)
@@ -127,6 +134,30 @@ public class TablatureDisplayViewModel : ViewModelBase
         _currentImageIndex = _images.Count - 1;
         UpdateCurrentImage();
         UpdateNavigationState();
+    }
+
+    private void SetUpHotkeys(IHotkeyService hotkeyService)
+    {
+        this.WhenActivated(d =>
+        {
+            // left or down arrow -> previous image
+            hotkeyService.Register(
+                [new KeyGesture(Key.Left), new KeyGesture(Key.Down)],
+                PreviousImageCommand
+            ).DisposeWith(d);
+
+            // right or up arrow -> next image
+            hotkeyService.Register(
+                [new KeyGesture(Key.Right), new KeyGesture(Key.Up)],
+                NextImageCommand
+            ).DisposeWith(d);
+
+            // ctrl + V -> paste image
+            hotkeyService.Register(
+                new KeyGesture(Key.V, KeyModifiers.Control),
+                HandleImagePasteCommand
+            ).DisposeWith(d);
+        });
     }
 
     private void AdjustImageOrder(int direction)

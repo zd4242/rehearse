@@ -415,6 +415,7 @@ public class SongDetailViewModel : ViewModelBase
             _notificationService.ShowError($"An error occurred: {ex.Message}");
         }
     }
+
     private void DisposeSongTabViewModels()
     {
         foreach (var tab in SongTabViewModels)

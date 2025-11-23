@@ -11,7 +11,7 @@ public class HotkeyService : IHotkeyService
     private readonly Dictionary<KeyGesture, List<ICommand>> _registrations = [];
     private TopLevel? _topLevel;
 
-    private List<KeyGesture> ValidSingleKeyHotkeys { get; } = [
+    private HashSet<KeyGesture> ValidSingleKeyHotkeys { get; } = [
         new KeyGesture(Key.Escape)
     ];
 
@@ -46,6 +46,18 @@ public class HotkeyService : IHotkeyService
                 }
             }
         });
+    }
+
+    public IDisposable Register(IEnumerable<KeyGesture> gestures, ICommand command)
+    {
+        var disposables = new CompositeDisposable();
+
+        foreach (var gesture in gestures)
+        {
+            disposables.Add(Register(gesture, command));
+        }
+
+        return disposables;
     }
 
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)

@@ -36,6 +36,7 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
         AttachedToVisualTree += SongSelectView_AttachedToVisualTree;
         DetachedFromVisualTree += SongSelectView_DetachedFromVisualTree;
 
+        // List to viewmodel for hotkey actions
         this.WhenActivated(disposables =>
         {
             if (ViewModel == null) return;
@@ -99,11 +100,11 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel == null)
             return;
-        
+
         var searchTextBox = this.FindControl<TextBox>(SearchBoxName);
         if (searchTextBox == null)
             throw new Exception("Cannot find textbox in code behind");
-        
+
         // Add pointer pressed handler
         _pointerPressedHandler = Observable.FromEventPattern<PointerPressedEventArgs>(
                 h => topLevel.PointerPressed += h,
@@ -111,20 +112,14 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
             )
             .Subscribe(x =>
             {
-                var clickedElement = x.EventArgs.Source as Visual;
-                if (clickedElement == null)
+                if (x.EventArgs.Source is not Visual clickedElement)
                     return;
-                
+
                 if (searchTextBox.IsFocused && !IsPartOfSearchBox(clickedElement, searchTextBox))
                 {
                     Focus();
                     x.EventArgs.Handled = true; // Indicate we handled the press here
                 }
-                
-                // else if (!searchTextBox.IsFocused && this.IsVisualAncestorOf(clickedElement))
-                // {
-                //     Focus();
-                // }
             });
     }
 
