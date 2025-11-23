@@ -2,9 +2,9 @@
 using System.Reactive.Linq;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using Rehearse.Components.Modals;
-using Rehearse.Components.Notifications;
 using Rehearse.Core;
+using Rehearse.Features.Shared.Modals.Base;
+using Rehearse.Features.Shared.Notifications;
 using Rehearse.Features.SongDetail;
 using Rehearse.Features.SongSelect;
 using Rehearse.Models;

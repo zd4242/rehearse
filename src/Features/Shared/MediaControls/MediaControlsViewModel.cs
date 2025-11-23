@@ -1,16 +1,14 @@
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using Rehearse.Components.Modals.Confirmation;
-using Rehearse.Components.Modals.TextEdit;
 using Rehearse.Core;
-using Rehearse.Features.SongDetail;
-using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using Rehearse.Features.Shared.Contracts;
+using Rehearse.Features.Shared.Modals.Confirmation;
+using Rehearse.Features.Shared.Modals.TextEdit;
 
 namespace Rehearse.Features.Shared.MediaControls;
 

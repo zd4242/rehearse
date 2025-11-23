@@ -3,7 +3,7 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Services.Contracts;
 using WebViewControl;
 
-namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
+namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer.Helpers;
 
 public class YoutubePlayerController : ReactiveObject
 {

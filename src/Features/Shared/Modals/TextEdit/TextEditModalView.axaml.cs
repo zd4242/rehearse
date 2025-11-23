@@ -1,4 +1,4 @@
-namespace Rehearse.Components.Modals.TextEdit;
+namespace Rehearse.Features.Shared.Modals.TextEdit;
 
 public partial class TextEditModalView : UserControl
 {

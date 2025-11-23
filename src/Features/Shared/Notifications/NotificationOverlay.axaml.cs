@@ -2,7 +2,7 @@ using System.Globalization;
 using Avalonia.Data.Converters;
 using Rehearse.Services.Contracts;
 
-namespace Rehearse.Components.Notifications;
+namespace Rehearse.Features.Shared.Notifications;
 
 public class SeverityToIconConverter : IValueConverter
 {

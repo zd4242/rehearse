@@ -2,7 +2,7 @@ using System.Windows.Input;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 
-namespace Rehearse.Components.Modals.TextEdit;
+namespace Rehearse.Features.Shared.Modals.TextEdit;
 
 public class TextEditModalViewModel : ViewModelBase
 {

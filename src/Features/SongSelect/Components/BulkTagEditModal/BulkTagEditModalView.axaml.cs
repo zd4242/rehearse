@@ -1,4 +1,4 @@
-namespace Rehearse.Components.Modals.BulkTagEdit;
+namespace Rehearse.Features.SongSelect.Components.BulkTagEditModal;
 
 public partial class BulkTagEditModalView : UserControl
 {

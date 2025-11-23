@@ -6,7 +6,7 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Models;
 
-namespace Rehearse.Components.Modals.EditSong;
+namespace Rehearse.Features.Shared.Modals.EditSong;
 
 public class EditSongModalViewModel : ViewModelBase
 {

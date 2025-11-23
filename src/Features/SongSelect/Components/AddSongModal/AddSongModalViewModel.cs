@@ -5,7 +5,7 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 
-namespace Rehearse.Components.Modals.AddSong;
+namespace Rehearse.Features.SongSelect.Components.AddSongModal;
 
 public class AddSongModalViewModel : ViewModelBase
 {

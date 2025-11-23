@@ -2,10 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:bulkTagEdit="clr-namespace:Rehearse.Components.Modals.BulkTagEdit"
+             xmlns:bulkTagEditModal="clr-namespace:Rehearse.Features.SongSelect.Components.BulkTagEditModal"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="550"
-             x:DataType="bulkTagEdit:BulkTagEditModalViewModel"
-             x:Class="Rehearse.Components.Modals.BulkTagEdit.BulkTagEditModalView">
+             x:DataType="bulkTagEditModal:BulkTagEditModalViewModel"
+             x:Class="Rehearse.Features.SongSelect.Components.BulkTagEditModal.BulkTagEditModalView">
     <Border Background="#3a3a3a" CornerRadius="8" Padding="20" MinWidth="600" MinHeight="400">
         <DockPanel>
             <!-- Title -->
@@ -48,7 +48,7 @@
                     <Border Background="#2a2a2a" CornerRadius="4">
                         <ListBox ItemsSource="{Binding FilteredSongs}" IsEnabled="{Binding SelectedTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                             <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="bulkTagEdit:SongCheckItemViewModel">
+                                <DataTemplate x:DataType="bulkTagEditModal:SongCheckItemViewModel">
                                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="8,6">
                                         <CheckBox IsChecked="{Binding IsChecked}"/>
                                         <TextBlock>

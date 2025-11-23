@@ -2,10 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:vm="using:Rehearse.Components.Modals.YouTubeDownload"
+             xmlns:youTubeDownload="clr-namespace:Rehearse.Features.Shared.Modals.YouTubeDownload"
              mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="350"
-             x:Class="Rehearse.Components.Modals.YouTubeDownload.YouTubeDownloadModalView"
-             x:DataType="vm:YouTubeDownloadModalViewModel">
+             x:Class="Rehearse.Features.Shared.Modals.YouTubeDownload.YouTubeDownloadModalView"
+             x:DataType="youTubeDownload:YouTubeDownloadModalViewModel">
     
     <Border Padding="20" MinWidth="450">
         <StackPanel Spacing="15">

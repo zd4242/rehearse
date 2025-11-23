@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:modalVms="clr-namespace:Rehearse.Components.Modals.Confirmation"
-             x:DataType="modalVms:ConfirmationModalViewModel"
-             x:Class="Rehearse.Components.Modals.Confirmation.ConfirmationModalView">
+             xmlns:confirmation="clr-namespace:Rehearse.Features.Shared.Modals.Confirmation"
+             x:DataType="confirmation:ConfirmationModalViewModel"
+             x:Class="Rehearse.Features.Shared.Modals.Confirmation.ConfirmationModalView">
     <StackPanel Margin="20" Spacing="10">
         <StackPanel Spacing="5">
             <TextBlock Text="{Binding Prompt}"/>
@@ -13,7 +13,7 @@
                     Spacing="10"
                     Margin="0,20,0,0">
             <Button Content="Yes" 
-                    Name="{x:Static modalVms:ConfirmationModalView.ConfirmButtonName}"
+                    Name="{x:Static confirmation:ConfirmationModalView.ConfirmButtonName}"
                     HorizontalContentAlignment="Center"
                     Command="{Binding ConfirmCommand}"
                     Width="80"/>

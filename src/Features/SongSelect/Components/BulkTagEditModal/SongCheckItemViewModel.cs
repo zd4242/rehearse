@@ -2,7 +2,7 @@ using ReactiveUI;
 using Rehearse.Core;
 using Rehearse.Models;
 
-namespace Rehearse.Components.Modals.BulkTagEdit;
+namespace Rehearse.Features.SongSelect.Components.BulkTagEditModal;
 
 public class SongCheckItemViewModel : ViewModelBase
 {

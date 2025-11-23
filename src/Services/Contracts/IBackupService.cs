@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Rehearse.Models;
 
 namespace Rehearse.Services.Contracts;

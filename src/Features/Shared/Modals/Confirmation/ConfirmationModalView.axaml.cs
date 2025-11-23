@@ -1,4 +1,4 @@
-namespace Rehearse.Components.Modals.Confirmation;
+namespace Rehearse.Features.Shared.Modals.Confirmation;
 
 public partial class ConfirmationModalView : UserControl
 {

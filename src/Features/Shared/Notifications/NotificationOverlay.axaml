@@ -1,9 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:contracts="using:Rehearse.Services.Contracts"
-             xmlns:vm="clr-namespace:Rehearse.Components.Notifications"
-             x:Class="Rehearse.Components.Notifications.NotificationOverlay"
-             x:DataType="vm:NotificationOverlayViewModel">
+             xmlns:notifications="clr-namespace:Rehearse.Features.Shared.Notifications"
+             x:Class="Rehearse.Features.Shared.Notifications.NotificationOverlay"
+             x:DataType="notifications:NotificationOverlayViewModel">
     
     <UserControl.Styles>
         <Style Selector="Border.notification">

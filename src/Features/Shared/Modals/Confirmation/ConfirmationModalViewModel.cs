@@ -2,7 +2,7 @@ using System.Windows.Input;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 
-namespace Rehearse.Components.Modals.Confirmation;
+namespace Rehearse.Features.Shared.Modals.Confirmation;
 
 public class ConfirmationModalViewModel : ViewModelBase
 {

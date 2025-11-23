@@ -5,7 +5,7 @@ using ReactiveUI;
 using Rehearse.Core;
 using Rehearse.Services.Contracts;
 
-namespace Rehearse.Components.Notifications;
+namespace Rehearse.Features.Shared.Notifications;
 
 public class NotificationOverlayViewModel : ViewModelBase
 {

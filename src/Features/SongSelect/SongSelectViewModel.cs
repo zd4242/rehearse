@@ -1,4 +1,3 @@
-using DynamicData;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using System.Collections.ObjectModel;
@@ -6,11 +5,11 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Windows.Input;
-using Rehearse.Components;
-using Rehearse.Components.Modals.AddSong;
-using Rehearse.Components.Modals.EditSong;
 using Rehearse.Core;
 using Rehearse.Enums;
+using Rehearse.Features.Shared.Modals.EditSong;
+using Rehearse.Features.SongSelect.Components;
+using Rehearse.Features.SongSelect.Components.AddSongModal;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 

@@ -7,7 +7,7 @@ using Rehearse.Core;
 using Rehearse.Services.Contracts;
 using YoutubeExplode.Videos.Streams;
 
-namespace Rehearse.Components.Modals.YouTubeDownload;
+namespace Rehearse.Features.Shared.Modals.YouTubeDownload;
 
 public class YouTubeDownloadModalViewModel : ViewModelBase
 {

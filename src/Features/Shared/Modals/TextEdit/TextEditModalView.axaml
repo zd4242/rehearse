@@ -1,13 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:textEdit="clr-namespace:Rehearse.Components.Modals.TextEdit"
-             xmlns:textEdit1="clr-namespace:Rehearse.Components.Modals.TextEdit"
-             x:DataType="textEdit1:TextEditModalViewModel"
-             x:Class="Rehearse.Components.Modals.TextEdit.TextEditModalView">
+             xmlns:textEdit="clr-namespace:Rehearse.Features.Shared.Modals.TextEdit"
+             x:DataType="textEdit:TextEditModalViewModel"
+             x:Class="Rehearse.Features.Shared.Modals.TextEdit.TextEditModalView">
     <StackPanel Margin="20" Spacing="10">
         <StackPanel Spacing="5">
             <TextBlock Text="{Binding Label}"/>
-            <TextBox Name="{x:Static textEdit1:TextEditModalView.TextBoxName}" 
+            <TextBox Name="{x:Static textEdit:TextEditModalView.TextBoxName}" 
                      Text="{Binding Value}"/>
         </StackPanel>
         

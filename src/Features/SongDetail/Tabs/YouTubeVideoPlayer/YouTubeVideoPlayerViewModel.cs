@@ -11,6 +11,7 @@ using Rehearse.Enums;
 using Rehearse.Features.Shared;
 using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.MediaControls;
+using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer.Helpers;
 using Rehearse.Models;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;

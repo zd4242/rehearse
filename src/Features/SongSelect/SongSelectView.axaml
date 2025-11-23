@@ -6,9 +6,8 @@
              xmlns:models="using:Rehearse.Models"
              xmlns:enums="using:Rehearse.Enums"
              xmlns:songSelect="clr-namespace:Rehearse.Features.SongSelect"
-             xmlns:components="clr-namespace:Rehearse.Components"
              xmlns:converters="clr-namespace:Rehearse.Converters"
-             xmlns:components1="clr-namespace:Rehearse.Components"
+             xmlns:components="clr-namespace:Rehearse.Features.SongSelect.Components"
              d:DesignHeight="450"
              d:DesignWidth="800"
              x:CompileBindings="True"
@@ -270,7 +269,7 @@
                                             <ScrollViewer>
                                                 <ItemsControl ItemsSource="{Binding TagFilterOptions}" Margin="5">
                                                     <ItemsControl.ItemTemplate>
-                                                        <DataTemplate DataType="components1:TagFilterItemViewModel">
+                                                        <DataTemplate DataType="components:TagFilterItemViewModel">
                                                             <CheckBox Content="{Binding Name}"
                                                                     IsChecked="{Binding IsSelected}"
                                                                     Margin="2"/>

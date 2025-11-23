@@ -1,4 +1,4 @@
-namespace Rehearse.Components.Modals.EditSong;
+namespace Rehearse.Features.Shared.Modals.EditSong;
 
 public partial class EditSongModalView : UserControl
 {

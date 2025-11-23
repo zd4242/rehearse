@@ -1,4 +1,4 @@
-namespace Rehearse.Components.Modals.AddSong;
+namespace Rehearse.Features.SongSelect.Components.AddSongModal;
 
 public partial class AddSongModalView : UserControl
 {

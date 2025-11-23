@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:modalVms="clr-namespace:Rehearse.Components.Modals.EditSong"
-             xmlns:addSong="clr-namespace:Rehearse.Components.Modals.AddSong"
-             x:DataType="modalVms:EditSongModalViewModel"
-             x:Class="Rehearse.Components.Modals.EditSong.EditSongModalView">
+             xmlns:editSong="clr-namespace:Rehearse.Features.Shared.Modals.EditSong"
+             xmlns:addSongModal="clr-namespace:Rehearse.Features.SongSelect.Components.AddSongModal"
+             x:DataType="editSong:EditSongModalViewModel"
+             x:Class="Rehearse.Features.Shared.Modals.EditSong.EditSongModalView">
     <StackPanel Margin="20" Spacing="10">
         <TextBlock Text="Edit Song" 
                   FontSize="20" 
@@ -11,7 +11,7 @@
         
         <StackPanel Spacing="5">
             <TextBlock Text="Title:"/>
-            <TextBox Name="{x:Static addSong:AddSongModalView.TitleTextBoxName}" 
+            <TextBox Name="{x:Static addSongModal:AddSongModalView.TitleTextBoxName}" 
                      Text="{Binding Title}"/>
         </StackPanel>
         
@@ -40,7 +40,7 @@
                         <Border Background="#505050" CornerRadius="10" Padding="8,4" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="5">
                                 <TextBlock Text="{Binding}" VerticalAlignment="Center" FontSize="12"/>
-                                <Button Command="{Binding $parent[UserControl].((modalVms:EditSongModalViewModel)DataContext).RemoveTagCommand}"
+                                <Button Command="{Binding $parent[UserControl].((editSong:EditSongModalViewModel)DataContext).RemoveTagCommand}"
                                         CommandParameter="{Binding}"
                                         Background="Transparent" Padding="0" Width="16" Height="16"
                                         VerticalContentAlignment="Center" HorizontalContentAlignment="Center">
