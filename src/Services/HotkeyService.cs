@@ -2,13 +2,16 @@ using System.Reactive.Disposables;
 using System.Windows.Input;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Rehearse.Core.Input;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Services;
 
 public class HotkeyService : IHotkeyService
 {
-    private readonly Dictionary<KeyGesture, List<ICommand>> _registrations = [];
+    private readonly Dictionary<KeyGesture, List<ICommand>> _keyRegistrations = [];
+    private readonly Dictionary<MouseGesture, List<ICommand>> _mouseRegistrations = new();
+
     private TopLevel? _topLevel;
 
     private HashSet<KeyGesture> ValidSingleKeyHotkeys { get; } = [
@@ -17,47 +20,73 @@ public class HotkeyService : IHotkeyService
 
     public void SetTopLevel(TopLevel topLevel)
     {
-        // If there is somehow an existing `_topLevel`, remove the handler 
-        _topLevel?.RemoveHandler(InputElement.KeyDownEvent, OnPreviewKeyDown);
+        if (_topLevel != null)
+        {
+            _topLevel.RemoveHandler(InputElement.KeyDownEvent, OnPreviewKeyDown);
+            _topLevel.RemoveHandler(InputElement.PointerPressedEvent, OnPreviewPointerPressed);
+        }
 
         _topLevel = topLevel;
 
-        // Use Tunnel (Preview) to catch keys before TextBoxes/WebViews eat them.
+        // Listen to both Keyboard and Mouse via Tunneling
         _topLevel.AddHandler(InputElement.KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        _topLevel.AddHandler(InputElement.PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
     }
 
-    public IDisposable Register(KeyGesture gesture, ICommand command)
+    public IDisposable RegisterKey(KeyGesture gesture, ICommand command)
     {
-        if (!_registrations.ContainsKey(gesture))
+        if (!_keyRegistrations.ContainsKey(gesture))
         {
-            _registrations[gesture] = [];
+            _keyRegistrations[gesture] = [];
         }
 
-        _registrations[gesture].Add(command);
+        _keyRegistrations[gesture].Add(command);
 
         return Disposable.Create(() =>
         {
-            if (_registrations.TryGetValue(gesture, out var commands))
+            if (_keyRegistrations.TryGetValue(gesture, out var commands))
             {
                 commands.Remove(command);
                 if (commands.Count == 0)
                 {
-                    _registrations.Remove(gesture);
+                    _keyRegistrations.Remove(gesture);
                 }
             }
         });
     }
 
-    public IDisposable Register(IEnumerable<KeyGesture> gestures, ICommand command)
+    public IDisposable RegisterKeys(IEnumerable<KeyGesture> gestures, ICommand command)
     {
         var disposables = new CompositeDisposable();
 
         foreach (var gesture in gestures)
         {
-            disposables.Add(Register(gesture, command));
+            disposables.Add(RegisterKey(gesture, command));
         }
 
         return disposables;
+    }
+
+    public IDisposable RegisterMouse(MouseGesture gesture, ICommand command)
+    {
+        if (!_mouseRegistrations.ContainsKey(gesture))
+        {
+            _mouseRegistrations[gesture] = [];
+        }
+
+        _mouseRegistrations[gesture].Add(command);
+
+        return Disposable.Create(() =>
+        {
+            if (_mouseRegistrations.TryGetValue(gesture, out var list))
+            {
+                list.Remove(command);
+                if (list.Count == 0)
+                {
+                    _mouseRegistrations.Remove(gesture);
+                }
+            }
+        });
     }
 
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
@@ -66,7 +95,7 @@ public class HotkeyService : IHotkeyService
             return;
 
         // Check against all registered gestures
-        foreach (var registration in _registrations)
+        foreach (var registration in _keyRegistrations)
         {
             if (registration.Key.Matches(e))
             {
@@ -83,6 +112,25 @@ public class HotkeyService : IHotkeyService
                 {
                     cmd.Execute(null);
                     e.Handled = true; // Stop other controls from processing this
+                    return;
+                }
+            }
+        }
+    }
+
+    private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_mouseRegistrations.Count == 0) return;
+
+        foreach (var registration in _mouseRegistrations)
+        {
+            if (registration.Key.Matches(e))
+            {
+                var cmd = registration.Value.LastOrDefault();
+                if (cmd != null && cmd.CanExecute(null))
+                {
+                    cmd.Execute(null);
+                    e.Handled = true; // Prevents WebView/Controls from reacting
                     return;
                 }
             }

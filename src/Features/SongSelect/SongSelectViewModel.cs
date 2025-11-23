@@ -172,13 +172,13 @@ public class SongSelectViewModel : ViewModelBase, IActivatableViewModel
         this.WhenActivated(d =>
         {
             // ctrl+F -> Request "FocusSearch"
-            hotkeyService.Register(
+            hotkeyService.RegisterKey(
                 new KeyGesture(Key.F, KeyModifiers.Control),
                 ReactiveCommand.Create(() => RequestViewAction(SongSelectViewActions.FocusSearch))
             ).DisposeWith(d);
 
             // esc -> Request "ClearSearch"
-            hotkeyService.Register(
+            hotkeyService.RegisterKey(
                 new KeyGesture(Key.Escape),
                 ReactiveCommand.Create(() => RequestViewAction(SongSelectViewActions.ClearAndUnfocusSearch))
             ).DisposeWith(d);

@@ -141,19 +141,19 @@ public class TablatureDisplayViewModel : ViewModelBase, IActivatableViewModel
         this.WhenActivated(d =>
         {
             // left or down arrow -> previous image
-            hotkeyService.Register(
+            hotkeyService.RegisterKeys(
                 [new KeyGesture(Key.Left), new KeyGesture(Key.Down)],
                 PreviousImageCommand
             ).DisposeWith(d);
 
             // right or up arrow -> next image
-            hotkeyService.Register(
+            hotkeyService.RegisterKeys(
                 [new KeyGesture(Key.Right), new KeyGesture(Key.Up)],
                 NextImageCommand
             ).DisposeWith(d);
 
             // ctrl + V -> paste image
-            hotkeyService.Register(
+            hotkeyService.RegisterKey(
                 new KeyGesture(Key.V, KeyModifiers.Control),
                 HandleImagePasteCommand
             ).DisposeWith(d);

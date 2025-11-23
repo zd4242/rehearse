@@ -5,10 +5,12 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Windows.Input;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
+using Rehearse.Core.Input;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Features.Shared.Modals.EditSong;
 using Rehearse.Features.Shared.Modals.YouTubeDownload;
@@ -23,7 +25,7 @@ using static Rehearse.Features.SongDetail.Tabs.TablatureDisplay.TablatureDisplay
 
 namespace Rehearse.Features.SongDetail;
 
-public class SongDetailViewModel : ViewModelBase
+public class SongDetailViewModel : ViewModelBase, IActivatableViewModel
 {
     private static readonly int _lastPracticedUpdateDelaySeconds = 5;
 
@@ -42,6 +44,8 @@ public class SongDetailViewModel : ViewModelBase
     public ICommand ToggleNotesCommand { get; }
     public ICommand SaveNotesCommand { get; }
     public ICommand EditSongCommand { get; }
+
+    public ViewModelActivator Activator { get; } = new();
 
     private readonly Subject<Unit> _navigateBackSubject;
     public IObservable<Unit> NavigateBack => _navigateBackSubject;
@@ -66,6 +70,7 @@ public class SongDetailViewModel : ViewModelBase
         IModalService modalService,
         ITagManagementService tagManagementService,
         IYouTubeVideoDownloaderService youTubeVideoDownloaderService,
+        IHotkeyService hotkeyService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<YouTubeVideoPlayerViewModel> videoPlayerVmFactory,
         Func<IObserver<SongMediaBase>, HomeTabViewModel> homeTabVmFactory)
@@ -122,6 +127,15 @@ public class SongDetailViewModel : ViewModelBase
                 }
             })
             .DisposeWith(Disposables);
+
+        this.WhenActivated(d =>
+        {
+            // MB4 -> navigate back
+            hotkeyService.RegisterMouse(
+                new MouseGesture(MouseButton.XButton1, KeyModifiers.None),
+                NavigateBackCommand
+            ).DisposeWith(d);
+        });
     }
 
     public void LoadSong(Song song)

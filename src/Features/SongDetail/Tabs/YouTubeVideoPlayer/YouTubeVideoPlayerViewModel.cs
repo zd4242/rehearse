@@ -348,7 +348,6 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
                 if (WebView != null)
                 {
                     WebView.LoadHtml(string.Empty);
-                    _loggingService.Debug("WebView reference exists during ViewModel dispose.");
                 }
             }
             catch (ObjectDisposedException ode)
@@ -366,6 +365,5 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
 
         _isDisposed = true;
         base.Dispose(disposing);
-        _loggingService.Debug("YouTubeVideoPlayerViewModel disposed.");
     }
 }
