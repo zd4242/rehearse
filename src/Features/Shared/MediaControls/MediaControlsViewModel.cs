@@ -5,6 +5,7 @@ using Rehearse.Core;
 using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Features.Shared.Modals.TextEdit;
+using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 using System.Reactive;
@@ -26,8 +27,8 @@ public class MediaControlsViewModel : ViewModelBase
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
 
-    // Injected from the parent so that it can save changes
-    private readonly Func<Task> _onSaveRequired;
+    private readonly Func<Task> _onSaveRequired; // Injected from the parent so that it can save changes
+    private double _previousVolume = YouTubeVideoPlayerViewModel._defaultVolume; // Default restore point
 
     public LoopingManager LoopingManager { get; }
 
@@ -36,6 +37,8 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public TimeSpan Duration { get; }
     [ObservableAsProperty] public bool IsPlaying { get; }
     [ObservableAsProperty] public double PlaybackRate { get; }
+    [Reactive] public double Volume { get; set; } = YouTubeVideoPlayerViewModel._defaultVolume;
+    [ObservableAsProperty] public bool IsMuted { get; }
     [ObservableAsProperty] public string? StatusText { get; }
     [ObservableAsProperty] public bool AreControlsEnabled { get; }
 
@@ -45,6 +48,8 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> SkipBackwardCommand { get; }
     public ReactiveCommand<Unit, Unit> IncreasePlaybackRateCommand { get; }
     public ReactiveCommand<Unit, Unit> DecreasePlaybackRateCommand { get; }
+    public ReactiveCommand<Unit, Unit> ToggleMuteCommand { get; }
+
 
     // Looping Commands
     public ReactiveCommand<Unit, Unit> SetLoopStartCommand { get; }
@@ -74,7 +79,7 @@ public class MediaControlsViewModel : ViewModelBase
         _loggingService = loggingService;
         _onSaveRequired = onSaveRequired;
 
-        // 1. Bind Adapter Inputs to Properties
+        // Bind Adapter Inputs to Properties
         _player.CurrentTime
             .ToPropertyEx(this, x => x.CurrentTime)
             .DisposeWith(Disposables);
@@ -91,6 +96,24 @@ public class MediaControlsViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.PlaybackRate)
             .DisposeWith(Disposables);
 
+        _player.Volume
+            .DistinctUntilChanged()
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(vol => Volume = vol)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.Volume)
+            .Skip(1) // Skip initial binding
+            .DistinctUntilChanged()
+            .Throttle(TimeSpan.FromMilliseconds(50)) // Prevent flooding commands while dragging
+            .Subscribe(vol => _player.SetVolume(vol))
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.Volume)
+            .Select(vol => vol <= 0)
+            .ToPropertyEx(this, x => x.IsMuted)
+            .DisposeWith(Disposables);
+
         _player.IsReady
             .ToPropertyEx(this, x => x.AreControlsEnabled)
             .DisposeWith(Disposables);
@@ -103,7 +126,7 @@ public class MediaControlsViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.AreControlsEnabled)
             .DisposeWith(Disposables);
 
-        // 2. Setup Playback Commands
+        // Setup Playback Commands
         PlayPauseCommand = ReactiveCommand.Create(() =>
         {
             if (IsPlaying)
@@ -112,16 +135,13 @@ public class MediaControlsViewModel : ViewModelBase
                 _player.Play();
         });
 
-        SkipForwardCommand = ReactiveCommand.Create(() =>
-            _player.SeekTo(CurrentTime + TimeSpan.FromSeconds(5)));
-
-        SkipBackwardCommand = ReactiveCommand.Create(() =>
-            _player.SeekTo(CurrentTime - TimeSpan.FromSeconds(5)));
-
+        SkipForwardCommand = ReactiveCommand.Create(() => _player.SeekTo(CurrentTime + TimeSpan.FromSeconds(5)));
+        SkipBackwardCommand = ReactiveCommand.Create(() => _player.SeekTo(CurrentTime - TimeSpan.FromSeconds(5)));
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => AdjustPlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => AdjustPlaybackRate(-0.1));
+        ToggleMuteCommand = ReactiveCommand.Create(ToggleMute);
 
-        // 3. Setup Looping Commands
+        // Setup Looping Commands
         var canSetLoopTimes = this.WhenAnyValue(
              x => x.LoopingManager.SingleActiveLoopSection)
              .ObserveOn(RxApp.MainThreadScheduler);
@@ -133,7 +153,7 @@ public class MediaControlsViewModel : ViewModelBase
         EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionName);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
 
-        // 4. Looping time check
+        // Looping time check
         this.WhenAnyValue(x => x.CurrentTime)
             .Where(_ => LoopingManager.LoopingActive
                         && LoopingManager.LoopingStartTime != null
@@ -360,5 +380,24 @@ public class MediaControlsViewModel : ViewModelBase
     {
         // Minimum 0.1, maximum 2.0
         _player.SetPlaybackRate(Math.Min(Math.Max(0.1, PlaybackRate + delta), 2.0));
+    }
+
+    public void AdjustVolume(double delta)
+    {
+        Volume = Math.Clamp(Volume + delta, 0, 100);
+    }
+
+    public void ToggleMute()
+    {
+        if (Volume > 0)
+        {
+            _previousVolume = Volume;
+            AdjustVolume(-100); // Force to 0
+        }
+        else
+        {
+            var target = _previousVolume > 0 ? _previousVolume : YouTubeVideoPlayerViewModel._defaultVolume;
+            Volume = target;
+        }
     }
 }

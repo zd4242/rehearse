@@ -59,7 +59,7 @@
 
     </UserControl.Styles>
 
-    <Grid RowDefinitions="*, 190">
+    <Grid RowDefinitions="*, Auto">
         <!-- === Player Area (Row 0) === -->
         <Panel Grid.Row="0">
             <!-- WebView player -->

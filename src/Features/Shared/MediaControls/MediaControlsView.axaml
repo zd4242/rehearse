@@ -26,7 +26,7 @@
         <Style Selector="Border.vertical-separator">
             <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
             <Setter Property="Width" Value="1"/>
-            <Setter Property="Margin" Value="20,10"/> <!-- Adjusted margins for the control context -->
+            <Setter Property="Margin" Value="5,10"/> <!-- Adjusted margins for the control context -->
             <Setter Property="VerticalAlignment" Value="Stretch"/>
         </Style>
 
@@ -75,90 +75,122 @@
             <Setter Property="BorderBrush" Value="{StaticResource MediumGrayBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
+
+        <Style Selector="Button.MuteButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.MuteButton:pointerover">
+            <Setter Property="Background" Value="#333"/>
+        </Style>
     </UserControl.Styles>
 
     <Border Grid.Row="1" Background="{StaticResource DarkGrayBrush}" Padding="15">
-        <Grid ColumnDefinitions="Auto,Auto,Auto" IsEnabled="{Binding AreControlsEnabled}" HorizontalAlignment="Center">
+        
+        <StackPanel Orientation="Horizontal"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center" 
+              Spacing="20">
 
-            <!-- Left Column Controls -->
-            <StackPanel Grid.Column="0" 
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Orientation="Vertical"
-                    Spacing="20">
+            <!-- Playback Controls (Column 0) -->
+            <StackPanel Orientation="Vertical"
+                        VerticalAlignment="Center"
+                        Spacing="20">
                 
                 <!-- Status -->
                 <TextBlock Text="{Binding StatusText}"
                         Foreground="White"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"/>
-                        <!-- Margin="20,0,0,0" -->
 
-                <!-- Main Playback Controls -->
+                <!-- Main Playback Buttons -->
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <!-- Skip Back Button -->
-                    <Button Command="{Binding SkipBackwardCommand}"
-                            MinWidth="40"
-                            Height="40"
-                            Padding="5">
-                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3ZM14,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,14,10Z"
-                                Width="14" Height="14"/>
+                    <!-- Skip Back -->
+                    <Button Command="{Binding SkipBackwardCommand}" MinWidth="40" Height="40" Padding="5">
+                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3ZM14,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,14,10Z" Width="14" Height="14"/>
                     </Button>
 
-                    <!-- Play/Pause Button -->
-                    <Button Command="{Binding PlayPauseCommand}"
-                            MinWidth="40"
-                            Height="40"
-                            Padding="5">
-                        <PathIcon Data="{Binding IsPlaying, Converter={StaticResource PlayPauseIconConverter}}"
-                                Width="14" Height="14"/>
+                    <!-- Play/Pause -->
+                    <Button Command="{Binding PlayPauseCommand}" MinWidth="40" Height="40" Padding="5">
+                        <PathIcon Data="{Binding IsPlaying, Converter={StaticResource PlayPauseIconConverter}}" Width="14" Height="14"/>
                     </Button>
 
-                    <!-- Skip Forward Button -->
-                    <Button Command="{Binding SkipForwardCommand}"
-                            MinWidth="40"
-                            Height="40"
-                            Padding="5">
-                        <PathIcon Data="M34,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,34,10ZM15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z" 
-                                Width="14" Height="14"/>
+                    <!-- Skip Forward -->
+                    <Button Command="{Binding SkipForwardCommand}" MinWidth="40" Height="40" Padding="5">
+                        <PathIcon Data="M34,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,34,10ZM15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z" Width="14" Height="14"/>
                     </Button>
                 </StackPanel>
 
                 <!-- Playback Speed Controls -->
-                <StackPanel Orientation="Horizontal" 
-                            HorizontalAlignment="Center"
-                            Spacing="5"> 
-                    <Button Command="{Binding DecreasePlaybackRateCommand}"
-                            MinWidth="30"
-                            Height="30"
-                            Padding="5">
-                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3Z"
-                                Width="12" Height="12"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="5">
+                    <Button Command="{Binding DecreasePlaybackRateCommand}" MinWidth="30" Height="30" Padding="5">
+                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3Z" Width="12" Height="12"/>
                     </Button>
 
-                    <Border Classes="InteractiveBorder"
-                            Padding="10,5"
-                            ToolTip.Tip="Scroll to change playback speed"
-                            PointerWheelChanged="OnPlaybackRateWheelChanged">
-                        <TextBlock Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"
-                                    Foreground="White"
-                                    VerticalAlignment="Center"/>
+                    <Border Classes="InteractiveBorder" Padding="10,5" ToolTip.Tip="Scroll to change playback speed" PointerWheelChanged="OnPlaybackRateWheelChanged">
+                        <TextBlock Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}" Foreground="White" VerticalAlignment="Center"/>
                     </Border>
 
-                    <Button Command="{Binding IncreasePlaybackRateCommand}"
-                            MinWidth="30"
-                            Height="30"
-                            Padding="5">
-                        <PathIcon Data="M15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z"
-                                Width="12" Height="12"/>
+                    <Button Command="{Binding IncreasePlaybackRateCommand}" MinWidth="30" Height="30" Padding="5">
+                        <PathIcon Data="M15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z" Width="12" Height="12"/>
                     </Button>
                 </StackPanel>
             </StackPanel>
 
-            <Border Grid.Column="1" Classes="vertical-separator"/>
+            <!-- <Border Classes="vertical-separator"/> -->
 
-            <!-- Center (+right) Column Loop Controls -->
-            <Grid Grid.Column="2" ColumnDefinitions="Auto,20,Auto" VerticalAlignment="Top" >
+            <!-- Volume Slider (Column 1) -->
+            <Grid RowDefinitions="*,Auto,Auto" 
+                Margin="0,0,0,0" 
+                Height="130"
+                PointerWheelChanged="OnVolumeWheelChanged"
+                ToolTip.Tip="Volume">
+
+                <!-- Slider -->
+                <Border Grid.Row="0" Background="Transparent">
+                    <Slider Orientation="Vertical"
+                            Minimum="0" Maximum="100"
+                            Value="{Binding Volume}"
+                            HorizontalAlignment="Center"
+                            IsSnapToTickEnabled="False"
+                            TickFrequency="1"/>
+                </Border>
+
+                <!-- Percentage Label -->
+                <TextBlock Grid.Row="1"
+                        Text="{Binding Volume, StringFormat='{}{0:0}%'}"
+                        Foreground="LightGray"
+                        FontSize="11"
+                        HorizontalAlignment="Center"
+                        Margin="0,5,0,4"/>
+
+                <!-- Mute Toggle Button -->
+                <Button Grid.Row="2" 
+                        Classes="MuteButton"
+                        Command="{Binding ToggleMuteCommand}"
+                        HorizontalAlignment="Center">
+                    <Panel>
+                        <!-- Unmuted Icon (Visible when Volume > 0) -->
+                        <PathIcon Data="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z" 
+                                Width="16" Height="16"
+                                Foreground="LightGray"
+                                IsVisible="{Binding !IsMuted}"/>
+                        
+                        <!-- Muted Icon (Visible when Volume == 0) -->
+                        <PathIcon Data="M3.27,2L2,3.27L4.73,6C4.26,6.5 3.87,7.07 3.59,7.71L5.54,8.5C5.7,8.08 5.92,7.7 6.19,7.36L8,9.17V15H12L12.45,15.45L12,20V20.77C18,19.86 21,16.28 21,12V12L20.82,11.82L22.73,13.73L21.46,15L3.27,2Z"
+                                Width="16" Height="16"
+                                Foreground="Gray"
+                                IsVisible="{Binding IsMuted}"/>
+                    </Panel>
+                </Button>
+            </Grid>
+
+            <Border Classes="vertical-separator"/>
+
+            <!-- Looping Display & Controls -->
+            <Grid ColumnDefinitions="Auto,20,Auto" VerticalAlignment="Top" >
                 <!-- Column 0: ListBox for Loop Sections & Multi-Select Toggle -->
                 <DockPanel Grid.Column="0" LastChildFill="True" MinWidth="300" MaxWidth="350">
                     <!-- Header for ListBox: Title and Add Button -->
@@ -183,7 +215,7 @@
                             BorderThickness="1" BorderBrush="{StaticResource MediumGrayBrush}"
                             CornerRadius="3"
                             ScrollViewer.VerticalScrollBarVisibility="Auto"
-                            MinHeight="100" MaxHeight="150">
+                            MinHeight="100" MaxHeight="160">
 
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="models:LoopSection">
@@ -320,7 +352,7 @@
                             <ColumnDefinition Width="Auto" SharedSizeGroup="StartEnd"/>
                         </Grid.ColumnDefinitions>
                         
-                        <StackPanel Grid.Column="0" Orientation="Vertical" HorizontalAlignment="Center" Spacing="4">
+                        <StackPanel Grid.Column="0" Orientation="Vertical" HorizontalAlignment="Center" Spacing="9">
                             <!-- StartTime Label -->
                             <Border Classes="InteractiveBorder"
                                     PointerWheelChanged="OnActiveLoopStartTimeWheelChanged"
@@ -348,7 +380,7 @@
                         
                         <TextBlock Grid.Column="1" Text="—" Foreground="White" VerticalAlignment="Center" FontSize="16" Margin="15,0,15,25"/>
                         
-                        <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center" Spacing="4">
+                        <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center" Spacing="9">
                             <!-- EndTime Label -->
                             <Border Classes="InteractiveBorder" 
                                     PointerWheelChanged="OnActiveLoopEndTimeWheelChanged"
@@ -394,7 +426,6 @@
                             Foreground="White"
                             VerticalAlignment="Center"/>
             </StackPanel> -->
-
-        </Grid>
+        </StackPanel>
     </Border>
 </UserControl>

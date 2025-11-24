@@ -19,6 +19,7 @@ public class YoutubePlayerController : ReactiveObject
     [Reactive] public string? PlayerState { get; private set; }
     [Reactive] public bool IsPlayerReady { get; private set; }
     [Reactive] public double PlaybackRate { get; set; } = 1.0;
+    [Reactive] public double Volume { get; set; } = 20;
 
     public YoutubePlayerController(WebView webView, string videoId, ILoggingService loggingService)
     {
@@ -35,7 +36,7 @@ public class YoutubePlayerController : ReactiveObject
         // Load the content from our fake origin
         _webView.LoadUrl(_fakeOrigin);
 
-        // _webView.ShowDeveloperTools();
+        _webView.ShowDeveloperTools();
 
         // Wait a bit for the bridge to be ready before loading content
         // Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
@@ -108,7 +109,7 @@ public class YoutubePlayerController : ReactiveObject
                         function onPlayerReady(event) {{
                             {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
-                            event.target.setVolume(0); 
+                            event.target.setVolume(20); 
                             event.target.playVideo();                          
                             updatePlayerInfo();                         
                         }}
@@ -129,9 +130,11 @@ public class YoutubePlayerController : ReactiveObject
                                 let currentTime = player.getCurrentTime();
                                 let duration = player.getDuration();
                                 let rate = player.getPlaybackRate();
+                                let volume = player.getVolume();
                             
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyTime)}(currentTime, duration);
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
+                                {_bridgeName}.{nameof(JavascriptBridge.notifyVolume)}(volume);
                             }}
                         }}
 
@@ -207,12 +210,20 @@ public class YoutubePlayerController : ReactiveObject
 
     public void SetPlaybackRate(double rate)
     {
-        rate = Math.Min(2.0, Math.Max(0.1, rate)); // Clamp between 0.1 and 2.0
+        rate = Math.Clamp(rate, 0.1, 2.0);
 
         ExecutePlayerCommand("setPlaybackRate", $"{rate}");
     }
+
     public void IncreasePlaybackRate(double increment = 0.1) => SetPlaybackRate(PlaybackRate + increment);
     public void DecreasePlaybackRate(double decrement = 0.1) => SetPlaybackRate(PlaybackRate - decrement);
+
+    public void SetVolume(double volume)
+    {
+        var clamped = Math.Clamp(volume, 0, 100);
+        Volume = clamped;
+        ExecutePlayerCommand("setVolume", $"{clamped}");
+    }
 
     private void ExecutePlayerCommand(string functionName, string argsString = "")
     {

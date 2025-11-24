@@ -25,6 +25,8 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
 
+    public const double _defaultVolume = 20;
+
     [Reactive] public MediaControlsViewModel? MediaControlsViewModel { get; private set; }
 
     public LoopingManager LoopingManager { get; }
@@ -107,6 +109,13 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
             .CombineLatest(this.WhenAnyValue(x => x.CurrentState),
                 (isReady, state) => isReady && state == VideoPlayerDisplayState.Ready);
 
+    public IObservable<double> Volume =>
+        this.WhenAnyValue(x => x.YoutubePlayerController)
+            .Select(controller => controller == null
+                ? Observable.Return(_defaultVolume)
+                : controller.WhenAnyValue(x => x.Volume))
+            .Switch();
+
     public YouTubeVideoPlayerViewModel(
         IModalService modalService,
         ILoggingService loggingService,
@@ -146,6 +155,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
     public void Pause() => YoutubePlayerController?.PauseVideo();
     public void SeekTo(TimeSpan time) => YoutubePlayerController?.SeekTo(time.TotalSeconds);
     public void SetPlaybackRate(double rate) => YoutubePlayerController?.SetPlaybackRate(rate);
+    public void SetVolume(double volume) => YoutubePlayerController?.SetVolume(volume);
 
     private void SetUpObservables()
     {

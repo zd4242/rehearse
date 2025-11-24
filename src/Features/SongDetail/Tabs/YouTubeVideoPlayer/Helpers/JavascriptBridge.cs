@@ -23,6 +23,11 @@ public class JavascriptBridge(YoutubePlayerController controller, ILoggingServic
         controller.PlaybackRate = rate;
     }
 
+    public void notifyVolume(double volume)
+    {
+        controller.Volume = volume;
+    }
+
     public void notifyError(string error)
     {
         loggingService.Error($"{nameof(JavascriptBridge)} - notifyError called with: {error}");

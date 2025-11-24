@@ -77,4 +77,16 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
                 break;
         }
     }
+
+    private void OnVolumeWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not MediaControlsViewModel viewModel)
+            return;
+
+        var delta = e.Delta.Y > 0 ? 5 : -5;
+        viewModel.AdjustVolume(delta);
+
+        // Mark as handled to prevent page scrolling if applicable
+        e.Handled = true;
+    }
 }
