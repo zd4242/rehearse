@@ -36,8 +36,6 @@ public class YoutubePlayerController : ReactiveObject
         // Load the content from our fake origin
         _webView.LoadUrl(_fakeOrigin);
 
-        _webView.ShowDeveloperTools();
-
         // Wait a bit for the bridge to be ready before loading content
         // Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -255,4 +253,10 @@ public class YoutubePlayerController : ReactiveObject
             _ => "Unknown"
         };
     }
+
+    public void ShowDeveloperTools() 
+        => _webView.ShowDeveloperTools();
+
+    public void CloseDeveloperTools() 
+        => _webView.CloseDeveloperTools();
 }

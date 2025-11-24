@@ -4,6 +4,7 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.RegularExpressions;
 using System.Windows.Input;
+using Avalonia.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
@@ -120,6 +121,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
         IModalService modalService,
         ILoggingService loggingService,
         ISongDataService songDataService,
+        IHotkeyService hotkeyService,
         MediaControlsFactory mediaControlsFactory)
     {
         _modalService = modalService;
@@ -149,6 +151,7 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
         }, canRequestDownload);
 
         SetUpObservables();
+        SetUpHotkeys(hotkeyService);
     }
 
     public void Play() => YoutubePlayerController?.PlayVideo();
@@ -156,6 +159,21 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
     public void SeekTo(TimeSpan time) => YoutubePlayerController?.SeekTo(time.TotalSeconds);
     public void SetPlaybackRate(double rate) => YoutubePlayerController?.SetPlaybackRate(rate);
     public void SetVolume(double volume) => YoutubePlayerController?.SetVolume(volume);
+
+    private void SetUpHotkeys(IHotkeyService hotkeyService)
+    {
+        this.WhenActivated(d =>
+        {
+            // left arrow -> restart loop
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.F10),
+                ReactiveCommand.Create(() =>
+                {
+                    YoutubePlayerController?.ShowDeveloperTools();
+                })
+            ).DisposeWith(d);
+        });
+    }
 
     private void SetUpObservables()
     {
