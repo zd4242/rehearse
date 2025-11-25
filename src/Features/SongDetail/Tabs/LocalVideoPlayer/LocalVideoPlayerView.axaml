@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
+             xmlns:localVideo="clr-namespace:Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer"
+             xmlns:shared="clr-namespace:Rehearse.Features.Shared.MediaControls"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer.LocalVideoPlayerView"
+             x:DataType="localVideo:LocalVideoPlayerViewModel">
+
+    <Grid RowDefinitions="*, Auto">
+        <!-- Video Area -->
+        <Border Grid.Row="0" Background="Black">
+            <vlc:VideoView MediaPlayer="{Binding MediaPlayer}" />
+        </Border>
+
+        <!-- Media Controls -->
+        <shared:MediaControlsView Grid.Row="1" DataContext="{Binding MediaControlsViewModel}"/>
+    </Grid>
+</UserControl>

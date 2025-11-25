@@ -14,6 +14,7 @@ using Rehearse.Services;
 using Rehearse.Services.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
 using Rehearse.Features.Shared.MediaControls;
+using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 
 namespace Rehearse;
 
@@ -51,11 +52,12 @@ public partial class App : Application
         services.AddTransient<Func<SongDetailViewModel>>(sp => sp.GetRequiredService<SongDetailViewModel>);
         services.AddTransient<AddSongModalViewModel>();
         services.AddSingleton<NotificationOverlayViewModel>();
-
         services.AddTransient<TablatureDisplayViewModel>();
-        services.AddTransient<YouTubeVideoPlayerViewModel>();
         services.AddTransient<Func<TablatureDisplayViewModel>>(sp => sp.GetRequiredService<TablatureDisplayViewModel>);
+        services.AddTransient<YouTubeVideoPlayerViewModel>();
         services.AddTransient<Func<YouTubeVideoPlayerViewModel>>(sp => sp.GetRequiredService<YouTubeVideoPlayerViewModel>);
+        services.AddTransient<LocalVideoPlayerViewModel>();
+        services.AddTransient<Func<LocalVideoPlayerViewModel>>(sp => sp.GetRequiredService<LocalVideoPlayerViewModel>);
         services.AddTransient<HomeTabViewModel>();
         services.AddTransient<Func<IObserver<SongMediaBase>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
 

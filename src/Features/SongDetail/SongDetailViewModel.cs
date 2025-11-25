@@ -16,6 +16,7 @@ using Rehearse.Features.Shared.Modals.EditSong;
 using Rehearse.Features.Shared.Modals.YouTubeDownload;
 using Rehearse.Features.SongDetail.Tabs;
 using Rehearse.Features.SongDetail.Tabs.HomeTab;
+using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 using Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
@@ -56,7 +57,9 @@ public class SongDetailViewModel : ViewModelBase
     private readonly ITagManagementService _tagManagementService;
     private readonly IYouTubeVideoDownloaderService _youTubeVideoDownloaderService;
     private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
-    private readonly Func<YouTubeVideoPlayerViewModel> _videoPlayerVmFactory;
+    private readonly Func<YouTubeVideoPlayerViewModel> _youTubeVideoPlayerVmFactory;
+    private readonly Func<LocalVideoPlayerViewModel> _localVideoPlayerVmFactory;
+
     private readonly Func<IObserver<SongMediaBase>, HomeTabViewModel> _homeTabVmFactory;
     private Song? _currentSong;
 
@@ -70,7 +73,8 @@ public class SongDetailViewModel : ViewModelBase
         IYouTubeVideoDownloaderService youTubeVideoDownloaderService,
         IHotkeyService hotkeyService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
-        Func<YouTubeVideoPlayerViewModel> videoPlayerVmFactory,
+        Func<YouTubeVideoPlayerViewModel> youTubeVideoPlayerVmFactory,
+        Func<LocalVideoPlayerViewModel> localVideoPlayerVmFactory,
         Func<IObserver<SongMediaBase>, HomeTabViewModel> homeTabVmFactory)
     {
         _imageStorageService = imageStorageService;
@@ -81,7 +85,8 @@ public class SongDetailViewModel : ViewModelBase
         _tagManagementService = tagManagementService;
         _youTubeVideoDownloaderService = youTubeVideoDownloaderService;
         _tablatureDisplayVmFactory = tablatureDisplayVmFactory;
-        _videoPlayerVmFactory = videoPlayerVmFactory;
+        _youTubeVideoPlayerVmFactory = youTubeVideoPlayerVmFactory;
+        _localVideoPlayerVmFactory = localVideoPlayerVmFactory;
         _homeTabVmFactory = homeTabVmFactory;
 
         _navigateBackSubject = new Subject<Unit>();
@@ -200,14 +205,14 @@ public class SongDetailViewModel : ViewModelBase
         switch (songMedia)
         {
             case YouTubeVideoMedia videoMedia:
-                var videoVm = _videoPlayerVmFactory();
+                var ytVideoVm = _youTubeVideoPlayerVmFactory();
 
                 // Triggers observables within VM
-                videoVm.Song = _currentSong;
-                videoVm.YoutubeVideoMedia = videoMedia;
+                ytVideoVm.Song = _currentSong;
+                ytVideoVm.YoutubeVideoMedia = videoMedia;
 
                 // Handle download request from the video player
-                videoVm.DownloadRequested
+                ytVideoVm.DownloadRequested
                     .ObserveOn(RxApp.MainThreadScheduler)
                     .Subscribe(_ =>
                     {
@@ -218,11 +223,17 @@ public class SongDetailViewModel : ViewModelBase
                     })
                     .DisposeWith(Disposables); // Ensure subscription is disposed with the tab
 
-                viewModel = videoVm;
+                viewModel = ytVideoVm;
                 break;
 
             case TablatureMedia tablatureMedia:
                 viewModel = CreateTablatureDisplayViewModel(tablatureMedia);
+                break;
+
+            case LocalVideoMedia localVideoMedia:
+                var localVm = _localVideoPlayerVmFactory();
+                localVm.Media = localVideoMedia;
+                viewModel = localVm;
                 break;
         }
 
@@ -314,7 +325,7 @@ public class SongDetailViewModel : ViewModelBase
 
     // private  CreateLocalVideoPlayerViewModel(Guid videoId)
     // {
-        
+
 
 
     // }
@@ -411,6 +422,8 @@ public class SongDetailViewModel : ViewModelBase
 
                 var newVideoId = Guid.NewGuid();
 
+                var videoTitle = downloadModalVm.Title.Replace("Download options for: ", "");
+
                 var filePath = await _youTubeVideoDownloaderService.DownloadAndMuxVideoAsync(
                     downloadModalVm.SelectedVideoStream,
                     downloadModalVm.SelectedAudioStream,
@@ -420,10 +433,27 @@ public class SongDetailViewModel : ViewModelBase
                 downloadModalVm.IsDownloading = false;
                 _modalService.CloseModal();
 
-                if (filePath != null)
+                if (filePath != null && _currentSong != null)
                 {
                     _notificationService.ShowSuccess($"Video successfully downloaded!");
-                    _loggingService.Information($"Video downloaded to: {filePath}");
+
+                    // 6. ADD: Create Local Media and Add Tab
+                    var newLocalMedia = new LocalVideoMedia
+                    {
+                        Title = "Video (Local)",
+                        VideoTitle = videoTitle,
+                        VideoId = newVideoId
+                    };
+
+                    _currentSong.Media.Add(newLocalMedia);
+                    await _songDataService.SaveSongAsync(_currentSong);
+
+                    var tabVm = CreateSongTabViewModelFromMedia(newLocalMedia);
+                    if (tabVm != null)
+                    {
+                        SongTabViewModels.Add(tabVm);
+                        SelectedTab = tabVm; // Switch to new tab
+                    }
                 }
             }, canConfirm);
 

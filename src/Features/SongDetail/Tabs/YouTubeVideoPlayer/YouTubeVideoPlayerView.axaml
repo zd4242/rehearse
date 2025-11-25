@@ -94,6 +94,11 @@
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
-        <shared:MediaControlsView Grid.Row="1" DataContext="{Binding MediaControlsViewModel}"/>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
+            <Button Content="Download..." Command="{Binding RequestDownloadCommand}"/>
+
+            <shared:MediaControlsView DataContext="{Binding MediaControlsViewModel}"/>
+        </StackPanel>
+
     </Grid>
 </UserControl>
