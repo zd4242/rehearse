@@ -59,7 +59,7 @@ public partial class App : Application
         services.AddTransient<LocalVideoPlayerViewModel>();
         services.AddTransient<Func<LocalVideoPlayerViewModel>>(sp => sp.GetRequiredService<LocalVideoPlayerViewModel>);
         services.AddTransient<HomeTabViewModel>();
-        services.AddTransient<Func<IObserver<SongMediaBase>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
+        services.AddTransient<Func<IObserver<MediaBase>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
 
         services.AddSingleton<MediaControlsFactory>(sp => 
             (player, loopingManager, onSave) => 

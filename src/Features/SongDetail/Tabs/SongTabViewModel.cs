@@ -8,7 +8,7 @@ namespace Rehearse.Features.SongDetail.Tabs;
 
 public class SongTabViewModel : ReactiveObject
 {
-    [Reactive] public SongMediaBase? Media { get; set; } 
+    [Reactive] public MediaBase? Media { get; set; } 
     [Reactive] public ViewModelBase? ViewModel { get; set; }
     [Reactive] public string Title { get; set; } = string.Empty;
     [Reactive] public bool IsSelected { get; set; }

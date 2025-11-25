@@ -7,30 +7,23 @@ using System.Windows.Input;
 using Avalonia.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using Rehearse.Core;
 using Rehearse.Enums;
 using Rehearse.Features.Shared;
-using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer.Helpers;
-using Rehearse.Models;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
 using WebViewControl;
 
 namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 
-public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
+public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideoMedia>
 {
     private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
 
     public const double _defaultVolume = 20;
-
-    [Reactive] public MediaControlsViewModel? MediaControlsViewModel { get; private set; }
-
-    public LoopingManager LoopingManager { get; }
 
     private bool _isInitializing = false;
     private bool _isDisposed = false;
@@ -41,8 +34,6 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
     [Reactive] public WebView? WebView { get; set; }
     [Reactive] public YoutubePlayerController? YoutubePlayerController { get; private set; }
 
-    [Reactive] public Song? Song { get; set; } // Need for saving
-    [Reactive] public YouTubeVideoMedia? YoutubeVideoMedia { get; set; }
     [Reactive] public string? VideoUrl { get; set; }
     [Reactive] public string? InputUrl { get; set; }
     [Reactive] private string ParsedVideoId { get; set; } = string.Empty;
@@ -59,63 +50,9 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
     public ICommand SaveUrlCommand { get; private set; }
     public ICommand RequestDownloadCommand { get; private set; }
 
-    public IObservable<TimeSpan> CurrentTime =>
-        this.WhenAnyValue(x => x.YoutubePlayerController)
-            .Select(controller => controller == null
-                ? Observable.Return(TimeSpan.Zero)
-                : controller.WhenAnyValue(x => x.CurrentTime).Select(TimeSpan.FromSeconds))
-            .Switch();
-
-    public IObservable<TimeSpan> Duration =>
-        this.WhenAnyValue(x => x.YoutubePlayerController)
-            .Select(controller => controller == null
-                ? Observable.Return(TimeSpan.Zero)
-                : controller.WhenAnyValue(x => x.Duration).Select(TimeSpan.FromSeconds))
-            .Switch();
-
-    public IObservable<bool> IsPlaying =>
-        this.WhenAnyValue(x => x.YoutubePlayerController)
-            .Select(controller => controller == null
-                ? Observable.Return(false)
-                : controller.WhenAnyValue(x => x.PlayerState).Select(s => s == "Playing"))
-            .Switch();
-
-    public IObservable<bool> IsReady =>
-        this.WhenAnyValue(x => x.YoutubePlayerController)
-            .Select(controller => controller == null
-                ? Observable.Return(false)
-                : controller.WhenAnyValue(x => x.IsPlayerReady))
-            .Switch();
-
-    public IObservable<double> PlaybackRate =>
-        this.WhenAnyValue(x => x.YoutubePlayerController)
-            .Select(controller => controller == null
-                ? Observable.Return(1.0)
-                : controller.WhenAnyValue(x => x.PlaybackRate))
-            .Switch();
-
-    public IObservable<string> PlaybackStatusText =>
-        this.WhenAnyValue(x => x.YoutubePlayerController)
-            .Select(controller => controller == null
-                ? Observable.Return("Not Loaded")
-                : controller.WhenAnyValue(x => x.PlayerState).Select(s => s ?? string.Empty))
-            .Switch();
-
-    public IObservable<bool> CanControlPlayer =>
-        this.WhenAnyValue(x => x.YoutubePlayerController)
-            .Select(controller => controller == null
-                ? Observable.Return(false)
-                : controller.WhenAnyValue(x => x.IsPlayerReady))
-            .Switch()
-            .CombineLatest(this.WhenAnyValue(x => x.CurrentState),
-                (isReady, state) => isReady && state == VideoPlayerDisplayState.Ready);
-
-    public IObservable<double> Volume =>
-        this.WhenAnyValue(x => x.YoutubePlayerController)
-            .Select(controller => controller == null
-                ? Observable.Return(_defaultVolume)
-                : controller.WhenAnyValue(x => x.Volume))
-            .Switch();
+    public override IObservable<bool> CanControlPlayer =>
+        this.WhenAnyValue(x => x.InternalIsReady, x => x.CurrentState)
+            .Select(t => t.Item1 && t.Item2 == VideoPlayerDisplayState.Ready);
 
     public YouTubeVideoPlayerViewModel(
         IModalService modalService,
@@ -123,22 +60,11 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
         ISongDataService songDataService,
         IHotkeyService hotkeyService,
         MediaControlsFactory mediaControlsFactory)
+        : base(songDataService, mediaControlsFactory)
     {
         _modalService = modalService;
         _loggingService = loggingService;
         _songDataService = songDataService;
-
-        LoopingManager = new LoopingManager();
-
-        MediaControlsViewModel = mediaControlsFactory(
-            this,
-            LoopingManager,
-            async () =>
-            {
-                if (Song != null)
-                    await _songDataService.SaveSongAsync(Song, false);
-            }
-        );
 
         SaveUrlCommand = ReactiveCommand.CreateFromTask(SaveUrlAsync);
 
@@ -154,11 +80,11 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
         SetUpHotkeys(hotkeyService);
     }
 
-    public void Play() => YoutubePlayerController?.PlayVideo();
-    public void Pause() => YoutubePlayerController?.PauseVideo();
-    public void SeekTo(TimeSpan time) => YoutubePlayerController?.SeekTo(time.TotalSeconds);
-    public void SetPlaybackRate(double rate) => YoutubePlayerController?.SetPlaybackRate(rate);
-    public void SetVolume(double volume) => YoutubePlayerController?.SetVolume(volume);
+    public override void Play() => YoutubePlayerController?.PlayVideo();
+    public override void Pause() => YoutubePlayerController?.PauseVideo();
+    public override void SeekTo(TimeSpan time) => YoutubePlayerController?.SeekTo(time.TotalSeconds);
+    public override void SetPlaybackRate(double rate) => YoutubePlayerController?.SetPlaybackRate(rate);
+    public override void SetVolume(double volume) => YoutubePlayerController?.SetVolume(volume);
 
     private void SetUpHotkeys(IHotkeyService hotkeyService)
     {
@@ -194,34 +120,13 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
             .Subscribe(tuple => InitializePlayerInstance(tuple.Item1!, tuple.Item2!))
             .DisposeWith(Disposables);
 
-        // Update LoopSections when VideoMedia changes
-        this.WhenAnyValue(x => x.YoutubeVideoMedia)
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(tab =>
-            {
-                if (tab != null)
-                {
-                    // Pass the collections to the manager
-                    LoopingManager.LoopSections = tab.LoopSections;
-                    LoopingManager.SelectedLoopSections = (tab.LoopSections.Count > 0)
-                        ? [tab.LoopSections.First()]
-                        : [];
-                }
-                else
-                {
-                    LoopingManager.LoopSections.Clear();
-                    LoopingManager.SelectedLoopSections = [];
-                }
-            })
-            .DisposeWith(Disposables);
-
         // Bind to VideoMedia's video URL
-        this.WhenAnyValue(x => x.YoutubeVideoMedia)
-             .Select(tab => tab == null ? Observable.Return<string?>(null) : tab.WhenAnyValue(t => t.YouTubeUrl))
-             .Switch()
-             .ObserveOn(RxApp.MainThreadScheduler)
-             .BindTo(this, vm => vm.VideoUrl)
-             .DisposeWith(Disposables);
+        this.WhenAnyValue(x => x.Media) // Changed from YoutubeVideoMedia to Media
+              .Select(tab => tab == null ? Observable.Return<string?>(null) : tab.WhenAnyValue(t => t.YouTubeUrl))
+              .Switch()
+              .ObserveOn(RxApp.MainThreadScheduler)
+              .BindTo(this, vm => vm.VideoUrl)
+              .DisposeWith(Disposables);
 
         // When VideoUrl changes, parse it and update state
         this.WhenAnyValue(x => x.VideoUrl)
@@ -237,6 +142,42 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
                 {
                     CurrentState = VideoPlayerDisplayState.Ready;
                 }
+            })
+            .DisposeWith(Disposables);
+
+        // Sync base class properties with controller
+        this.WhenAnyValue(x => x.YoutubePlayerController)
+            .Where(c => c != null)
+            .Subscribe(controller =>
+            {
+                // Sync Time
+                controller.WhenAnyValue(x => x.CurrentTime)
+                    .Subscribe(t => InternalCurrentTime = TimeSpan.FromSeconds(t))
+                    .DisposeWith(Disposables);
+
+                // Sync Duration
+                controller.WhenAnyValue(x => x.Duration)
+                    .Subscribe(d => InternalDuration = TimeSpan.FromSeconds(d))
+                    .DisposeWith(Disposables);
+
+                // Sync Playback Status (IsPlaying)
+                controller.WhenAnyValue(x => x.PlayerState)
+                    .Subscribe(s =>
+                    {
+                        InternalIsPlaying = s == "Playing";
+                        InternalStatusText = s ?? "Unknown";
+                    })
+                    .DisposeWith(Disposables);
+
+                // Sync Ready
+                controller.WhenAnyValue(x => x.IsPlayerReady)
+                    .Subscribe(r => InternalIsReady = r)
+                    .DisposeWith(Disposables);
+
+                // Sync Rate
+                controller.WhenAnyValue(x => x.PlaybackRate)
+                    .Subscribe(r => InternalPlaybackRate = r)
+                    .DisposeWith(Disposables);
             })
             .DisposeWith(Disposables);
     }
@@ -345,9 +286,9 @@ public class YouTubeVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
 
     private async Task SaveUrlAsync()
     {
-        if (YoutubeVideoMedia != null && !string.IsNullOrWhiteSpace(InputUrl))
+        if (Media != null && !string.IsNullOrWhiteSpace(InputUrl))
         {
-            YoutubeVideoMedia.YouTubeUrl = InputUrl;
+            Media.YouTubeUrl = InputUrl;
             if (Song != null)
             {
                 await _songDataService.SaveSongAsync(Song, false);

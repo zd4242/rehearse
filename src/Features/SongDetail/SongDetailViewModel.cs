@@ -60,7 +60,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly Func<YouTubeVideoPlayerViewModel> _youTubeVideoPlayerVmFactory;
     private readonly Func<LocalVideoPlayerViewModel> _localVideoPlayerVmFactory;
 
-    private readonly Func<IObserver<SongMediaBase>, HomeTabViewModel> _homeTabVmFactory;
+    private readonly Func<IObserver<MediaBase>, HomeTabViewModel> _homeTabVmFactory;
     private Song? _currentSong;
 
     public SongDetailViewModel(
@@ -75,7 +75,7 @@ public class SongDetailViewModel : ViewModelBase
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<YouTubeVideoPlayerViewModel> youTubeVideoPlayerVmFactory,
         Func<LocalVideoPlayerViewModel> localVideoPlayerVmFactory,
-        Func<IObserver<SongMediaBase>, HomeTabViewModel> homeTabVmFactory)
+        Func<IObserver<MediaBase>, HomeTabViewModel> homeTabVmFactory)
     {
         _imageStorageService = imageStorageService;
         _songDataService = songDataService;
@@ -155,7 +155,7 @@ public class SongDetailViewModel : ViewModelBase
         DisposeSongTabViewModels();
         SongTabViewModels.Clear();
 
-        var addNewTabSubject = new Subject<SongMediaBase>().DisposeWith(Disposables);
+        var addNewTabSubject = new Subject<MediaBase>().DisposeWith(Disposables);
         addNewTabSubject.Subscribe(media =>
         {
             if (_currentSong == null)
@@ -197,7 +197,7 @@ public class SongDetailViewModel : ViewModelBase
                 .DisposeWith(Disposables); // This timer gets cancelled when the user navigates back (and this VM is disposed)
     }
 
-    private SongTabViewModel? CreateSongTabViewModelFromMedia(SongMediaBase songMedia)
+    private SongTabViewModel? CreateSongTabViewModelFromMedia(MediaBase songMedia)
     {
         ViewModelBase? viewModel = null;
         string title = songMedia.Title;
@@ -209,7 +209,7 @@ public class SongDetailViewModel : ViewModelBase
 
                 // Triggers observables within VM
                 ytVideoVm.Song = _currentSong;
-                ytVideoVm.YoutubeVideoMedia = videoMedia;
+                ytVideoVm.Media = videoMedia;
 
                 // Handle download request from the video player
                 ytVideoVm.DownloadRequested
@@ -232,6 +232,7 @@ public class SongDetailViewModel : ViewModelBase
 
             case LocalVideoMedia localVideoMedia:
                 var localVm = _localVideoPlayerVmFactory();
+                localVm.Song = _currentSong;
                 localVm.Media = localVideoMedia;
                 viewModel = localVm;
                 break;
@@ -323,20 +324,13 @@ public class SongDetailViewModel : ViewModelBase
         return editSongVm;
     }
 
-    // private  CreateLocalVideoPlayerViewModel(Guid videoId)
-    // {
-
-
-
-    // }
-
     private async Task UpdateSongLastPracticed(Song song)
     {
         song.LastPracticed = DateTime.Now;
         await _songDataService.SaveSongAsync(song, showSuccessNotification: false);
     }
 
-    private void ConfirmAndCloseTab(SongMediaBase media)
+    private void ConfirmAndCloseTab(MediaBase media)
     {
         var confirmVm = new ConfirmationModalViewModel
         {

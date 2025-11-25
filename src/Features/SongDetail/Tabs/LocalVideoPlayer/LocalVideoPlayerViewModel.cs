@@ -1,205 +1,161 @@
 using System.IO;
-using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
-using System.Reactive.Subjects;
 using LibVLCSharp.Shared;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using Rehearse.Core;
 using Rehearse.Features.Shared;
-using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 
-public class LocalVideoPlayerViewModel : ViewModelBase, IMediaPlayerAdapter
+public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedia>
 {
     private readonly LibVLC _libVlc;
-    private readonly MediaPlayer _mediaPlayer;
-    private readonly ISongDataService _songDataService;
-    
-    // Path construction constants matching your DownloaderService
+
+    private bool _isDisposed;
+
     private const string _appDataFolderName = "Rehearse";
     private const string _videoFolderName = "Videos";
 
-    [Reactive] public MediaControlsViewModel MediaControlsViewModel { get; private set; }
-    [Reactive] public LocalVideoMedia? Media { get; set; }
-    
-    public LoopingManager LoopingManager { get; }
-
-    // --- IMediaPlayerAdapter Implementation ---
-
-    private readonly BehaviorSubject<TimeSpan> _currentTimeSubject = new(TimeSpan.Zero);
-    public IObservable<TimeSpan> CurrentTime => _currentTimeSubject.AsObservable();
-
-    private readonly BehaviorSubject<TimeSpan> _durationSubject = new(TimeSpan.Zero);
-    public IObservable<TimeSpan> Duration => _durationSubject.AsObservable();
-
-    private readonly BehaviorSubject<bool> _isPlayingSubject = new(false);
-    public IObservable<bool> IsPlaying => _isPlayingSubject.AsObservable();
-
-    private readonly BehaviorSubject<bool> _isReadySubject = new(false);
-    public IObservable<bool> IsReady => _isReadySubject.AsObservable();
-
-    private readonly BehaviorSubject<double> _playbackRateSubject = new(1.0);
-    public IObservable<double> PlaybackRate => _playbackRateSubject.AsObservable();
-
-    private readonly BehaviorSubject<string> _statusTextSubject = new("Loading...");
-    public IObservable<string> PlaybackStatusText => _statusTextSubject.AsObservable();
-
-    public IObservable<bool> CanControlPlayer => IsReady;
-
-    private readonly BehaviorSubject<double> _volumeSubject = new(100);
-    public IObservable<double> Volume => _volumeSubject.AsObservable();
-
-    // Expose MediaPlayer for the View to bind the VideoView
-    public MediaPlayer MediaPlayer => _mediaPlayer;
+    [Reactive] public MediaPlayer? MediaPlayer { get; set; }
 
     public LocalVideoPlayerViewModel(
         ISongDataService songDataService,
         MediaControlsFactory mediaControlsFactory)
+        : base(songDataService, mediaControlsFactory) // Pass to base
     {
-        _songDataService = songDataService;
-        LoopingManager = new LoopingManager();
-
-        // Initialize Core (safe to call multiple times)
+        // Initialize Core
         LibVLCSharp.Shared.Core.Initialize();
 
         _libVlc = new LibVLC();
-        _mediaPlayer = new MediaPlayer(_libVlc);
-
-        // Setup Shared Media Controls
-        MediaControlsViewModel = mediaControlsFactory(
-            this,
-            LoopingManager,
-            async () =>
-            {
-                // Save logic if loop sections change
-                // Assuming parent handles saving, but if we need to trigger it:
-                // This callback mechanism might need the parent Song object or similar
-                // For now, this is a placeholder matching your existing pattern
-            }
-        );
+        MediaPlayer = new MediaPlayer(_libVlc);
 
         SetupVlcEvents();
 
-        // Load media when the Model property is set
+        // Load media when the Base.Media property is set
         this.WhenAnyValue(x => x.Media)
             .Where(m => m != null)
             .Subscribe(InitializeMedia)
-            .DisposeWith(Disposables);
-            
-        // Sync Loop Sections
-        this.WhenAnyValue(x => x.Media)
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(media =>
-            {
-                if (media != null)
-                {
-                    LoopingManager.LoopSections = media.LoopSections;
-                    LoopingManager.SelectedLoopSections = (media.LoopSections.Count > 0)
-                        ? [media.LoopSections.First()]
-                        : [];
-                }
-            })
             .DisposeWith(Disposables);
     }
 
     private void SetupVlcEvents()
     {
-        _mediaPlayer.TimeChanged += (_, e) => 
-            _currentTimeSubject.OnNext(TimeSpan.FromMilliseconds(e.Time));
-        
-        _mediaPlayer.LengthChanged += (_, e) => 
-            _durationSubject.OnNext(TimeSpan.FromMilliseconds(e.Length));
-        
-        _mediaPlayer.Playing += (_, _) => UpdateState(true, "Playing");
-        _mediaPlayer.Paused += (_, _) => UpdateState(false, "Paused");
-        _mediaPlayer.Stopped += (_, _) => UpdateState(false, "Stopped");
-        _mediaPlayer.EndReached += (_, _) => UpdateState(false, "Ended");
-        
-        _mediaPlayer.EncounteredError += (_, _) => 
+        if (MediaPlayer == null)
+            return;
+
+        MediaPlayer.TimeChanged += (_, e) =>
+            InternalCurrentTime = TimeSpan.FromMilliseconds(e.Time);
+
+        MediaPlayer.LengthChanged += (_, e) =>
+            InternalDuration = TimeSpan.FromMilliseconds(e.Length);
+
+        MediaPlayer.Playing += (_, _) => UpdateState(true, "Playing");
+        MediaPlayer.Paused += (_, _) => UpdateState(false, "Paused");
+        MediaPlayer.Stopped += (_, _) => UpdateState(false, "Stopped");
+        MediaPlayer.EndReached += (_, _) => UpdateState(false, "Ended");
+
+        MediaPlayer.EncounteredError += (_, _) =>
         {
-            _statusTextSubject.OnNext("Error loading file");
-            _isReadySubject.OnNext(false);
+            InternalStatusText = "Error loading file";
+            InternalIsReady = false;
         };
     }
 
     private void UpdateState(bool playing, string status)
     {
-        _isPlayingSubject.OnNext(playing);
-        _statusTextSubject.OnNext(status);
+        InternalIsPlaying = playing;
+        InternalStatusText = status;
     }
 
     private void InitializeMedia(LocalVideoMedia media)
     {
+        if (MediaPlayer == null)
+            return;
+
         var appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), _appDataFolderName);
         var videoPath = Path.Combine(appDataPath, _videoFolderName, $"{media.VideoId}.mp4");
 
         if (!File.Exists(videoPath))
         {
-            _statusTextSubject.OnNext("File not found");
+            InternalStatusText = "File not found";
             return;
         }
 
         using var vlcMedia = new LibVLCSharp.Shared.Media(_libVlc, videoPath);
-        _mediaPlayer.Media = vlcMedia;
-        
+        MediaPlayer.Media = vlcMedia;
+
         // Parsing allows us to get metadata (duration) before playing
         vlcMedia.Parse(MediaParseOptions.ParseLocal);
-        
-        _isReadySubject.OnNext(true);
-        _statusTextSubject.OnNext("Ready");
-        
+
+        InternalIsReady = true;
+        InternalStatusText = "Ready";
+
         // Initial volume sync
-        _mediaPlayer.Volume = (int)_volumeSubject.Value;
+        MediaPlayer.Volume = (int)InternalVolume;
     }
 
     // --- IMediaPlayerAdapter Methods ---
 
-    public void Play() => _mediaPlayer.Play();
+    public override void Play() => MediaPlayer?.Play();
+    public override void Pause() => MediaPlayer?.Pause();
 
-    public void Pause() => _mediaPlayer.Pause();
-
-    public void SeekTo(TimeSpan time)
+    public override void SeekTo(TimeSpan time)
     {
-        if (_mediaPlayer.IsSeekable)
+        if (MediaPlayer != null && MediaPlayer.IsSeekable)
         {
-            _mediaPlayer.Time = (long)time.TotalMilliseconds;
+            MediaPlayer.Time = (long)time.TotalMilliseconds;
         }
     }
 
-    public void SetPlaybackRate(double rate)
+    public override void SetPlaybackRate(double rate)
     {
-        if (_mediaPlayer.SetRate((float)rate) >= 0)
+        if (MediaPlayer != null && MediaPlayer.SetRate((float)rate) >= 0)
         {
-            _playbackRateSubject.OnNext(rate);
+            InternalPlaybackRate = rate; // Update base property
         }
     }
 
-    public void SetVolume(double volume)
+    public override void SetVolume(double volume)
     {
-        var volInt = (int)Math.Clamp(volume, 0, 100);
-        _mediaPlayer.Volume = volInt;
-        _volumeSubject.OnNext(volInt);
+        if (MediaPlayer != null)
+        {
+            var clampedVolume = Math.Clamp(volume, 0, 100);
+
+            base.SetVolume(clampedVolume); // Update base property
+            MediaPlayer.Volume = (int)clampedVolume;
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
+        if (_isDisposed) 
+            return;
+
         if (disposing)
         {
-            _mediaPlayer.Stop();
-            _mediaPlayer.Dispose();
+            var playerToDispose = MediaPlayer;
+            MediaPlayer = null;
+
+            if (playerToDispose != null)
+            {
+                // Optional: Unsubscribe events here if needed to be perfectly safe
+                try
+                {
+                    playerToDispose.Stop();
+                }
+                catch { /* Ignore stop errors during shutdown */ }
+
+                playerToDispose.Dispose();
+            }
+
             _libVlc.Dispose();
-            
-            _currentTimeSubject.Dispose();
-            _durationSubject.Dispose();
-            _isPlayingSubject.Dispose();
-            _isReadySubject.Dispose();
         }
+
+        _isDisposed = true;
         base.Dispose(disposing);
     }
 }
