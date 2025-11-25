@@ -145,18 +145,18 @@
             <Grid RowDefinitions="*,Auto,Auto" 
                 Margin="0,0,0,0" 
                 Height="130"
+                Background="Transparent"
                 PointerWheelChanged="OnVolumeWheelChanged"
                 ToolTip.Tip="Volume">
 
                 <!-- Slider -->
-                <Border Grid.Row="0" Background="Transparent">
-                    <Slider Orientation="Vertical"
-                            Minimum="0" Maximum="100"
-                            Value="{Binding Volume}"
-                            HorizontalAlignment="Center"
-                            IsSnapToTickEnabled="False"
-                            TickFrequency="1"/>
-                </Border>
+                <Slider Grid.Row="0"
+                        Orientation="Vertical"
+                        Minimum="0" Maximum="100"
+                        Value="{Binding Volume}"
+                        HorizontalAlignment="Center"
+                        IsSnapToTickEnabled="False"
+                        TickFrequency="1"/>
 
                 <!-- Percentage Label -->
                 <TextBlock Grid.Row="1"
@@ -172,14 +172,14 @@
                         Command="{Binding ToggleMuteCommand}"
                         HorizontalAlignment="Center">
                     <Panel>
-                        <!-- Unmuted Icon (Visible when Volume > 0) -->
+                        <!-- Unmuted Icon -->
                         <PathIcon Data="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z" 
                                 Width="16" Height="16"
                                 Foreground="LightGray"
                                 IsVisible="{Binding !IsMuted}"/>
                         
-                        <!-- Muted Icon (Visible when Volume == 0) -->
-                        <PathIcon Data="M3.27,2L2,3.27L4.73,6C4.26,6.5 3.87,7.07 3.59,7.71L5.54,8.5C5.7,8.08 5.92,7.7 6.19,7.36L8,9.17V15H12L12.45,15.45L12,20V20.77C18,19.86 21,16.28 21,12V12L20.82,11.82L22.73,13.73L21.46,15L3.27,2Z"
+                        <!-- Muted Icon -->
+                        <PathIcon Data="M12,4L7,9H3V15H7L12,20V4M23,10L21.6,8.6L19,11.2L16.4,8.6L15,10L17.6,12.6L15,15.2L16.4,16.6L19,14L21.6,16.6L23,15.2L20.4,12.6L23,10Z"
                                 Width="16" Height="16"
                                 Foreground="Gray"
                                 IsVisible="{Binding IsMuted}"/>

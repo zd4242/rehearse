@@ -84,6 +84,10 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
             return;
 
         var delta = e.Delta.Y > 0 ? 5 : -5;
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+            delta /= 5;
+
         viewModel.AdjustVolume(delta);
 
         // Mark as handled to prevent page scrolling if applicable

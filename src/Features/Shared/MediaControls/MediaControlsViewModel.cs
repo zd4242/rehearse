@@ -50,7 +50,6 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> DecreasePlaybackRateCommand { get; }
     public ReactiveCommand<Unit, Unit> ToggleMuteCommand { get; }
 
-
     // Looping Commands
     public ReactiveCommand<Unit, Unit> SetLoopStartCommand { get; }
     public ReactiveCommand<Unit, Unit> SetLoopEndCommand { get; }
@@ -105,7 +104,7 @@ public class MediaControlsViewModel : ViewModelBase
         this.WhenAnyValue(x => x.Volume)
             .Skip(1) // Skip initial binding
             .DistinctUntilChanged()
-            .Throttle(TimeSpan.FromMilliseconds(50)) // Prevent flooding commands while dragging
+            .Throttle(TimeSpan.FromMilliseconds(40)) // Prevent flooding commands while dragging
             .Subscribe(vol => _player.SetVolume(vol))
             .DisposeWith(Disposables);
 
@@ -209,6 +208,12 @@ public class MediaControlsViewModel : ViewModelBase
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.L),
                 SkipForwardCommand
+            ).DisposeWith(d);
+
+            // 'M' -> skip forward
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.M),
+                ToggleMuteCommand
             ).DisposeWith(d);
         });
     }

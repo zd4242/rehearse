@@ -95,6 +95,7 @@ public class YoutubePlayerController : ReactiveObject
                                     'onStateChange': onPlayerStateChange
                                 }},
                                 playerVars: {{
+                                    'autoplay': 1,
                                     'controls': 1,
                                     'enablejsapi': 1,
                                     'rel': 0,
@@ -107,7 +108,7 @@ public class YoutubePlayerController : ReactiveObject
                         function onPlayerReady(event) {{
                             {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
-                            event.target.setVolume(20); 
+                            event.target.setVolume(20);
                             event.target.playVideo();                          
                             updatePlayerInfo();                         
                         }}
@@ -145,6 +146,8 @@ public class YoutubePlayerController : ReactiveObject
 
                         // --- Player Control Functions ---
                         window.playVideo = function() {{
+                            //  {_bridgeName}.{nameof(JavascriptBridge.log)}('playVideo called in .js', {(int)LogLevel.Debug});
+                            
                             if (player) 
                                 player.playVideo();
                         }};

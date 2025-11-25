@@ -34,4 +34,9 @@ public class JavascriptBridge(YoutubePlayerController controller, ILoggingServic
     }
 
     public void notifyPlayerReady() => controller.HandlePlayerReady();
+
+    public void log(string msg, LogLevel logLevel)
+    {
+        loggingService.Log(logLevel, msg);
+    }
 }

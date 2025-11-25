@@ -206,7 +206,6 @@ public class SongDetailViewModel : ViewModelBase
                 videoVm.Song = _currentSong;
                 videoVm.YoutubeVideoMedia = videoMedia;
 
-                // *** ADD THIS SECTION ***
                 // Handle download request from the video player
                 videoVm.DownloadRequested
                     .ObserveOn(RxApp.MainThreadScheduler)
@@ -313,6 +312,13 @@ public class SongDetailViewModel : ViewModelBase
         return editSongVm;
     }
 
+    // private  CreateLocalVideoPlayerViewModel(Guid videoId)
+    // {
+        
+
+
+    // }
+
     private async Task UpdateSongLastPracticed(Song song)
     {
         song.LastPracticed = DateTime.Now;
@@ -403,10 +409,12 @@ public class SongDetailViewModel : ViewModelBase
                 downloadModalVm.IsDownloading = true;
                 var progress = new Progress<double>(p => downloadModalVm.DownloadProgress = p * 100);
 
+                var newVideoId = Guid.NewGuid();
+
                 var filePath = await _youTubeVideoDownloaderService.DownloadAndMuxVideoAsync(
                     downloadModalVm.SelectedVideoStream,
                     downloadModalVm.SelectedAudioStream,
-                    Guid.NewGuid(),
+                    newVideoId,
                     progress);
 
                 downloadModalVm.IsDownloading = false;

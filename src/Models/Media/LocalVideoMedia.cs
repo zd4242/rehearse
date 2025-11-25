@@ -5,6 +5,8 @@ namespace Rehearse.Models.Media;
 
 public class LocalVideoMedia : SongMediaBase
 {
+    public Guid VideoId { get; set; }
+
     [Reactive] public string? VideoTitle { get; set; }
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
 
