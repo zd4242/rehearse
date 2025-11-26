@@ -57,6 +57,12 @@
             </Setter>
         </Style>
 
+        <Style Selector="Border.vertical-separator">
+            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Margin" Value="5,10"/> 
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="*, Auto">
@@ -94,11 +100,33 @@
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
-            <Button Content="Download..." Command="{Binding RequestDownloadCommand}"/>
+        <Border Grid.Row="1" Background="{StaticResource DarkGrayBrush}" Padding="15">
+            <StackPanel Orientation="Horizontal" 
+                        HorizontalAlignment="Center" 
+                        VerticalAlignment="Stretch"
+                        Spacing="25">
 
-            <shared:MediaControlsView DataContext="{Binding MediaControlsViewModel}"/>
-        </StackPanel>
+                <!-- Shared Media Controls -->
+                <shared:MediaControlsView DataContext="{Binding MediaControlsViewModel}"
+                                          Margin="0"/>
+
+
+                <Border Classes="vertical-separator" />
+
+                <!--  Download Button -->
+                <Button Command="{Binding RequestDownloadCommand}" 
+                        Classes="HoverButton"
+                        VerticalAlignment="Center"
+                        Margin="0,0,5,0"
+                        Padding="10,5">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z" Width="14" Height="14"/>
+                        <TextBlock Text="Download" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+            </StackPanel>
+        </Border>
 
     </Grid>
 </UserControl>

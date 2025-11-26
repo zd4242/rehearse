@@ -87,8 +87,8 @@
         </Style>
     </UserControl.Styles>
 
-    <Border Grid.Row="1" Background="{StaticResource DarkGrayBrush}" Padding="15">
-        
+    <Border Grid.Row="1" Background="Transparent">
+    
         <StackPanel Orientation="Horizontal"
               HorizontalAlignment="Center"
               VerticalAlignment="Center" 
