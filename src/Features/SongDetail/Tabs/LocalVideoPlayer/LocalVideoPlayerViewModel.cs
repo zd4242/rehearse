@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using LibVLCSharp.Shared;
@@ -13,33 +14,71 @@ namespace Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 
 public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedia>
 {
-    private readonly LibVLC _libVlc;
+    private readonly IVlcInitializationService _vlcInitializationService;
+    private readonly IVideoStorageService _videoStorageService;
+    private LibVLC? _libVlc;
 
     private bool _isDisposed;
-
-    private const string _appDataFolderName = "Rehearse";
-    private const string _videoFolderName = "Videos";
 
     [Reactive] public MediaPlayer? MediaPlayer { get; set; }
 
     public LocalVideoPlayerViewModel(
         ISongDataService songDataService,
+        IVlcInitializationService vlcInitializationService,
+        IVideoStorageService videoStorageService,
         MediaControlsFactory mediaControlsFactory)
-        : base(songDataService, mediaControlsFactory) // Pass to base
+        : base(songDataService, mediaControlsFactory)
     {
-        // Initialize Core
-        LibVLCSharp.Shared.Core.Initialize();
+        _vlcInitializationService = vlcInitializationService;
+        _videoStorageService = videoStorageService;
 
-        _libVlc = new LibVLC();
-        MediaPlayer = new MediaPlayer(_libVlc);
-
-        SetupVlcEvents();
-
-        // Load media when the Base.Media property is set
-        this.WhenAnyValue(x => x.Media)
-            .Where(m => m != null)
-            .Subscribe(InitializeMedia)
+        this.WhenAnyValue(x => x.Media, x => x.MediaPlayer)
+            .Where(tuple => tuple.Item1 != null && tuple.Item2 != null)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(tuple => InitializeMedia(tuple.Item1!))
             .DisposeWith(Disposables);
+
+        RxApp.MainThreadScheduler.Schedule(InitializeAsync);
+    }
+
+    private async void InitializeAsync()
+    {
+        try
+        {
+            // 1. Run HEAVY instantiation on a background thread.
+            // We await the result, which prevents the UI thread from blocking 
+            // while LibVLC loads plugins or initializes audio outputs.
+            var (libVlc, player) = await Task.Run(async () =>
+            {
+                // Ensure the core library is loaded first
+                await _vlcInitializationService.InitializeAsync();
+
+                // Create instances here (background thread)
+                var vlc = new LibVLC();
+                var mp = new MediaPlayer(vlc);
+
+                return (vlc, mp);
+            });
+
+            if (_isDisposed)
+            {
+                player.Dispose();
+                libVlc.Dispose();
+                return;
+            }
+
+            _libVlc = libVlc;
+            MediaPlayer = player;
+
+            SetupVlcEvents();
+        }
+        catch (Exception ex)
+        {
+            if (!_isDisposed)
+            {
+                InternalStatusText = $"VLC Error: {ex.Message}";
+            }
+        }
     }
 
     private void SetupVlcEvents()
@@ -73,11 +112,10 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     private void InitializeMedia(LocalVideoMedia media)
     {
-        if (MediaPlayer == null)
+        if (MediaPlayer == null || _libVlc == null)
             return;
 
-        var appDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), _appDataFolderName);
-        var videoPath = Path.Combine(appDataPath, _videoFolderName, $"{media.VideoId}.mp4");
+        var videoPath = _videoStorageService.GetVideoPath(media.VideoId);
 
         if (!File.Exists(videoPath))
         {
@@ -85,7 +123,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             return;
         }
 
-        using var vlcMedia = new LibVLCSharp.Shared.Media(_libVlc, videoPath);
+        using var vlcMedia = new Media(_libVlc, videoPath);
         MediaPlayer.Media = vlcMedia;
 
         // Parsing allows us to get metadata (duration) before playing
@@ -99,7 +137,6 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     }
 
     // --- IMediaPlayerAdapter Methods ---
-
     public override void Play() => MediaPlayer?.Play();
     public override void Pause() => MediaPlayer?.Pause();
 
@@ -132,7 +169,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     protected override void Dispose(bool disposing)
     {
-        if (_isDisposed) 
+        if (_isDisposed)
             return;
 
         if (disposing)
@@ -152,7 +189,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
                 playerToDispose.Dispose();
             }
 
-            _libVlc.Dispose();
+            _libVlc?.Dispose();
         }
 
         _isDisposed = true;

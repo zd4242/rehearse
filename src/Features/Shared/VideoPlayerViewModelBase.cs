@@ -19,6 +19,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     [Reactive] public Song? Song { get; set; }
     [Reactive] public TMedia? Media { get; set; }
     [Reactive] public MediaControlsViewModel MediaControlsViewModel { get; private set; }
+    
     public LoopingManager LoopingManager { get; }
 
     // --- STATE PROPERTIES (New) ---

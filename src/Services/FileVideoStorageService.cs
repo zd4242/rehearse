@@ -1,0 +1,41 @@
+using System.IO;
+using Rehearse.Services.Contracts;
+
+namespace Rehearse.Services;
+
+public class FileVideoStorageService : IVideoStorageService
+{
+    private readonly string _videoStorageDirectoryPath;
+    private const string _appDataFolderName = "Rehearse";
+    private const string _videoFolderName = "Videos";
+
+    public FileVideoStorageService()
+    {
+        var appDataPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            _appDataFolderName
+        );
+
+        _videoStorageDirectoryPath = Path.Combine(appDataPath, _videoFolderName);
+        Directory.CreateDirectory(_videoStorageDirectoryPath);
+    }
+
+    public string GetVideoPath(Guid videoId)
+    {
+        return Path.Combine(_videoStorageDirectoryPath, $"{videoId}.mp4");
+    }
+
+    public bool VideoExists(Guid videoId)
+    {
+        return File.Exists(GetVideoPath(videoId));
+    }
+
+    public void DeleteVideo(Guid videoId)
+    {
+        var path = GetVideoPath(videoId);
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
+}

@@ -15,6 +15,7 @@ using Rehearse.Services.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
+using YoutubeExplode.Videos;
 
 namespace Rehearse;
 
@@ -43,6 +44,8 @@ public partial class App : Application
         services.AddSingleton<ITagManagementService, TagManagementService>();
         services.AddSingleton<IYouTubeVideoDownloaderService, YouTubeVideoDownloaderService>();
         services.AddSingleton<IHotkeyService, HotkeyService>();
+        services.AddSingleton<IVlcInitializationService, VlcInitializationService>();
+        services.AddSingleton<IVideoStorageService, FileVideoStorageService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();
@@ -66,6 +69,9 @@ public partial class App : Application
                 ActivatorUtilities.CreateInstance<MediaControlsViewModel>(sp, player, loopingManager, onSave));
 
         _serviceProvider = services.BuildServiceProvider();
+
+        // Instantiate to trigger vlc to initialize in the background
+        _serviceProvider.GetRequiredService<IVlcInitializationService>();
     }
 
     public override void OnFrameworkInitializationCompleted()

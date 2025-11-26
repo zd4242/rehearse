@@ -56,6 +56,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
     private readonly IYouTubeVideoDownloaderService _youTubeVideoDownloaderService;
+    private readonly IVideoStorageService _videoStorageService;
     private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
     private readonly Func<YouTubeVideoPlayerViewModel> _youTubeVideoPlayerVmFactory;
     private readonly Func<LocalVideoPlayerViewModel> _localVideoPlayerVmFactory;
@@ -72,6 +73,7 @@ public class SongDetailViewModel : ViewModelBase
         ITagManagementService tagManagementService,
         IYouTubeVideoDownloaderService youTubeVideoDownloaderService,
         IHotkeyService hotkeyService,
+        IVideoStorageService videoStorageService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<YouTubeVideoPlayerViewModel> youTubeVideoPlayerVmFactory,
         Func<LocalVideoPlayerViewModel> localVideoPlayerVmFactory,
@@ -84,6 +86,7 @@ public class SongDetailViewModel : ViewModelBase
         _modalService = modalService;
         _tagManagementService = tagManagementService;
         _youTubeVideoDownloaderService = youTubeVideoDownloaderService;
+        _videoStorageService = videoStorageService;
         _tablatureDisplayVmFactory = tablatureDisplayVmFactory;
         _youTubeVideoPlayerVmFactory = youTubeVideoPlayerVmFactory;
         _localVideoPlayerVmFactory = localVideoPlayerVmFactory;
@@ -342,6 +345,18 @@ public class SongDetailViewModel : ViewModelBase
                 {
                     _currentSong.Media.Remove(media);
                     await _songDataService.SaveSongAsync(_currentSong);
+
+                    if (media is LocalVideoMedia localVideo)
+                    {
+                        try
+                        {
+                            _videoStorageService.DeleteVideo(localVideo.VideoId);
+                        }
+                        catch (Exception ex)
+                        {
+                            _loggingService.Error($"Failed to delete video file {localVideo.VideoId}", ex);
+                        }
+                    }
 
                     var tabVm = SongTabViewModels.FirstOrDefault(t => t.Media == media);
                     if (tabVm != null)

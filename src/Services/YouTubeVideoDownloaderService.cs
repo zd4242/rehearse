@@ -7,32 +7,12 @@ using YoutubeExplode.Videos;
 
 namespace Rehearse.Services;
 
-public class YouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
+public class YouTubeVideoDownloaderService(
+    INotificationService notificationService,
+    ILoggingService loggingService,
+    IVideoStorageService videoStorageService) : IYouTubeVideoDownloaderService
 {
-    private const string _appDataFolderName = "Rehearse";
-    private const string _videoFolderName = "Videos";
-    private readonly string _videoStorageDirectoryPath;
-
-    private readonly INotificationService _notificationService;
-    private readonly ILoggingService _loggingService;
-    private readonly YoutubeClient _youtubeClient;
-
-    public YouTubeVideoDownloaderService(INotificationService notificationService, ILoggingService loggingService)
-    {
-        _notificationService = notificationService;
-        _loggingService = loggingService;
-        _youtubeClient = new YoutubeClient();
-
-
-        // Create a subdirectory for videos within the app's data directory
-        var appDataPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            _appDataFolderName
-        );
-
-        _videoStorageDirectoryPath = Path.Combine(appDataPath, _videoFolderName);
-        Directory.CreateDirectory(_videoStorageDirectoryPath);
-    }
+    private readonly YoutubeClient _youtubeClient = new();
 
     public async Task<StreamManifest?> GetStreamManifestAsync(string videoUrl)
     {
@@ -42,8 +22,8 @@ public class YouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
         }
         catch (Exception ex)
         {
-            _loggingService.Error($"Failed to get stream manifest for {videoUrl}: {ex.Message}", ex);
-            _notificationService.ShowError("Could not retrieve video information.");
+            loggingService.Error($"Failed to get stream manifest for {videoUrl}: {ex.Message}", ex);
+            notificationService.ShowError("Could not retrieve video information.");
             return null;
         }
     }
@@ -56,7 +36,7 @@ public class YouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
         }
         catch (Exception ex)
         {
-            _loggingService.Error($"Failed to get video info for {videoUrl}: {ex.Message}", ex);
+            loggingService.Error($"Failed to get video info for {videoUrl}: {ex.Message}", ex);
             // We don't show a notification here to allow the caller to handle the UI state (like showing an error message in the modal)
             return null;
         }
@@ -66,11 +46,12 @@ public class YouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
     {
         var tempVideoPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.{videoStream.Container}");
         var tempAudioPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.{audioStream.Container}");
-        var finalFilePath = Path.Combine(_videoStorageDirectoryPath, $"{videoId}.mp4");
+        
+        var finalFilePath = videoStorageService.GetVideoPath(videoId);
 
         try
         {
-            _notificationService.ShowInformation("Downloading video and audio streams...");
+            notificationService.ShowInformation("Downloading video and audio streams...");
 
             // This progress reporting logic remains the same
             var totalSize = videoStream.Size.MegaBytes + audioStream.Size.MegaBytes;
@@ -94,7 +75,7 @@ public class YouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
             await _youtubeClient.Videos.Streams.DownloadAsync(videoStream, tempVideoPath, videoProgressHandler);
             await _youtubeClient.Videos.Streams.DownloadAsync(audioStream, tempAudioPath, audioProgressHandler);
 
-            _notificationService.ShowInformation("Merging video and audio...");
+            notificationService.ShowInformation("Merging video and audio...");
             progress?.Report(0.98);
 
             // Ensures FFmpeg binaries are available, downloading them if necessary.
@@ -111,8 +92,8 @@ public class YouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
             if (!success)
             {
                 var errorMessage = "FFmpeg failed to merge video and audio.";
-                _loggingService.Error(errorMessage);
-                _notificationService.ShowError(errorMessage);
+                loggingService.Error(errorMessage);
+                notificationService.ShowError(errorMessage);
                 return null;
             }
 
@@ -122,16 +103,16 @@ public class YouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
         catch (Exception ex)
         {
             var errorMessage = $"Failed to download and mux video: {ex.Message}";
-            _loggingService.Error(errorMessage, ex);
-            _notificationService.ShowError(errorMessage);
+            loggingService.Error(errorMessage, ex);
+            notificationService.ShowError(errorMessage);
             return null;
         }
         finally
         {
-            if (File.Exists(tempVideoPath)) 
+            if (File.Exists(tempVideoPath))
                 File.Delete(tempVideoPath);
-            
-            if (File.Exists(tempAudioPath)) 
+
+            if (File.Exists(tempAudioPath))
                 File.Delete(tempAudioPath);
         }
     }
