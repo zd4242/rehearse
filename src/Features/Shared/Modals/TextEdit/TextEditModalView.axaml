@@ -7,7 +7,11 @@
         <StackPanel Spacing="5">
             <TextBlock Text="{Binding Label}"/>
             <TextBox Name="{x:Static textEdit:TextEditModalView.TextBoxName}" 
-                     Text="{Binding Value}"/>
+                     Text="{Binding Value}">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding ConfirmCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
         </StackPanel>
         
         <StackPanel Orientation="Horizontal" 
