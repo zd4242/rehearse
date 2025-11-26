@@ -12,7 +12,6 @@ using Rehearse.Features.SongSelect.Components;
 using Rehearse.Features.SongSelect.Components.AddSongModal;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
-using System.Reactive;
 using Avalonia.Input;
 
 namespace Rehearse.Features.SongSelect;

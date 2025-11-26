@@ -15,7 +15,6 @@ using Rehearse.Services.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
-using YoutubeExplode.Videos;
 
 namespace Rehearse;
 
