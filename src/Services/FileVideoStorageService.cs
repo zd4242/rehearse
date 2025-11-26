@@ -34,8 +34,6 @@ public class FileVideoStorageService : IVideoStorageService
     {
         var path = GetVideoPath(videoId);
         if (File.Exists(path))
-        {
             File.Delete(path);
-        }
     }
 }

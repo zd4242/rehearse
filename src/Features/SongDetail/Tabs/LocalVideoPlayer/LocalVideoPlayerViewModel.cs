@@ -158,13 +158,13 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     public override void SetVolume(double volume)
     {
-        if (MediaPlayer != null)
-        {
-            var clampedVolume = Math.Clamp(volume, 0, 100);
-
-            base.SetVolume(clampedVolume); // Update base property
-            MediaPlayer.Volume = (int)clampedVolume;
-        }
+        if (MediaPlayer == null)
+            return;
+        
+        var clampedVolume = Math.Clamp(volume, 0, 100);
+        
+        base.SetVolume(clampedVolume); // Update base property
+        MediaPlayer.Volume = (int)clampedVolume;
     }
 
     protected override void Dispose(bool disposing)

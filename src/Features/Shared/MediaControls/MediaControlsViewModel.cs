@@ -154,11 +154,9 @@ public class MediaControlsViewModel : ViewModelBase
 
         // Looping time check
         this.WhenAnyValue(x => x.CurrentTime)
-            .Where(_ => LoopingManager.LoopingActive
-                        && LoopingManager.LoopingStartTime != null
-                        && LoopingManager.LoopingEndTime != null
+            .Where(_ => LoopingManager is { LoopingActive: true, LoopingStartTime: not null, LoopingEndTime: not null }
                         && !_loopingInProgress)
-            .Subscribe(async time =>
+            .Subscribe(async (time) =>
             {
                 if (time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)
                 {
@@ -391,8 +389,8 @@ public class MediaControlsViewModel : ViewModelBase
     {
         Volume = Math.Clamp(Volume + delta, 0, 100);
     }
-
-    public void ToggleMute()
+    
+    private void ToggleMute()
     {
         if (Volume > 0)
         {

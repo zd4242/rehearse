@@ -15,7 +15,7 @@ namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 public class TablatureDisplayViewModel : ViewModelBase
 {
     private readonly ObservableCollection<(Guid Id, Bitmap Image)> _images;
-    public ObservableCollection<Bitmap> Images => new(_images.Select(x => x.Image));
+    private ObservableCollection<Bitmap> Images => new(_images.Select(x => x.Image));
 
     [Reactive] public bool HasImages { get; set; }
 
@@ -61,7 +61,7 @@ public class TablatureDisplayViewModel : ViewModelBase
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
 
-    public record ImageReorderEventArgs(Guid ImageId, int OldIndex, int NewIndex);
+    public record ImageReorderEventArgs(int OldIndex, int NewIndex);
     public record ImageDeleteEventArgs(Guid ImageId, int Index);
     public record ImageAddRequestEventArgs(byte[] ImageData);
 
@@ -170,17 +170,15 @@ public class TablatureDisplayViewModel : ViewModelBase
         var newIndex = _currentImageIndex + direction;
 
         // Swap images locally
-        var temp = _images[oldIndex];
-        _images[oldIndex] = _images[newIndex];
-        _images[newIndex] = temp;
-
+        (_images[oldIndex], _images[newIndex]) = (_images[newIndex], _images[oldIndex]);
+        
         // Update current index and UI
         _currentImageIndex = newIndex;
         UpdateCurrentImage();
         UpdateNavigationState();
 
         // Notify parent of the change
-        _imageReordered.OnNext(new(temp.Id, oldIndex, newIndex));
+        _imageReordered.OnNext(new ImageReorderEventArgs(oldIndex, newIndex));
     }
 
     private async Task AddImageFromClipboard()
@@ -251,15 +249,15 @@ public class TablatureDisplayViewModel : ViewModelBase
     private void NavigateImage(int direction)
     {
         var newIndex = _currentImageIndex + direction;
-        if (newIndex >= 0 && newIndex < Images.Count)
-        {
-            _currentImageIndex = newIndex;
-            UpdateCurrentImage();
-
-            this.RaisePropertyChanged(nameof(CurrentImageIndex));
-            this.RaisePropertyChanged(nameof(CanGoToNext));
-            this.RaisePropertyChanged(nameof(CanGoToPrevious));
-        }
+        if (newIndex < 0 || newIndex >= Images.Count)
+            return;
+        
+        _currentImageIndex = newIndex;
+        UpdateCurrentImage();
+        
+        this.RaisePropertyChanged(nameof(CurrentImageIndex));
+        this.RaisePropertyChanged(nameof(CanGoToNext));
+        this.RaisePropertyChanged(nameof(CanGoToPrevious));
     }
 
     private void UpdateCurrentImage()

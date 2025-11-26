@@ -31,7 +31,7 @@ public class LoopingManager : ReactiveObject
         var selectedSectionsChanged = this.WhenAnyValue(x => x.SelectedLoopSections)
             .Select(sections =>
             {
-                if (sections == null || !sections.Any())
+                if (!sections.Any())
                 {
                     // If there are no selected sections, return an observable that fires once with an empty list.
                     return Observable.Return(Enumerable.Empty<LoopSection>().ToList() as IReadOnlyList<LoopSection>);

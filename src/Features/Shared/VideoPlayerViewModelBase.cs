@@ -14,13 +14,11 @@ namespace Rehearse.Features.Shared;
 public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPlayerAdapter
     where TMedia : VideoMediaBase
 {
-    protected readonly ISongDataService SongDataService;
-
     [Reactive] public Song? Song { get; set; }
     [Reactive] public TMedia? Media { get; set; }
     [Reactive] public MediaControlsViewModel MediaControlsViewModel { get; private set; }
     
-    public LoopingManager LoopingManager { get; }
+    private LoopingManager LoopingManager { get; }
 
     // --- STATE PROPERTIES (New) ---
     // Subclasses just write to these properties.
@@ -51,11 +49,11 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     {
         InternalVolume = volume;
     }
+    
     protected VideoPlayerViewModelBase(
         ISongDataService songDataService,
         MediaControlsFactory mediaControlsFactory)
     {
-        SongDataService = songDataService;
         LoopingManager = new LoopingManager();
 
         InternalPlaybackRate = 1.0;
@@ -71,7 +69,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
                 // This logic is now shared!
                 if (Song != null)
                 {
-                    await SongDataService.SaveSongAsync(Song, false);
+                    await songDataService.SaveSongAsync(Song, false);
                 }
             }
         );

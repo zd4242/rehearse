@@ -39,7 +39,6 @@ public class SongDetailViewModel : ViewModelBase
 
     [Reactive] public ObservableCollection<SongTabViewModel> SongTabViewModels { get; set; } = [];
     [Reactive] public SongTabViewModel? SelectedTab { get; set; }
-    [Reactive] public bool IsHomeTabSelected { get; set; }
 
     public ICommand NavigateBackCommand { get; }
     public ICommand ToggleNotesCommand { get; }

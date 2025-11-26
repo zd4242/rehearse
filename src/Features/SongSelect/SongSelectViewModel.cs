@@ -18,7 +18,7 @@ namespace Rehearse.Features.SongSelect;
 
 public class SongSelectViewModel : ViewModelBase
 {
-    [Reactive] public ObservableCollection<Song> Songs { get; set; } = [];
+    [Reactive] private ObservableCollection<Song> Songs { get; set; } = [];
     [Reactive] public ObservableCollection<Song> FilteredSongs { get; set; } = [];
     [Reactive] public ObservableCollection<TagFilterItemViewModel> TagFilterOptions { get; set; } = [];
     [Reactive] public SongViewType ViewType { get; set; } = SongViewType.Grid;

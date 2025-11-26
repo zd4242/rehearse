@@ -15,7 +15,7 @@ public class HotkeyService : IHotkeyService
     private TopLevel? _topLevel;
 
     private HashSet<KeyGesture> ValidSingleKeyHotkeys { get; } = [
-        new KeyGesture(Key.Escape)
+        new(Key.Escape)
     ];
 
     public void SetTopLevel(TopLevel topLevel)
@@ -44,14 +44,12 @@ public class HotkeyService : IHotkeyService
 
         return Disposable.Create(() =>
         {
-            if (_keyRegistrations.TryGetValue(gesture, out var commands))
-            {
-                commands.Remove(command);
-                if (commands.Count == 0)
-                {
-                    _keyRegistrations.Remove(gesture);
-                }
-            }
+            if (!_keyRegistrations.TryGetValue(gesture, out var commands))
+                return;
+            
+            commands.Remove(command);
+            if (commands.Count == 0)
+                _keyRegistrations.Remove(gesture);
         });
     }
 
@@ -78,14 +76,12 @@ public class HotkeyService : IHotkeyService
 
         return Disposable.Create(() =>
         {
-            if (_mouseRegistrations.TryGetValue(gesture, out var list))
-            {
-                list.Remove(command);
-                if (list.Count == 0)
-                {
-                    _mouseRegistrations.Remove(gesture);
-                }
-            }
+            if (!_mouseRegistrations.TryGetValue(gesture, out var list))
+                return;
+            
+            list.Remove(command);
+            if (list.Count == 0)
+                _mouseRegistrations.Remove(gesture);
         });
     }
 
@@ -97,43 +93,42 @@ public class HotkeyService : IHotkeyService
         // Check against all registered gestures
         foreach (var registration in _keyRegistrations)
         {
-            if (registration.Key.Matches(e))
-            {
-                // Don't fire single-key shortcuts if the user is typing in a TextBox.
-                if (!ValidSingleKeyHotkeys.Contains(registration.Key) && IsTypingInInputControl() && !IsModifierKeyPressed(e))
-                {
-                    continue;
-                }
-
-                // Execute the most recently added command (allows nested elements to override parents)
-                var cmd = registration.Value.LastOrDefault();
-
-                if (cmd != null && cmd.CanExecute(null))
-                {
-                    cmd.Execute(null);
-                    e.Handled = true; // Stop other controls from processing this
-                    return;
-                }
-            }
+            if (!registration.Key.Matches(e))
+                continue;
+            
+            // Don't fire single-key shortcuts if the user is typing in a TextBox.
+            if (!ValidSingleKeyHotkeys.Contains(registration.Key) && IsTypingInInputControl() && !IsModifierKeyPressed(e))
+                continue;
+            
+            // Execute the most recently added command (allows nested elements to override parents)
+            var cmd = registration.Value.LastOrDefault();
+            
+            if (cmd == null || !cmd.CanExecute(null))
+                continue;
+            
+            cmd.Execute(null);
+            e.Handled = true; // Stop other controls from processing this
+            return;
         }
     }
 
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_mouseRegistrations.Count == 0) return;
+        if (_mouseRegistrations.Count == 0)
+            return;
 
         foreach (var registration in _mouseRegistrations)
         {
-            if (registration.Key.Matches(e))
-            {
-                var cmd = registration.Value.LastOrDefault();
-                if (cmd != null && cmd.CanExecute(null))
-                {
-                    cmd.Execute(null);
-                    e.Handled = true; // Prevents WebView/Controls from reacting
-                    return;
-                }
-            }
+            if (!registration.Key.Matches(e))
+                continue;
+            
+            var cmd = registration.Value.LastOrDefault();
+            if (cmd == null || !cmd.CanExecute(null))
+                continue;
+            
+            cmd.Execute(null);
+            e.Handled = true; // Prevents WebView/Controls from reacting
+            return;
         }
     }
 
@@ -144,6 +139,6 @@ public class HotkeyService : IHotkeyService
     private bool IsTypingInInputControl()
     {
         var focused = _topLevel?.FocusManager?.GetFocusedElement();
-        return focused is TextBox || focused is AutoCompleteBox; // TODO: CHECK HOW THIS WORKS WITH WEBVIEW?
+        return focused is TextBox or AutoCompleteBox;
     }
 }

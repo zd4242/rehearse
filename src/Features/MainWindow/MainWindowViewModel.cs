@@ -22,7 +22,6 @@ public class MainWindowViewModel : ViewModelBase
 
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
-    private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
 
     private SongDetailViewModel? _songDetailViewModel;
@@ -35,9 +34,9 @@ public class MainWindowViewModel : ViewModelBase
         ILoggingService loggingService)
     {
         _songSelectViewModel = songSelectViewModelFactory();
-        _modalService = modalService;
         _loggingService = loggingService;
         _songDetailViewModelFactory = songDetailViewModelFactory;
+        
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;
 
@@ -48,13 +47,13 @@ public class MainWindowViewModel : ViewModelBase
         _songSelectViewModel.SongSelected.Subscribe(async (song) => await LoadSong(song))
             .DisposeWith(Disposables);
 
-        _modalService.ShowModalObservable.Subscribe(vm =>
+        modalService.ShowModalObservable.Subscribe(vm =>
         {
             ModalViewModel.Content = vm;
             ModalViewModel.IsVisible = true;
         }).DisposeWith(Disposables);
 
-        _modalService.CloseModalObservable.Subscribe(_ =>
+        modalService.CloseModalObservable.Subscribe(_ =>
         {
             ModalViewModel.Content = null;
             ModalViewModel.IsVisible = false;
