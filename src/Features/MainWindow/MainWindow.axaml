@@ -14,7 +14,7 @@
         Height="600"
         Width="918"
         MinHeight="500"
-        MinWidth="800"
+        MinWidth="980"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
         WindowStartupLocation="CenterScreen">

@@ -14,6 +14,9 @@
         <Color x:Key="SystemAccentColorDark1">#006CBF</Color>
         <Color x:Key="SystemAccentColorDark2">#0060AA</Color>
         <Color x:Key="SystemAccentColorDark3">#005495</Color>
+
+        <SolidColorBrush x:Key="DarkGrayBrush" Color="#333"/>
+        <SolidColorBrush x:Key="MediumGrayBrush" Color="#444"/>
     </Application.Resources>
 
     <Application.DataTemplates>
