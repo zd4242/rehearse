@@ -13,6 +13,7 @@ using Rehearse.Features.SongSelect.Components.AddSongModal;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 using Avalonia.Input;
+using Rehearse.Features.SongSelect.Components.BulkTagEditModal;
 
 namespace Rehearse.Features.SongSelect;
 
@@ -73,6 +74,7 @@ public class SongSelectViewModel : ViewModelBase
     public ICommand ToggleSortOrderCommand { get; }
     public ICommand ClearSearchCommand { get; }
     public ICommand ToggleViewCommand { get; }
+    public ICommand OpenBulkTagEditModalCommand { get; }
 
     private readonly Subject<Song> _songSelected;
     public IObservable<Song> SongSelected => _songSelected;
@@ -82,6 +84,7 @@ public class SongSelectViewModel : ViewModelBase
     private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
+    private readonly BulkTagEditModalFactory _bulkTagEditModalFactory;
 
     public SongSelectViewModel(
          ISongDataService songDataService,
@@ -89,14 +92,15 @@ public class SongSelectViewModel : ViewModelBase
          ILoggingService loggingService,
          IModalService modalService,
          IHotkeyService hotkeyService,
-         ITagManagementService tagManagementService)
+         ITagManagementService tagManagementService,
+         BulkTagEditModalFactory bulkTagEditModalFactory)
     {
         _songDataService = songDataService;
         _notificationService = notificationService;
         _loggingService = loggingService;
         _modalService = modalService;
         _tagManagementService = tagManagementService;
-
+        _bulkTagEditModalFactory = bulkTagEditModalFactory;
         _songSelected = new Subject<Song>().DisposeWith(Disposables);
 
         // Instantiate Commands
@@ -108,8 +112,7 @@ public class SongSelectViewModel : ViewModelBase
 
         OpenAddSongModalCommand = ReactiveCommand.Create(() =>
         {
-            if (!_modalService.IsModalOpen)
-                _modalService.ShowModal(CreateAddSongViewModel());
+            _modalService.ShowModal(CreateAddSongViewModel());
         }).DisposeWith(Disposables);
 
         EditSongCommand = ReactiveCommand.Create<Song>((song) =>
@@ -120,6 +123,8 @@ public class SongSelectViewModel : ViewModelBase
         {
             ViewType = ViewType == SongViewType.Grid ? SongViewType.Details : SongViewType.Grid;
         }).DisposeWith(Disposables);
+
+        OpenBulkTagEditModalCommand = ReactiveCommand.Create(OpenBulkTagEditModal).DisposeWith(Disposables);
 
         _tagManagementService.AllKnownTagsObservable
             .ObserveOn(RxApp.MainThreadScheduler) // Ensure UI updates are on the main thread
@@ -287,6 +292,13 @@ public class SongSelectViewModel : ViewModelBase
         var sortedList = sortedQuery.ToList();
         list.Clear();
         list.AddRange(sortedList);
+    }
+
+    private void OpenBulkTagEditModal()
+    {
+        var modalVm = _bulkTagEditModalFactory(Songs);
+
+        _modalService.ShowModal(modalVm);
     }
 
     private AddSongModalViewModel CreateAddSongViewModel()

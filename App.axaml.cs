@@ -15,6 +15,7 @@ using Rehearse.Services.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
+using Rehearse.Features.SongSelect.Components.BulkTagEditModal;
 
 namespace Rehearse;
 
@@ -63,9 +64,12 @@ public partial class App : Application
         services.AddTransient<HomeTabViewModel>();
         services.AddTransient<Func<IObserver<MediaBase>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
 
-        services.AddSingleton<MediaControlsFactory>(sp => 
-            (player, loopingManager, onSave) => 
+        services.AddSingleton<MediaControlsFactory>(sp =>
+            (player, loopingManager, onSave) =>
                 ActivatorUtilities.CreateInstance<MediaControlsViewModel>(sp, player, loopingManager, onSave));
+
+        services.AddSingleton<BulkTagEditModalFactory>(sp =>
+            (songs) => ActivatorUtilities.CreateInstance<BulkTagEditModalViewModel>(sp, songs));
 
         _serviceProvider = services.BuildServiceProvider();
 

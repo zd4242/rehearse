@@ -10,6 +10,8 @@ using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.SongSelect.Components.BulkTagEditModal;
 
+public delegate BulkTagEditModalViewModel BulkTagEditModalFactory(IReadOnlyList<Song> songs);
+
 public class BulkTagEditModalViewModel : ViewModelBase
 {
     private readonly ISongDataService _songDataService;
@@ -18,9 +20,11 @@ public class BulkTagEditModalViewModel : ViewModelBase
     private readonly IReadOnlyList<Song> _allSongs;
     private readonly Dictionary<Guid, HashSet<string>> _initialTagStates;
 
+    private bool _isSyncingTags; 
+
     public ObservableCollection<string> AllTags { get; }
-    public ObservableCollection<SongCheckItemViewModel> SongViewModels { get; } = [];
-    [Reactive] public IReadOnlyList<SongCheckItemViewModel> FilteredSongs { get; private set; }
+    public ObservableCollection<SongCheckBoxItemViewModel> SongCheckBoxItems { get; } = [];
+    [Reactive] public IReadOnlyList<SongCheckBoxItemViewModel> FilteredSongs { get; private set; }
 
     [Reactive] public string SelectedTag { get; set; } = string.Empty;
     [Reactive] public string SongSearchText { get; set; } = "";
@@ -32,7 +36,7 @@ public class BulkTagEditModalViewModel : ViewModelBase
 
     public BulkTagEditModalViewModel(
         IReadOnlyList<Song> allSongs,
-        ITagManagementService tagManagementService, // <-- Changed from IReadOnlyList<string>
+        ITagManagementService tagManagementService,
         ISongDataService songDataService,
         IModalService modalService,
         INotificationService notificationService)
@@ -47,8 +51,22 @@ public class BulkTagEditModalViewModel : ViewModelBase
 
         // Get the tags from the injected service
         AllTags = new ObservableCollection<string>(tagManagementService.GetCurrentTags());
-        SongViewModels.AddRange(_allSongs.Select(s => new SongCheckItemViewModel(s)));
-        FilteredSongs = SongViewModels;
+        SongCheckBoxItems.AddRange(_allSongs.Select(s => new SongCheckBoxItemViewModel(s)));
+        FilteredSongs = SongCheckBoxItems;
+
+        foreach (var songVm in SongCheckBoxItems)
+        {
+            songVm.WhenAnyValue(x => x.IsChecked)
+                .Where(_ => !_isSyncingTags) // Ignore changes happening while we are loading a tag
+                .Subscribe(isChecked =>
+                {
+                    if (!string.IsNullOrEmpty(SelectedTag))
+                    {
+                        var song = _allSongs.First(s => s.Id == songVm.SongId);
+                        OnSongCheckedChange(song, SelectedTag, isChecked);
+                    }
+                });
+        }
 
         this.WhenAnyValue(x => x.SelectedTag)
             .WhereNotNull()
@@ -68,19 +86,22 @@ public class BulkTagEditModalViewModel : ViewModelBase
 
     private void UpdateSongCheckstatesForTag(string selectedTag)
     {
-        foreach (var songVm in SongViewModels)
+        _isSyncingTags = true; // Set flag to prevent triggering the Save logic
+        try
         {
-            var song = _allSongs.First(s => s.Id == songVm.SongId);
-            songVm.SetIsChecked(song.Tags.Contains(selectedTag, StringComparer.OrdinalIgnoreCase));
-
-            // Subscribe to changes on the checkbox
-            songVm.WhenAnyValue(x => x.IsChecked)
-                .Skip(1) // Skip the initial state set above
-                .Subscribe(isChecked => OnSongCheckedChange(song, selectedTag, isChecked));
+            foreach (var songCheckBoxItem in SongCheckBoxItems)
+            {
+                var song = _allSongs.First(s => s.Id == songCheckBoxItem.SongId);
+                songCheckBoxItem.IsChecked = song.Tags.Contains(selectedTag, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+        finally
+        {
+            _isSyncingTags = false;
         }
     }
 
-    private void OnSongCheckedChange(Song song, string tag, bool isChecked)
+    private static void OnSongCheckedChange(Song song, string tag, bool isChecked)
     {
         var tagExists = song.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
 
@@ -99,11 +120,11 @@ public class BulkTagEditModalViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(searchText))
         {
-            FilteredSongs = SongViewModels;
+            FilteredSongs = SongCheckBoxItems;
         }
         else
         {
-            FilteredSongs = SongViewModels
+            FilteredSongs = SongCheckBoxItems
                 .Where(s => s.Title.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
                             s.Artist.Contains(searchText, StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -124,7 +145,7 @@ public class BulkTagEditModalViewModel : ViewModelBase
             !_initialTagStates[song.Id].SetEquals(song.Tags)
         ).ToList();
 
-        if (dirtySongs.Any())
+        if (dirtySongs.Count != 0)
         {
             foreach (var song in dirtySongs)
             {

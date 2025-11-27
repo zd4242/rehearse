@@ -27,7 +27,8 @@ public class ModalService(ILoggingService loggingService) : ReactiveObject, IMod
     {
         if (IsModalOpen)
         {
-            loggingService.Warning("Trying to open a new modal when one is already open.");
+            loggingService.Error("Trying to open a new modal when one is already open.");
+            return;
         }
 
         _elementToRestoreFocusTo = null;
