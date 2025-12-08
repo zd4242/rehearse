@@ -44,18 +44,18 @@ public class FocusRestorer
         var oldSubscription = inputElement.GetValue(_activeSubscriptionProperty);
         oldSubscription?.Dispose();
         inputElement.SetValue(_activeSubscriptionProperty, null);
-        
+
         if ((bool?)e.NewValue != true)
             return;
-        
+
         var compositeDisposable = new CompositeDisposable();
         var innerSerialDisposable = new SerialDisposable().DisposeWith(compositeDisposable);
-        
+
         GetCommandObservable(commandSource, obj)
             ?.Select(cmd => cmd as IReactiveCommand) // We only care about IReactiveCommand
             .Subscribe(reactiveCommand => HandleReactiveCommandChanged(reactiveCommand, inputElement, innerSerialDisposable))
             .DisposeWith(compositeDisposable);
-        
+
         inputElement.SetValue(_activeSubscriptionProperty, compositeDisposable); // Store the main disposable
     }
 
@@ -118,7 +118,7 @@ public class FocusRestorer
             MenuItem => hostObject.GetObservable(MenuItem.CommandProperty),
             _ => null
         };
-        
+
         // Fallback for other ICommandSource types:
         // Observe general PropertyChanged and filter for "Command"
         // This requires StartWith to get the initial value.

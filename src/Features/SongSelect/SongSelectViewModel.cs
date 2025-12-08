@@ -296,6 +296,8 @@ public class SongSelectViewModel : ViewModelBase
 
     private void OpenBulkTagEditModal()
     {
+        RequestViewAction(SongSelectViewActions.CloseFilterMenuFlyout);
+
         var modalVm = _bulkTagEditModalFactory(Songs);
 
         _modalService.ShowModal(modalVm);

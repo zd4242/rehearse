@@ -10,6 +10,7 @@ namespace Rehearse.Features.SongSelect;
 public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
 {
     public static readonly string SearchBoxName = "SearchBox";
+    public static readonly string FilterMenuButtonName = "FilterMenuButton";
 
     private IDisposable? _pointerPressedHandler;
 
@@ -60,6 +61,11 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
                                 Focus(); // Unfocus the textbox
                             }
                             break;
+
+                        case SongSelectViewActions.CloseFilterMenuFlyout:
+                            this.FindControl<Button>(FilterMenuButtonName)?.Flyout?.Hide();
+                            break;
+
                     }
                 })
                 .DisposeWith(disposables);

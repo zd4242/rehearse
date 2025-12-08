@@ -185,9 +185,11 @@
                 </TextBox>
 
                 <!-- Filter and Sort Menu -->
-                <Button Background="Transparent" Padding="8,4">
+                <Button Background="Transparent" 
+                        Padding="8,4"
+                        Name="{x:Static songSelect:SongSelectView.FilterMenuButtonName}">
                     <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight" ShowMode="Standard">
+                        <Flyout Placement="BottomEdgeAlignedRight" ShowMode="Standard" >
                             <Border Background="Transparent" Padding="3" CornerRadius="4" MinWidth="265">
                                 <StackPanel Spacing="12">
                                     
