@@ -21,6 +21,7 @@ public partial class TextEditModalView : ReactiveUserControl<TextEditModalViewMo
         if (this.FindControl<TextBox>(TextBoxName) is TextBox textBox)
         {
             textBox.Focus();
+            textBox.SelectAll();
         }
     }
 }
