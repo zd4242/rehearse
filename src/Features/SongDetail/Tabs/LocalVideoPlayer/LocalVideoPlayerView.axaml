@@ -11,8 +11,8 @@
 
     <Grid RowDefinitions="*, Auto">
         <!-- Video Area -->
-        <Border Grid.Row="0" Background="Black">
-            <vlc:VideoView MediaPlayer="{Binding MediaPlayer}" />
+        <Border Grid.Row="0" Background="Black" IsVisible="{Binding CanShowPlayer}">
+            <vlc:VideoView MediaPlayer="{Binding MediaPlayer}"/>
         </Border>
 
         <!-- Media Controls -->

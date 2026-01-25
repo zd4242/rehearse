@@ -58,7 +58,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSection, Unit> EditLoopSectionNameCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
 
-    private bool _loopingInProgress;
+    private bool _loopRestartInProgress;
 
     public MediaControlsViewModel(
         IMediaPlayerAdapter player,
@@ -152,15 +152,44 @@ public class MediaControlsViewModel : ViewModelBase
         EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionName);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
 
-        // Looping time check
+        // Looping time check - restart loop if looping active
         this.WhenAnyValue(x => x.CurrentTime)
-            .Where(_ => LoopingManager is { LoopingActive: true, LoopingStartTime: not null, LoopingEndTime: not null }
-                        && !_loopingInProgress)
-            .Subscribe(async (time) =>
+            .Where(_ => LoopingManager.LoopingActive
+                        && !_loopRestartInProgress
+                        && LoopingManager.LoopingStartTime != null)
+            .Where(time => time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)
+            .Subscribe(async _ => await RestartLoopAsync())
+            .DisposeWith(Disposables);
+
+        // Looping time check - Make selected loop section UI track the video's time (when looping not active)
+        this.WhenAnyValue(x => x.CurrentTime)
+            .Where(_ => !LoopingManager.LoopingActive
+                        && LoopingManager.SelectedLoopSections.Count == 1
+                        && LoopingManager.LoopingEndTime != null)
+            .Where(time => time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)
+            .Throttle(TimeSpan.FromMilliseconds(50), RxApp.MainThreadScheduler)
+            .Subscribe(time =>
             {
-                if (time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)
+                var sections = LoopingManager.LoopSections;
+                
+                var count = sections.Count;
+                if (count == 0) 
+                    return;
+
+                var currentSection = LoopingManager.SelectedLoopSections[0];
+                var startIdx = sections.IndexOf(currentSection);
+
+                for (int i = 1; i < count; i++)
                 {
-                    await RestartLoopAsync();
+                    // Calculate index wrapping around the end of the list
+                    int idx = (startIdx + i) % count;
+                    var candidate = sections[idx];
+
+                    if (time >= candidate.StartTime && time <= candidate.EndTime)
+                    {
+                        LoopingManager.SelectedLoopSections = [candidate];
+                        return; // Exit immediately once found
+                    }
                 }
             })
             .DisposeWith(Disposables);
@@ -240,14 +269,14 @@ public class MediaControlsViewModel : ViewModelBase
 
     private async Task RestartLoopAsync()
     {
-        if (_loopingInProgress || LoopingManager.SelectedLoopSections.Count == 0)
+        if (_loopRestartInProgress || LoopingManager.SelectedLoopSections.Count == 0)
             return;
 
         var startTime = LoopingManager.SelectedLoopSections.Min(x => x.StartTime);
         if (startTime == null)
             return;
 
-        _loopingInProgress = true;
+        _loopRestartInProgress = true;
 
         _player.SeekTo(startTime.Value);
 
@@ -258,7 +287,7 @@ public class MediaControlsViewModel : ViewModelBase
             _player.Play();
         }
 
-        _loopingInProgress = false;
+        _loopRestartInProgress = false;
     }
 
     private async Task AddNewLoopSectionAsync()
@@ -389,7 +418,7 @@ public class MediaControlsViewModel : ViewModelBase
     {
         Volume = Math.Clamp(Volume + delta, 0, 100);
     }
-    
+
     private void ToggleMute()
     {
         if (Volume > 0)

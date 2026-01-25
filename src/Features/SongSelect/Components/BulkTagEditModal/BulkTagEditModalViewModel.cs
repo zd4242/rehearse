@@ -20,7 +20,7 @@ public class BulkTagEditModalViewModel : ViewModelBase
     private readonly IReadOnlyList<Song> _allSongs;
     private readonly Dictionary<Guid, HashSet<string>> _initialTagStates;
 
-    private bool _isSyncingTags; 
+    private bool _isSyncingTags;
 
     public ObservableCollection<string> AllTags { get; }
     public ObservableCollection<SongCheckBoxItemViewModel> SongCheckBoxItems { get; } = [];
@@ -51,7 +51,12 @@ public class BulkTagEditModalViewModel : ViewModelBase
 
         // Get the tags from the injected service
         AllTags = new ObservableCollection<string>(tagManagementService.GetCurrentTags());
-        SongCheckBoxItems.AddRange(_allSongs.Select(s => new SongCheckBoxItemViewModel(s)));
+
+        SongCheckBoxItems.AddRange(_allSongs
+            .OrderBy(s => s.Title)
+            .ThenBy(s => s.Artist)
+            .Select(s => new SongCheckBoxItemViewModel(s)));
+
         FilteredSongs = SongCheckBoxItems;
 
         foreach (var songVm in SongCheckBoxItems)
@@ -124,9 +129,11 @@ public class BulkTagEditModalViewModel : ViewModelBase
         }
         else
         {
+            // Add OrderBy to ensure filtered results are also alphabetical
             FilteredSongs = SongCheckBoxItems
                 .Where(s => s.Title.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
                             s.Artist.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(s => s.Title)
                 .ToList();
         }
     }

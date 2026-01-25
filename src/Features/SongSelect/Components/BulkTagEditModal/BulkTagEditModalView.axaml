@@ -7,13 +7,24 @@
              x:DataType="bulkTagEditModal:BulkTagEditModalViewModel"
              x:Class="Rehearse.Features.SongSelect.Components.BulkTagEditModal.BulkTagEditModalView">
 
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="MinHeight" Value="28"/>
+        </Style>
+
+        <!-- Hover Effect -->
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#454545"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+    </UserControl.Styles>
+
     <Border Background="#3a3a3a" 
-        CornerRadius="8" 
+        CornerRadius="5"
         Padding="20" 
-        MinWidth="800" 
-        MaxWidth="800"
-        MinHeight="500"
-        MaxHeight="500">
+        Width="700"  
+        Height="500">
         
         <DockPanel>
             <!-- Title -->
@@ -26,7 +37,7 @@
             </StackPanel>
 
             <!-- Main Content -->
-            <Grid ColumnDefinitions="1*,2*" Margin="0,0,0,0" ColumnSpacing="20">
+            <Grid ColumnDefinitions="200,*" Margin="0,0,0,0" ColumnSpacing="20">
                 <!-- Left Panel: Tags -->
                 <DockPanel Grid.Column="0">
                     <TextBlock DockPanel.Dock="Top" Text="TAGS" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,5"/>
@@ -38,7 +49,7 @@
                                  SelectionMode="Single">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding}" Margin="8,6"/>
+                                    <TextBlock Text="{Binding}"/>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -54,13 +65,27 @@
                         <Button Content="Clear All" Command="{Binding ClearAllCommand}"/>
                     </StackPanel>
                     <Border Background="#2a2a2a" CornerRadius="4" VerticalAlignment="Stretch">
-                        <ListBox ItemsSource="{Binding FilteredSongs}" IsEnabled="{Binding SelectedTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        
+                        <!-- UPDATED: Added SelectionMode and Styles -->
+                        <ListBox ItemsSource="{Binding FilteredSongs}" 
+                                 IsEnabled="{Binding SelectedTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 SelectionMode="Multiple">
+                            
+                            <!-- Style to bind the Row Selection to the ViewModel property -->
+                            <ListBox.Styles>
+                                <!-- FIX: Added x:DataType so the compiler knows where to find 'IsChecked' -->
+                                <Style Selector="ListBoxItem" x:DataType="bulkTagEditModal:SongCheckBoxItemViewModel">
+                                    <Setter Property="IsSelected" Value="{Binding IsChecked, Mode=TwoWay}"/>
+                                </Style>
+                            </ListBox.Styles>
+
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="bulkTagEditModal:SongCheckBoxItemViewModel">
-                                    <!-- Changed StackPanel to Grid so TextBlock respects available width -->
-                                    <Grid ColumnDefinitions="Auto,*" Margin="8,6">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <!-- CheckBox is passive (IsHitTestVisible=False); the ListBoxItem selection drives the state -->
                                         <CheckBox Grid.Column="0" 
                                                 IsChecked="{Binding IsChecked}" 
+                                                IsHitTestVisible="False"
                                                 Margin="0,0,10,0"/>
                                         
                                         <TextBlock Grid.Column="1" 
@@ -74,6 +99,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        
                     </Border>
                 </DockPanel>
             </Grid>

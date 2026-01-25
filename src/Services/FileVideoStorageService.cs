@@ -36,4 +36,15 @@ public class FileVideoStorageService : IVideoStorageService
         if (File.Exists(path))
             File.Delete(path);
     }
+
+    public async Task ImportVideoAsync(string sourceFilePath, Guid newVideoId)
+    {
+        var destinationPath = GetVideoPath(newVideoId);
+
+        // Run on background thread to prevent UI freeze during large file copy
+        await Task.Run(() =>
+        {
+            File.Copy(sourceFilePath, destinationPath, overwrite: true);
+        });
+    }
 }

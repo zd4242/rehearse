@@ -9,5 +9,6 @@
     <StackPanel Orientation="Vertical" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Button Command="{Binding AddTablatureCommand}" Content="Add New Tablature Display" />
         <Button Command="{Binding AddYouTubeVideoCommand}" Content="Add New YouTube Video" />
+        <Button Command="{Binding AddLocalMediaCommand}" Content="Add Local Media File" />
     </StackPanel>
 </UserControl>

@@ -46,6 +46,7 @@ public partial class App : Application
         services.AddSingleton<IHotkeyService, HotkeyService>();
         services.AddSingleton<IVlcInitializationService, VlcInitializationService>();
         services.AddSingleton<IVideoStorageService, FileVideoStorageService>();
+        services.AddSingleton<IFilePickerService, FilePickerService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();
@@ -62,7 +63,9 @@ public partial class App : Application
         services.AddTransient<LocalVideoPlayerViewModel>();
         services.AddTransient<Func<LocalVideoPlayerViewModel>>(sp => sp.GetRequiredService<LocalVideoPlayerViewModel>);
         services.AddTransient<HomeTabViewModel>();
-        services.AddTransient<Func<IObserver<MediaBase>, HomeTabViewModel>>(sp => observer => new HomeTabViewModel(observer));
+
+        services.AddTransient<Func<IObserver<MediaBase>, HomeTabViewModel>>(sp =>
+            observer => ActivatorUtilities.CreateInstance<HomeTabViewModel>(sp, observer));
 
         services.AddSingleton<MediaControlsFactory>(sp =>
             (player, loopingManager, onSave) =>

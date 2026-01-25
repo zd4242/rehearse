@@ -22,8 +22,11 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     [Reactive] public MediaPlayer? MediaPlayer { get; set; }
 
+    [ObservableAsProperty] public bool CanShowPlayer { get; }
+
     public LocalVideoPlayerViewModel(
         ISongDataService songDataService,
+        IModalService modalService,
         IVlcInitializationService vlcInitializationService,
         IVideoStorageService videoStorageService,
         MediaControlsFactory mediaControlsFactory)
@@ -36,6 +39,19 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             .Where(tuple => tuple.Item1 != null && tuple.Item2 != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(tuple => InitializeMedia(tuple.Item1!))
+            .DisposeWith(Disposables);
+
+        Observable.CombineLatest(
+                this.WhenAnyValue(x => x.Media),
+                this.WhenAnyValue(x => x.MediaPlayer),
+                modalService.WhenAnyValue(x => x.IsModalOpen),
+                (media, player, isModalOpen) =>
+                    media != null &&
+                    player != null &&
+                    !isModalOpen
+            )
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .ToPropertyEx(this, x => x.CanShowPlayer)
             .DisposeWith(Disposables);
 
         RxApp.MainThreadScheduler.Schedule(InitializeAsync);
@@ -160,9 +176,9 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     {
         if (MediaPlayer == null)
             return;
-        
+
         var clampedVolume = Math.Clamp(volume, 0, 100);
-        
+
         base.SetVolume(clampedVolume); // Update base property
         MediaPlayer.Volume = (int)clampedVolume;
     }
@@ -179,14 +195,22 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
             if (playerToDispose != null)
             {
-                // Optional: Unsubscribe events here if needed to be perfectly safe
                 try
                 {
-                    playerToDispose.Stop();
-                }
-                catch { /* Ignore stop errors during shutdown */ }
+                    // Ensure playback stops immediately
+                    if (playerToDispose.IsPlaying)
+                    {
+                        playerToDispose.Stop();
+                    }
 
-                playerToDispose.Dispose();
+                    // Detach media to force handle release
+                    playerToDispose.Media?.Dispose();
+                    playerToDispose.Media = null;
+
+                    // Finally dispose the player
+                    playerToDispose.Dispose();
+                }
+                catch { /* Ignore stop/dispose errors during shutdown */ }
             }
 
             _libVlc?.Dispose();

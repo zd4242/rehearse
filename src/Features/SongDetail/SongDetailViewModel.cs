@@ -342,27 +342,37 @@ public class SongDetailViewModel : ViewModelBase
             {
                 if (_currentSong != null)
                 {
+                    // 1. Remove from data model
                     _currentSong.Media.Remove(media);
                     await _songDataService.SaveSongAsync(_currentSong);
 
-                    if (media is LocalVideoMedia localVideo)
-                    {
-                        try
-                        {
-                            _videoStorageService.DeleteVideo(localVideo.VideoId);
-                        }
-                        catch (Exception ex)
-                        {
-                            _loggingService.Error($"Failed to delete video file {localVideo.VideoId}", ex);
-                        }
-                    }
-
+                    // 2. Find the ViewModel first
                     var tabVm = SongTabViewModels.FirstOrDefault(t => t.Media == media);
+
+                    // 3. CRITICAL: Dispose the ViewModel BEFORE deleting the file.
+                    // This forces VLC to stop and release the file handle.
                     if (tabVm != null)
                     {
                         tabVm.ViewModel?.Dispose();
                         SongTabViewModels.Remove(tabVm);
                         SelectedTab = SongTabViewModels.FirstOrDefault();
+                    }
+
+                    // 4. Now that the player is dead, delete the file
+                    if (media is LocalVideoMedia localVideo)
+                    {
+                        try
+                        {
+                            // Optional: Small delay to allow OS to release the handle fully
+                            await Task.Delay(100);
+                            _videoStorageService.DeleteVideo(localVideo.VideoId);
+                        }
+                        catch (Exception ex)
+                        {
+                            _loggingService.Error($"Failed to delete video file {localVideo.VideoId}", ex);
+                            // You might want to notify the user here if deletion fails, 
+                            // though the tab is already gone from the UI.
+                        }
                     }
                 }
                 _modalService.CloseModal();
