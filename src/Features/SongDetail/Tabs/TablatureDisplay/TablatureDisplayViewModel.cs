@@ -88,11 +88,11 @@ public class TablatureDisplayViewModel : ViewModelBase
         _imageAddRequested = new Subject<ImageAddRequestEventArgs>();
 
         NextImageCommand = ReactiveCommand.Create(
-            () => NavigateImage(1),
+            () => ChangeImage(1),
             this.WhenAnyValue(x => x.CanGoToNext));
 
         PreviousImageCommand = ReactiveCommand.Create(
-            () => NavigateImage(-1),
+            () => ChangeImage(-1),
             this.WhenAnyValue(x => x.CanGoToPrevious));
 
         ToggleImageManagementCommand = ReactiveCommand.Create(() => { IsManagingImages = !IsManagingImages; });
@@ -134,6 +134,20 @@ public class TablatureDisplayViewModel : ViewModelBase
         UpdateNavigationState();
     }
 
+    public void ChangeImage(int direction)
+    {
+        var newIndex = _currentImageIndex + direction;
+        if (newIndex < 0 || newIndex >= Images.Count)
+            return;
+
+        _currentImageIndex = newIndex;
+        UpdateCurrentImage();
+
+        this.RaisePropertyChanged(nameof(CurrentImageIndex));
+        this.RaisePropertyChanged(nameof(CanGoToNext));
+        this.RaisePropertyChanged(nameof(CanGoToPrevious));
+    }
+
     private void SetUpHotkeys(IHotkeyService hotkeyService)
     {
         this.WhenActivated(d =>
@@ -171,7 +185,7 @@ public class TablatureDisplayViewModel : ViewModelBase
 
         // Swap images locally
         (_images[oldIndex], _images[newIndex]) = (_images[newIndex], _images[oldIndex]);
-        
+
         // Update current index and UI
         _currentImageIndex = newIndex;
         UpdateCurrentImage();
@@ -244,20 +258,6 @@ public class TablatureDisplayViewModel : ViewModelBase
         {
             IsManagingImages = false;
         }
-    }
-
-    private void NavigateImage(int direction)
-    {
-        var newIndex = _currentImageIndex + direction;
-        if (newIndex < 0 || newIndex >= Images.Count)
-            return;
-        
-        _currentImageIndex = newIndex;
-        UpdateCurrentImage();
-        
-        this.RaisePropertyChanged(nameof(CurrentImageIndex));
-        this.RaisePropertyChanged(nameof(CanGoToNext));
-        this.RaisePropertyChanged(nameof(CanGoToPrevious));
     }
 
     private void UpdateCurrentImage()

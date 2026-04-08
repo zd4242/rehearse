@@ -90,7 +90,8 @@
                 <Image Source="{Binding CurrentImage}"
                        IsVisible="{Binding HasImages}"
                        Stretch="Uniform"
-                       MaxHeight="600"/>
+                       MaxHeight="600"
+                       PointerWheelChanged="OnImageDisplayWheelChanged"/>
                 
                 <!-- Management Overlay -->
                 <Grid IsVisible="{Binding IsManagingImages}"
