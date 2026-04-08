@@ -8,6 +8,7 @@ using Rehearse.Features.Shared.Modals.TextEdit;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
+using System.Collections.Specialized;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -59,6 +60,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
 
     private bool _loopRestartInProgress;
+    private bool _isProgrammaticSelectionChange;
 
     public MediaControlsViewModel(
         IMediaPlayerAdapter player,
@@ -171,9 +173,9 @@ public class MediaControlsViewModel : ViewModelBase
             .Subscribe(time =>
             {
                 var sections = LoopingManager.LoopSections;
-                
+
                 var count = sections.Count;
-                if (count == 0) 
+                if (count == 0)
                     return;
 
                 var currentSection = LoopingManager.SelectedLoopSections[0];
@@ -187,9 +189,36 @@ public class MediaControlsViewModel : ViewModelBase
 
                     if (time >= candidate.StartTime && time <= candidate.EndTime)
                     {
-                        LoopingManager.SelectedLoopSections = [candidate];
+                        SetSelectedLoopSection(candidate);
                         return; // Exit immediately once found
                     }
+                }
+            })
+            .DisposeWith(Disposables);
+
+        // Seek to the start time of a newly selected loop section (user-initiated)
+        this.WhenAnyValue(x => x.LoopingManager.SelectedLoopSections)
+            .Select(sections =>
+            {
+                if (sections == null)
+                    return Observable.Return<IReadOnlyList<LoopSection>>(Array.Empty<LoopSection>());
+
+                var collectionChanges = Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                        h => sections.CollectionChanged += h,
+                        h => sections.CollectionChanged -= h)
+                    .Select(_ => sections.ToList() as IReadOnlyList<LoopSection>);
+
+                return collectionChanges.StartWith(sections.ToList());
+            })
+            .Switch()
+            .Where(_ => !_isProgrammaticSelectionChange) // Ignore playback tracker updates
+            .Where(sections => sections.Count == 1) // Only seek if exactly 1 section is selected
+            .Subscribe(sections =>
+            {
+                var section = sections[0];
+                if (section.StartTime.HasValue)
+                {
+                    _player.SeekTo(section.StartTime.Value);
                 }
             })
             .DisposeWith(Disposables);
@@ -300,7 +329,7 @@ public class MediaControlsViewModel : ViewModelBase
         };
 
         LoopingManager.LoopSections.Add(newSection);
-        LoopingManager.SelectedLoopSections = [newSection]; // Select the new one
+        SetSelectedLoopSection(newSection);
         await _onSaveRequired();
     }
 
@@ -405,6 +434,19 @@ public class MediaControlsViewModel : ViewModelBase
         {
             timeSetter(loopSection, TimeSpan.FromSeconds(clampedTimeSeconds));
             await _onSaveRequired();
+        }
+    }
+
+    private void SetSelectedLoopSection(LoopSection loopSection, bool isProgrammatic = true)
+    {
+        _isProgrammaticSelectionChange = isProgrammatic;
+        try
+        {
+            LoopingManager.SelectedLoopSections = [loopSection];
+        }
+        finally
+        {
+            _isProgrammaticSelectionChange = false;
         }
     }
 
