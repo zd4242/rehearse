@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Reactive;
 using System.Reactive.Linq;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -28,35 +29,48 @@ public class LoopingManager : ReactiveObject
     public LoopingManager()
     {
         // Create an observable that fires whenever the collection of selected sections changes.
+        // OR when the StartTime/EndTime of any *currently* selected section changes.
         var selectedSectionsChanged = this.WhenAnyValue(x => x.SelectedLoopSections)
             .Select(sections =>
             {
-                if (!sections.Any())
+                if (sections == null)
                 {
-                    // If there are no selected sections, return an observable that fires once with an empty list.
-                    return Observable.Return(Enumerable.Empty<LoopSection>().ToList() as IReadOnlyList<LoopSection>);
+                    return Observable.Return(Array.Empty<LoopSection>() as IReadOnlyList<LoopSection>);
                 }
 
-                // Create an observable that fires when an item is added or removed.
+                // 1. Emit a signal immediately, and whenever the collection's contents change
                 var collectionChanges = Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
                         h => sections.CollectionChanged += h,
                         h => sections.CollectionChanged -= h)
-                    .Select(_ => sections.ToList() as IReadOnlyList<LoopSection>);
+                    .Select(_ => Unit.Default)
+                    .StartWith(Unit.Default);
 
-                // Create an observable for each item that fires when its StartTime or EndTime changes.
-                // Then, merge them all into a single stream.
-                var itemPropertyChanges = sections
-                    .Select(section => section.WhenAnyValue(s => s.StartTime, s => s.EndTime))
-                    .Merge()
-                    .Select(_ => sections.ToList() as IReadOnlyList<LoopSection>);
+                // 2. Each time the collection changes, switch over and re-subscribe to the NEW current items
+                return collectionChanges
+                    .Select(_ =>
+                    {
+                        var currentSections = sections.ToList();
 
-                // Combine the two triggers. Now, the stream will fire EITHER when the collection
-                // changes OR when a property on an item changes.
-                // StartWith the initial list to provide an immediate value.
-                return collectionChanges.Merge(itemPropertyChanges)
-                    .StartWith(sections.ToList());
+                        if (currentSections.Count == 0)
+                        {
+                            return Observable.Return(currentSections);
+                        }
+
+                        // Track property changes for all currently selected items
+                        var itemPropertyChanges = currentSections
+                            .Select(section => section.WhenAnyValue(s => s.StartTime, s => s.EndTime).Select(_ => Unit.Default))
+                            .Merge();
+
+                        // Fire immediately with the current sections, then again whenever a property changes
+                        return itemPropertyChanges
+                            .Select(_ => currentSections)
+                            .StartWith(currentSections);
+                    })
+                    .Switch(); // Unsubscribe from old item properties when the collection changes
             })
-            .Switch();
+            .Switch()
+            .Publish() // Share this single pipeline with the 4 aggregate properties below
+            .RefCount();
 
         // Calculate aggregate properties based on the selected sections.
         selectedSectionsChanged
