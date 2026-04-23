@@ -101,8 +101,11 @@
 
     <Grid Margin="12" RowDefinitions="Auto,*">
         <!-- Header Section -->
-        <Grid Grid.Row="0" 
-              ColumnDefinitions="Auto,Auto,*,Auto" >
+        <Border Grid.Row="0"
+                BorderBrush="{DynamicResource MediumGrayBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="0,0,0,8">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" >
             
             <!-- Back Button -->
             <Button Grid.Column="0"
@@ -157,9 +160,10 @@
                 </StackPanel>
             </Button>
         </Grid>
+        </Border>
 
         <!-- Main Content Grid -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
              
              <!-- Media Tabs -->
              <DockPanel>

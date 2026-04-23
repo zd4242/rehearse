@@ -9,14 +9,24 @@
              x:Class="Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer.LocalVideoPlayerView"
              x:DataType="localVideo:LocalVideoPlayerViewModel">
 
-    <Grid RowDefinitions="*, Auto">
+    <Grid RowDefinitions="*, Auto" Background="{DynamicResource DeepBackground}">
         <!-- Video Area -->
-        <Border Grid.Row="0" Background="Black" IsVisible="{Binding CanShowPlayer}">
+        <Border Grid.Row="0"
+                Background="Black"
+                IsVisible="{Binding CanShowPlayer}"
+                CornerRadius="10"
+                ClipToBounds="True"
+                Margin="10,10,10,0">
             <vlc:VideoView MediaPlayer="{Binding MediaPlayer}"/>
         </Border>
 
         <!-- Media Controls -->
-        <Border Grid.Row="1" Background="{DynamicResource DarkGrayBrush}" Padding="15">
+        <Border Grid.Row="1"
+                Background="{DynamicResource SurfaceBackground}"
+                CornerRadius="10"
+                Margin="10,4,10,10"
+                BoxShadow="0 -2 16 2 #28000000"
+                Padding="15,12">
             <shared:MediaControlsView DataContext="{Binding MediaControlsViewModel}"/>
         </Border>
     </Grid>

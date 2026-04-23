@@ -11,20 +11,20 @@
     <Color x:Key="SystemAccentColorDark3">#005495</Color>
 
     <!-- Legacy named brushes (kept for MediaControls compatibility) -->
-    <SolidColorBrush x:Key="DarkGrayBrush" Color="#333333"/>
-    <SolidColorBrush x:Key="MediumGrayBrush" Color="#444444"/>
+    <SolidColorBrush x:Key="DarkGrayBrush" Color="#2A2724"/>
+    <SolidColorBrush x:Key="MediumGrayBrush" Color="#363230"/>
 
     <!-- Backgrounds -->
-    <SolidColorBrush x:Key="PageBackground" Color="#4A4A4A"/>
-    <SolidColorBrush x:Key="TitleBarBackground" Color="#2D2D2D"/>
-    <SolidColorBrush x:Key="CardBackground" Color="#2D2D2D"/>
-    <SolidColorBrush x:Key="ModalBackground" Color="#3A3A3A"/>
-    <SolidColorBrush x:Key="DeepBackground" Color="#2A2A2A"/>
+    <SolidColorBrush x:Key="PageBackground" Color="#302B28"/>
+    <SolidColorBrush x:Key="TitleBarBackground" Color="#1A1816"/>
+    <SolidColorBrush x:Key="CardBackground" Color="#252220"/>
+    <SolidColorBrush x:Key="ModalBackground" Color="#2E2A27"/>
+    <SolidColorBrush x:Key="DeepBackground" Color="#1D1A18"/>
 
     <!-- Interactive surfaces -->
-    <SolidColorBrush x:Key="SurfaceBackground" Color="#3D3D3D"/>
-    <SolidColorBrush x:Key="SurfaceHoverBackground" Color="#4D4D4D"/>
-    <SolidColorBrush x:Key="SurfaceActiveBackground" Color="#5A5A5A"/>
+    <SolidColorBrush x:Key="SurfaceBackground" Color="#322E2B"/>
+    <SolidColorBrush x:Key="SurfaceHoverBackground" Color="#3E3A36"/>
+    <SolidColorBrush x:Key="SurfaceActiveBackground" Color="#4A4540"/>
 
     <!-- Accent / brand -->
     <SolidColorBrush x:Key="AccentBrush" Color="#1DB954"/>
@@ -45,7 +45,7 @@
     <!-- UI details -->
     <SolidColorBrush x:Key="FavoriteBrush" Color="#FFD700"/>
     <SolidColorBrush x:Key="InactiveForeground" Color="#808080"/>
-    <SolidColorBrush x:Key="TagBadgeBackground" Color="#3A3A3A"/>
+    <SolidColorBrush x:Key="TagBadgeBackground" Color="#2E2A27"/>
 
     <!-- Overlay tints (for hover/press on dark surfaces) -->
     <SolidColorBrush x:Key="SubtleHoverOverlayBrush" Color="#22FFFFFF"/>
