@@ -7,16 +7,11 @@
              RequestedThemeVariant="Default">
 
     <Application.Resources>
-        <Color x:Key="SystemAccentColor">#0078D4</Color>
-        <Color x:Key="SystemAccentColorLight1">#1082D9</Color>
-        <Color x:Key="SystemAccentColorLight2">#2089DF</Color>
-        <Color x:Key="SystemAccentColorLight3">#3090E4</Color>
-        <Color x:Key="SystemAccentColorDark1">#006CBF</Color>
-        <Color x:Key="SystemAccentColorDark2">#0060AA</Color>
-        <Color x:Key="SystemAccentColorDark3">#005495</Color>
-
-        <SolidColorBrush x:Key="DarkGrayBrush" Color="#333"/>
-        <SolidColorBrush x:Key="MediumGrayBrush" Color="#444"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Rehearse/Themes/DarkTheme.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 
     <Application.DataTemplates>

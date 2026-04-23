@@ -19,7 +19,7 @@ public class YoutubePlayerController : ReactiveObject
     [Reactive] public string? PlayerState { get; private set; }
     [Reactive] public bool IsPlayerReady { get; private set; }
     [Reactive] public double PlaybackRate { get; set; } = 1.0;
-    [Reactive] public double Volume { get; set; } = 20;
+    [Reactive] public double Volume { get; set; } = YouTubeVideoPlayerViewModel._defaultVolume;
 
     public YoutubePlayerController(WebView webView, string videoId, ILoggingService loggingService)
     {
@@ -108,9 +108,13 @@ public class YoutubePlayerController : ReactiveObject
                         function onPlayerReady(event) {{
                             {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
-                            event.target.setVolume(20);
-                            event.target.playVideo();                          
-                            updatePlayerInfo();                         
+                            event.target.setVolume({YouTubeVideoPlayerViewModel._defaultVolume});
+                            event.target.playVideo();
+                            updatePlayerInfo();
+
+                            // Start polling only after the player is ready and volume is set,
+                            // so the interval never reports the player's default volume of 100.
+                            setInterval(updatePlayerInfo, 250);
                         }}
 
                         function onPlayerStateChange(event) {{
@@ -130,19 +134,12 @@ public class YoutubePlayerController : ReactiveObject
                                 let duration = player.getDuration();
                                 let rate = player.getPlaybackRate();
                                 let volume = player.getVolume();
-                            
+
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyTime)}(currentTime, duration);
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyVolume)}(volume);
                             }}
                         }}
-
-                        // --- Update every x seconds ---
-                        setInterval(function() {{
-                            if (typeof {_bridgeName} !== 'undefined') {{
-                                updatePlayerInfo();
-                            }}
-                        }}, 250);
 
                         // --- Player Control Functions ---
                         window.playVideo = function() {{

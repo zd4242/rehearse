@@ -59,7 +59,7 @@
         <Border Name="ModalBorder"
                 Classes="modal"
                 Classes.visible="{Binding IsVisible}"
-                Background="Gray"
+                Background="{DynamicResource ModalBackground}"
                 CornerRadius="4"
                 BoxShadow="0 4 8 0 #40000000"
                 VerticalAlignment="Center"

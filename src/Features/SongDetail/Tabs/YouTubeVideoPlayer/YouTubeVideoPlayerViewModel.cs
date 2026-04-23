@@ -23,7 +23,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
 
-    public const double _defaultVolume = 20;
+    public const double _defaultVolume = 10;
 
     private bool _isInitializing = false;
     private bool _isDisposed = false;
@@ -62,6 +62,8 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, mediaControlsFactory)
     {
+        InternalVolume = _defaultVolume;
+
         _modalService = modalService;
         _loggingService = loggingService;
         _songDataService = songDataService;
@@ -84,7 +86,11 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     public override void Pause() => YoutubePlayerController?.PauseVideo();
     public override void SeekTo(TimeSpan time) => YoutubePlayerController?.SeekTo(time.TotalSeconds);
     public override void SetPlaybackRate(double rate) => YoutubePlayerController?.SetPlaybackRate(rate);
-    public override void SetVolume(double volume) => YoutubePlayerController?.SetVolume(volume);
+    public override void SetVolume(double volume)
+    {
+        InternalVolume = volume;
+        YoutubePlayerController?.SetVolume(volume);
+    }
 
     private void SetUpHotkeys(IHotkeyService hotkeyService)
     {
@@ -177,6 +183,16 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
                 // Sync Rate
                 controller.WhenAnyValue(x => x.PlaybackRate)
                     .Subscribe(r => InternalPlaybackRate = r)
+                    .DisposeWith(Disposables);
+
+                // When the player is ready, push the C#-side volume to it.
+                // We don't sync the other way (player→InternalVolume) because the YouTube
+                // player reports its stored browser preference (often 100%) via getVolume(),
+                // which would override the intended starting volume.
+                controller.WhenAnyValue(x => x.IsPlayerReady)
+                    .Where(ready => ready)
+                    .ObserveOn(RxApp.MainThreadScheduler)
+                    .Subscribe(_ => controller.SetVolume(InternalVolume))
                     .DisposeWith(Disposables);
             })
             .DisposeWith(Disposables);

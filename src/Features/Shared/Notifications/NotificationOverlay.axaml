@@ -12,40 +12,40 @@
             <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="MinWidth" Value="300"/>
             <Setter Property="MaxWidth" Value="400"/>
-            <Setter Property="Background" Value="#2D2D2D"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
             <Setter Property="BoxShadow" Value="0 2 8 0 #40000000"/>
         </Style>
 
         <!-- Info notification -->
         <Style Selector="Border.notification[Tag=Info]">
-            <Setter Property="BorderBrush" Value="#2196F3"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InfoBrush}"/>
         </Style>
         <Style Selector="PathIcon.notificationIcon[Tag=Info]">
-            <Setter Property="Foreground" Value="#2196F3"/>
+            <Setter Property="Foreground" Value="{DynamicResource InfoBrush}"/>
         </Style>
 
         <!-- Success notification -->
         <Style Selector="Border.notification[Tag=Success]">
-            <Setter Property="BorderBrush" Value="#4CAF50"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
         </Style>
         <Style Selector="PathIcon.notificationIcon[Tag=Success]">
-            <Setter Property="Foreground" Value="#4CAF50"/>
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
         </Style>
 
         <!-- Warning notification -->
         <Style Selector="Border.notification[Tag=Warning]">
-            <Setter Property="BorderBrush" Value="#FFC107"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
         </Style>
         <Style Selector="PathIcon.notificationIcon[Tag=Warning]">
-            <Setter Property="Foreground" Value="#FFC107"/>
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
         </Style>
 
         <!-- Error notification -->
         <Style Selector="Border.notification[Tag=Error]">
-            <Setter Property="BorderBrush" Value="#F44336"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
         </Style>
         <Style Selector="PathIcon.notificationIcon[Tag=Error]">
-            <Setter Property="Foreground" Value="#F44336"/>
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
         </Style>
 
         <!-- Animation -->

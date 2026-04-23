@@ -16,7 +16,7 @@
         </Border>
 
         <!-- Media Controls -->
-        <Border Grid.Row="1" Background="{StaticResource DarkGrayBrush}" Padding="15">
+        <Border Grid.Row="1" Background="{DynamicResource DarkGrayBrush}" Padding="15">
             <shared:MediaControlsView DataContext="{Binding MediaControlsViewModel}"/>
         </Border>
     </Grid>

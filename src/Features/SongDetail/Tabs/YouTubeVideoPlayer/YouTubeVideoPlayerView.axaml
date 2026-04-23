@@ -9,18 +9,18 @@
 
     <UserControl.Styles>
         <Style Selector="Button">
-            <Setter Property="Background" Value="{StaticResource DarkGrayBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource DarkGrayBrush}"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource MediumGrayBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style Selector="Button:pointerover">
-            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource MediumGrayBrush}"/>
         </Style>
         <Style Selector="ComboBox">
-            <Setter Property="Background" Value="{StaticResource DarkGrayBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource DarkGrayBrush}"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource MediumGrayBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style Selector="CheckBox">
@@ -30,7 +30,7 @@
         </Style>
 
         <Style Selector="Border.vertical-separator">
-            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource MediumGrayBrush}"/>
             <Setter Property="Width" Value="1"/>
             <Setter Property="Margin" Value="5,10"/> 
             <Setter Property="VerticalAlignment" Value="Stretch"/>
@@ -44,7 +44,7 @@
             <webView:WebView x:Name="webView" IsVisible="{Binding CanShowPlayer}" />
 
             <!-- Loading Indicator -->
-            <Border Background="#222" IsVisible="{Binding IsLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+            <Border Background="{DynamicResource DeepBackground}" IsVisible="{Binding IsLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
                     <ProgressBar IsIndeterminate="True" Width="150" />
                     <TextBlock Text="Loading Player..." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
@@ -52,7 +52,7 @@
             </Border>
 
             <!-- Invalid youtube URL -->
-            <Border IsVisible="{Binding ShowInvalidUrlMessage}" Background="#332222" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+            <Border IsVisible="{Binding ShowInvalidUrlMessage}" Background="{DynamicResource ErrorBackground}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="500">
                     <TextBlock Text="Invalid or missing YouTube URL" FontSize="16" FontWeight="Bold" Foreground="OrangeRed" HorizontalAlignment="Center"/>
                     <TextBlock Text="Enter a valid YouTube video URL below and click Save." Foreground="WhiteSmoke" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
@@ -62,7 +62,7 @@
             </Border>
 
             <!-- Error during load state -->
-            <Border IsVisible="{Binding ShowErrorMessage}" Background="#332222" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+            <Border IsVisible="{Binding ShowErrorMessage}" Background="{DynamicResource ErrorBackground}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
                     <TextBlock Text="Error loading video player." Foreground="OrangeRed" HorizontalAlignment="Center"/>
                     <TextBlock Text="Please try again or check application logs." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
@@ -72,7 +72,7 @@
         </Panel>
 
         <!-- === Controls Area (Row 1) === -->
-        <Border Grid.Row="1" Background="{StaticResource DarkGrayBrush}" Padding="15">
+        <Border Grid.Row="1" Background="{DynamicResource DarkGrayBrush}" Padding="15">
             <StackPanel Orientation="Horizontal" 
                         HorizontalAlignment="Center" 
                         VerticalAlignment="Stretch"

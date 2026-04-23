@@ -15,12 +15,12 @@
 
         <!-- Hover Effect -->
         <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#454545"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
             <Setter Property="CornerRadius" Value="4"/>
         </Style>
     </UserControl.Styles>
 
-    <Border Background="#3a3a3a" 
+    <Border Background="{DynamicResource ModalBackground}"
         CornerRadius="5"
         Padding="20" 
         Width="700"  
@@ -43,7 +43,7 @@
                     <TextBlock DockPanel.Dock="Top" Text="TAGS" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,5"/>
                     <!-- Tag search will be implemented later -->
                     <!-- <TextBox DockPanel.Dock="Top" Watermark="Search..." Margin="0,0,0,10"/> -->
-                    <Border Background="#2a2a2a" CornerRadius="4" VerticalAlignment="Stretch">
+                    <Border Background="{DynamicResource DeepBackground}" CornerRadius="4" VerticalAlignment="Stretch">
                         <ListBox ItemsSource="{Binding AllTags}"
                                  SelectedItem="{Binding SelectedTag}"
                                  SelectionMode="Single">
@@ -64,7 +64,7 @@
                         <Button Content="Select All" Command="{Binding SelectAllCommand}"/>
                         <Button Content="Clear All" Command="{Binding ClearAllCommand}"/>
                     </StackPanel>
-                    <Border Background="#2a2a2a" CornerRadius="4" VerticalAlignment="Stretch">
+                    <Border Background="{DynamicResource DeepBackground}" CornerRadius="4" VerticalAlignment="Stretch">
                         
                         <!-- UPDATED: Added SelectionMode and Styles -->
                         <ListBox ItemsSource="{Binding FilteredSongs}" 

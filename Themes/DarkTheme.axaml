@@ -1,0 +1,61 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Fluent accent color overrides -->
+    <Color x:Key="SystemAccentColor">#0078D4</Color>
+    <Color x:Key="SystemAccentColorLight1">#1082D9</Color>
+    <Color x:Key="SystemAccentColorLight2">#2089DF</Color>
+    <Color x:Key="SystemAccentColorLight3">#3090E4</Color>
+    <Color x:Key="SystemAccentColorDark1">#006CBF</Color>
+    <Color x:Key="SystemAccentColorDark2">#0060AA</Color>
+    <Color x:Key="SystemAccentColorDark3">#005495</Color>
+
+    <!-- Legacy named brushes (kept for MediaControls compatibility) -->
+    <SolidColorBrush x:Key="DarkGrayBrush" Color="#333333"/>
+    <SolidColorBrush x:Key="MediumGrayBrush" Color="#444444"/>
+
+    <!-- Backgrounds -->
+    <SolidColorBrush x:Key="PageBackground" Color="#4A4A4A"/>
+    <SolidColorBrush x:Key="TitleBarBackground" Color="#2D2D2D"/>
+    <SolidColorBrush x:Key="CardBackground" Color="#2D2D2D"/>
+    <SolidColorBrush x:Key="ModalBackground" Color="#3A3A3A"/>
+    <SolidColorBrush x:Key="DeepBackground" Color="#2A2A2A"/>
+
+    <!-- Interactive surfaces -->
+    <SolidColorBrush x:Key="SurfaceBackground" Color="#3D3D3D"/>
+    <SolidColorBrush x:Key="SurfaceHoverBackground" Color="#4D4D4D"/>
+    <SolidColorBrush x:Key="SurfaceActiveBackground" Color="#5A5A5A"/>
+
+    <!-- Accent / brand -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#1DB954"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#1ED760"/>
+
+    <!-- Semantic states -->
+    <SolidColorBrush x:Key="DangerBackground" Color="#44FF0000"/>
+    <SolidColorBrush x:Key="DangerHoverBackground" Color="#66FF0000"/>
+    <SolidColorBrush x:Key="DangerForeground" Color="#FF4444"/>
+    <SolidColorBrush x:Key="ErrorBackground" Color="#332222"/>
+
+    <!-- Notification / status -->
+    <SolidColorBrush x:Key="InfoBrush" Color="#2196F3"/>
+    <SolidColorBrush x:Key="SuccessBrush" Color="#4CAF50"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFC107"/>
+    <SolidColorBrush x:Key="ErrorBrush" Color="#F44336"/>
+
+    <!-- UI details -->
+    <SolidColorBrush x:Key="FavoriteBrush" Color="#FFD700"/>
+    <SolidColorBrush x:Key="InactiveForeground" Color="#808080"/>
+    <SolidColorBrush x:Key="TagBadgeBackground" Color="#3A3A3A"/>
+
+    <!-- Overlay tints (for hover/press on dark surfaces) -->
+    <SolidColorBrush x:Key="SubtleHoverOverlayBrush" Color="#22FFFFFF"/>
+    <SolidColorBrush x:Key="HoverOverlayBrush" Color="#44FFFFFF"/>
+    <SolidColorBrush x:Key="PressedOverlayBrush" Color="#66FFFFFF"/>
+    <SolidColorBrush x:Key="DarkOverlayBrush" Color="#40000000"/>
+    <SolidColorBrush x:Key="ImageAreaBackground" Color="#30000000"/>
+    <SolidColorBrush x:Key="ManagementOverlayBackground" Color="#99000000"/>
+
+    <!-- Title bar controls -->
+    <SolidColorBrush x:Key="CloseButtonHoverBrush" Color="#C42B1C"/>
+
+</ResourceDictionary>

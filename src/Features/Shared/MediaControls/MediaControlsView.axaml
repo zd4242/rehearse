@@ -14,7 +14,7 @@
     <UserControl.Styles>
         <!-- Interactive Border (Scroll wheel targets) -->
         <Style Selector="Border.InteractiveBorder">
-            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource MediumGrayBrush}"/>
             <Setter Property="CornerRadius" Value="3"/>
             <Setter Property="Padding" Value="5,3"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -22,7 +22,7 @@
 
         <!-- Vertical Separator -->
         <Style Selector="Border.vertical-separator">
-            <Setter Property="Background" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource MediumGrayBrush}"/>
             <Setter Property="Width" Value="1"/>
             <Setter Property="Margin" Value="5,10"/> <!-- Adjusted margins for the control context -->
             <Setter Property="VerticalAlignment" Value="Stretch"/>
@@ -41,7 +41,7 @@
         </Style>
         <Style Selector="ListBoxItem:pointerover Button.HoverButton">
             <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Background" Value="#2A2A2A"/>
+            <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
         </Style>
         
         <!-- Time Display Styles -->
@@ -68,9 +68,9 @@
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="Width" Value="60"/>
             <!-- Add default button styling here if not in App.axaml -->
-            <Setter Property="Background" Value="{StaticResource DarkGrayBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource DarkGrayBrush}"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="{StaticResource MediumGrayBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource MediumGrayBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
 
@@ -81,7 +81,7 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Button.MuteButton:pointerover">
-            <Setter Property="Background" Value="#333"/>
+            <Setter Property="Background" Value="{DynamicResource DarkGrayBrush}"/>
         </Style>
 
         <!-- Loop sections listbox -->
@@ -233,8 +233,8 @@
                     <ListBox ItemsSource="{Binding LoopingManager.LoopSections}"
                             SelectedItems="{Binding LoopingManager.SelectedLoopSections}"
                             SelectionMode="{Binding LoopingManager.CurrentLoopSectionSelectionMode}"
-                            Background="#2A2A2A"
-                            BorderThickness="1" BorderBrush="{StaticResource MediumGrayBrush}"
+                            Background="{DynamicResource DeepBackground}"
+                            BorderThickness="1" BorderBrush="{DynamicResource MediumGrayBrush}"
                             CornerRadius="3"
                             ScrollViewer.VerticalScrollBarVisibility="Auto"
                             MinHeight="100" MaxHeight="160">
