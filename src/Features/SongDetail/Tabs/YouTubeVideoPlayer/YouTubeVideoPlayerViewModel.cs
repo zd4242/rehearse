@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -62,6 +63,9 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, mediaControlsFactory)
     {
+        var sw = Stopwatch.StartNew();
+        Debug.WriteLine($"[YTPlayer] ctor start (after base) — thread {Environment.CurrentManagedThreadId}");
+
         InternalVolume = _defaultVolume;
 
         _modalService = modalService;
@@ -78,8 +82,11 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
             _downloadRequestedSubject.OnNext(Unit.Default);
         }, canRequestDownload);
 
+        Debug.WriteLine($"[YTPlayer] commands done at {sw.ElapsedMilliseconds}ms");
         SetUpObservables();
+        Debug.WriteLine($"[YTPlayer] SetUpObservables done at {sw.ElapsedMilliseconds}ms");
         SetUpHotkeys(hotkeyService);
+        Debug.WriteLine($"[YTPlayer] ctor done at {sw.ElapsedMilliseconds}ms");
     }
 
     public override void Play() => YoutubePlayerController?.PlayVideo();
@@ -285,14 +292,16 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
         }
     }
 
+    private static readonly Regex s_youtubeVideoIdRegex = new(
+        @"(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})",
+        RegexOptions.Compiled);
+
     private static string? GetYoutubeVideoId(string? url)
     {
         if (url == null)
             return null;
 
-        const string pattern = @"(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})";
-        var regex = new Regex(pattern, RegexOptions.Compiled);
-        var match = regex.Match(url);
+        var match = s_youtubeVideoIdRegex.Match(url);
 
         if (match.Success && match.Groups.Count > 1)
             return match.Groups[1].Value;

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
@@ -59,27 +60,21 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     private async void InitializeAsync()
     {
+        var sw = Stopwatch.StartNew();
+        Debug.WriteLine($"[LocalVideoPlayer] InitializeAsync start — thread {Environment.CurrentManagedThreadId}");
         try
         {
-            // 1. Run HEAVY instantiation on a background thread.
-            // We await the result, which prevents the UI thread from blocking 
-            // while LibVLC loads plugins or initializes audio outputs.
-            var (libVlc, player) = await Task.Run(async () =>
-            {
-                // Ensure the core library is loaded first
-                await _vlcInitializationService.InitializeAsync();
+            // LibVLC is a shared singleton pre-created at app startup — cheap to await.
+            // Only MediaPlayer needs to be created per instance.
+            var libVlc = await _vlcInitializationService.GetLibVlcAsync();
+            Debug.WriteLine($"[LocalVideoPlayer] Got LibVLC at {sw.ElapsedMilliseconds}ms — thread {Environment.CurrentManagedThreadId}");
 
-                // Create instances here (background thread)
-                var vlc = new LibVLC();
-                var mp = new MediaPlayer(vlc);
-
-                return (vlc, mp);
-            });
+            var player = await Task.Run(() => new MediaPlayer(libVlc));
+            Debug.WriteLine($"[LocalVideoPlayer] Got MediaPlayer at {sw.ElapsedMilliseconds}ms — thread {Environment.CurrentManagedThreadId}");
 
             if (_isDisposed)
             {
                 player.Dispose();
-                libVlc.Dispose();
                 return;
             }
 
@@ -87,6 +82,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             MediaPlayer = player;
 
             SetupVlcEvents();
+            Debug.WriteLine($"[LocalVideoPlayer] InitializeAsync done at {sw.ElapsedMilliseconds}ms");
         }
         catch (Exception ex)
         {
@@ -128,6 +124,9 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     private void InitializeMedia(LocalVideoMedia media)
     {
+        var sw = Stopwatch.StartNew();
+        Debug.WriteLine($"[LocalVideoPlayer] InitializeMedia start — thread {Environment.CurrentManagedThreadId}");
+
         if (MediaPlayer == null || _libVlc == null)
             return;
 
@@ -140,16 +139,18 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         }
 
         using var vlcMedia = new Media(_libVlc, videoPath);
+        Debug.WriteLine($"[LocalVideoPlayer] Media created at {sw.ElapsedMilliseconds}ms");
         MediaPlayer.Media = vlcMedia;
+        Debug.WriteLine($"[LocalVideoPlayer] MediaPlayer.Media set at {sw.ElapsedMilliseconds}ms");
 
-        // Parsing allows us to get metadata (duration) before playing
-        vlcMedia.Parse(MediaParseOptions.ParseLocal);
-
+        // Duration is populated via the LengthChanged event once playback starts.
+        // Synchronous ParseLocal was removed to keep the UI thread unblocked.
         InternalIsReady = true;
         InternalStatusText = "Ready";
 
         // Initial volume sync
         MediaPlayer.Volume = (int)InternalVolume;
+        Debug.WriteLine($"[LocalVideoPlayer] InitializeMedia done at {sw.ElapsedMilliseconds}ms");
     }
 
     // --- IMediaPlayerAdapter Methods ---
@@ -195,25 +196,24 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
             if (playerToDispose != null)
             {
-                try
+                // Stop and dispose on a background thread — VLC's Stop() can block
+                // for hundreds of milliseconds while flushing decoder threads.
+                _ = Task.Run(() =>
                 {
-                    // Ensure playback stops immediately
-                    if (playerToDispose.IsPlaying)
+                    try
                     {
-                        playerToDispose.Stop();
+                        if (playerToDispose.IsPlaying)
+                            playerToDispose.Stop();
+
+                        playerToDispose.Media?.Dispose();
+                        playerToDispose.Media = null;
+                        playerToDispose.Dispose();
                     }
-
-                    // Detach media to force handle release
-                    playerToDispose.Media?.Dispose();
-                    playerToDispose.Media = null;
-
-                    // Finally dispose the player
-                    playerToDispose.Dispose();
-                }
-                catch { /* Ignore stop/dispose errors during shutdown */ }
+                    catch { }
+                });
             }
 
-            _libVlc?.Dispose();
+            // _libVlc is owned by IVlcInitializationService — do not dispose here.
         }
 
         _isDisposed = true;

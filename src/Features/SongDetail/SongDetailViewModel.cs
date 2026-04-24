@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -145,6 +146,9 @@ public class SongDetailViewModel : ViewModelBase
 
     public void LoadSong(Song song)
     {
+        var sw = Stopwatch.StartNew();
+        Debug.WriteLine($"[SongDetailVM] LoadSong start — thread {Environment.CurrentManagedThreadId}");
+
         _currentSong = song;
         Title = song.Title;
         Artist = song.Artist ?? string.Empty;
@@ -153,9 +157,10 @@ public class SongDetailViewModel : ViewModelBase
         HasInitialized = false;
         IsNotesVisible = false;
 
-        // Clear existing tabs
         DisposeSongTabViewModels();
+        Debug.WriteLine($"[SongDetailVM] After dispose at {sw.ElapsedMilliseconds}ms");
         SongTabViewModels.Clear();
+        Debug.WriteLine($"[SongDetailVM] After clear at {sw.ElapsedMilliseconds}ms");
 
         var addNewTabSubject = new Subject<MediaBase>().DisposeWith(Disposables);
         addNewTabSubject.Subscribe(media =>
@@ -174,29 +179,30 @@ public class SongDetailViewModel : ViewModelBase
             _songDataService.SaveSongAsync(_currentSong);
         }).DisposeWith(Disposables);
 
-        // Always add home tab
         var homeTab = new SongTabViewModel
         {
             Title = "+",
-            Media = null, // No underlying tab model for the home tab
+            Media = null,
             ViewModel = _homeTabVmFactory(addNewTabSubject)
         };
         SongTabViewModels.Add(homeTab);
+        Debug.WriteLine($"[SongDetailVM] Home tab added at {sw.ElapsedMilliseconds}ms");
 
-        // Create tabs from song data
         foreach (var media in song.Media)
         {
+            Debug.WriteLine($"[SongDetailVM] Creating tab for {media.GetType().Name} at {sw.ElapsedMilliseconds}ms");
             var tabVm = CreateSongTabViewModelFromMedia(media);
+            Debug.WriteLine($"[SongDetailVM] Tab created at {sw.ElapsedMilliseconds}ms");
             if (tabVm != null)
                 SongTabViewModels.Add(tabVm);
         }
 
         SelectedTab = SongTabViewModels.Count > 1 ? SongTabViewModels[1] : homeTab;
+        Debug.WriteLine($"[SongDetailVM] LoadSong done at {sw.ElapsedMilliseconds}ms");
 
-        // Update the "Last Practiced" property after a delay
         Observable.Timer(TimeSpan.FromSeconds(_lastPracticedUpdateDelaySeconds), RxApp.TaskpoolScheduler)
                 .Subscribe(async _ => await UpdateSongLastPracticed(song))
-                .DisposeWith(Disposables); // This timer gets cancelled when the user navigates back (and this VM is disposed)
+                .DisposeWith(Disposables);
     }
 
     private SongTabViewModel? CreateSongTabViewModelFromMedia(MediaBase songMedia)
@@ -207,13 +213,15 @@ public class SongDetailViewModel : ViewModelBase
         switch (songMedia)
         {
             case YouTubeVideoMedia videoMedia:
+                var ytSw = Stopwatch.StartNew();
                 var ytVideoVm = _youTubeVideoPlayerVmFactory();
+                Debug.WriteLine($"[SongDetailVM] YT factory done at {ytSw.ElapsedMilliseconds}ms");
 
-                // Triggers observables within VM
                 ytVideoVm.Song = _currentSong;
+                Debug.WriteLine($"[SongDetailVM] YT Song set at {ytSw.ElapsedMilliseconds}ms");
                 ytVideoVm.Media = videoMedia;
+                Debug.WriteLine($"[SongDetailVM] YT Media set at {ytSw.ElapsedMilliseconds}ms");
 
-                // Handle download request from the video player
                 ytVideoVm.DownloadRequested
                     .ObserveOn(RxApp.MainThreadScheduler)
                     .Subscribe(_ =>
@@ -223,7 +231,7 @@ public class SongDetailViewModel : ViewModelBase
                             HandleVideoDownloadRequest(videoMedia.YouTubeUrl);
                         }
                     })
-                    .DisposeWith(Disposables); // Ensure subscription is disposed with the tab
+                    .DisposeWith(Disposables);
 
                 viewModel = ytVideoVm;
                 break;

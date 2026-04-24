@@ -78,6 +78,17 @@ public partial class App : Application
 
         // Instantiate to trigger vlc to initialize in the background
         _serviceProvider.GetRequiredService<IVlcInitializationService>();
+
+        // Pre-warm the .NET JIT by creating and immediately discarding one instance of each
+        // video tab VM type. The very first construction triggers JIT compilation of all the
+        // ReactiveUI generic method variants (ToPropertyEx, WhenAnyValue, ReactiveCommand, etc.)
+        // which takes ~150ms. Subsequent constructions reuse the compiled native code and are
+        // near-instant. Running this at startup ensures the cost is paid before the user can click.
+        Task.Run(() =>
+        {
+            try { _serviceProvider.GetRequiredService<YouTubeVideoPlayerViewModel>().Dispose(); } catch { }
+            try { _serviceProvider.GetRequiredService<LocalVideoPlayerViewModel>().Dispose(); } catch { }
+        });
     }
 
     public override void OnFrameworkInitializationCompleted()
