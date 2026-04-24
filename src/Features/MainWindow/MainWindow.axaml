@@ -1,4 +1,5 @@
-<Window x:Class="Rehearse.Features.MainWindow.MainWindow"
+<Window x:Name="RootWindow"
+        x:Class="Rehearse.Features.MainWindow.MainWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -43,7 +44,7 @@
         </Style>
     </Window.Styles>
 
-    <Grid RowDefinitions="30,*">
+    <Grid RowDefinitions="30,*" Margin="{Binding #RootWindow.OffScreenMargin}">
         <!-- Custom Title Bar -->
         <Grid Grid.Row="0" Background="{DynamicResource TitleBarBackground}">
             <Grid ColumnDefinitions="Auto,*,Auto" Height="30">
