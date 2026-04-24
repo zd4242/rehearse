@@ -21,6 +21,7 @@
         <converters:SortOptionDisplayConverter x:Key="SortOptionDisplayConverter"/>
         <converters:ViewTypeToIconConverter x:Key="ViewTypeToIconConverter"/>
         <converters:RelativeDateTimeConverter x:Key="RelativeDateTimeConverter"/>
+        <converters:PracticeRecencyOpacityConverter x:Key="PracticeRecencyOpacityConverter"/>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -35,17 +36,36 @@
         </Style>
 
         <Style Selector="Button.songCard">
-            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Color="#2A2624" Offset="0"/>
+                        <GradientStop Color="#1C1A18" Offset="1"/>
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
             <Setter Property="Padding" Value="15,13"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Height" Value="85"/>
+            <Setter Property="Height" Value="125"/>
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+            <Setter Property="Transitions">
+                <Setter.Value>
+                    <Transitions>
+                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12"/>
+                    </Transitions>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style Selector="Button.songCard:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
         </Style>
 
         <Style Selector="Button.songCard:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="RenderTransform" Value="scale(1.015)"/>
         </Style>
 
         <Style Selector="Button.favoriteButton">
@@ -331,7 +351,10 @@
                     
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="models:Song">
-                            <Border Margin="4" HorizontalAlignment="Stretch">
+                            <Border Margin="6"
+                                    HorizontalAlignment="Stretch"
+                                    CornerRadius="8"
+                                    BoxShadow="0 2 10 0 #30000000">
                                 <Grid Classes="songCard">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -388,16 +411,17 @@
                                             <!-- Title -->
                                             <TextBlock Grid.Row="0"
                                                     Text="{Binding Title}"
-                                                    FontSize="18"
+                                                    FontSize="16"
                                                     FontWeight="SemiBold"
                                                     TextTrimming="CharacterEllipsis"
-                                                    TextWrapping="NoWrap"
+                                                    TextWrapping="Wrap"
+                                                    MaxLines="2"
                                                     Margin="0,0,25,0"/>
-                                                
+
                                             <!-- Artist -->
                                             <TextBlock Grid.Row="1"
                                                     Text="{Binding Artist}"
-                                                    FontSize="14"
+                                                    FontSize="13"
                                                     Opacity="0.7"
                                                     TextTrimming="CharacterEllipsis"
                                                     TextWrapping="NoWrap"
@@ -424,14 +448,24 @@
 
                                             <!-- Last practiced -->
                                             <TextBlock Grid.Row="3"
-                                                    Text="{Binding LastPracticed, 
-                                                        Converter={StaticResource RelativeDateTimeConverter}, 
+                                                    Text="{Binding LastPracticed,
+                                                        Converter={StaticResource RelativeDateTimeConverter},
                                                         StringFormat='{}Last practiced: {0}'}"
                                                     FontSize="11"
-                                                    Opacity="0.4"
+                                                    Opacity="{Binding LastPracticed, Converter={StaticResource PracticeRecencyOpacityConverter}}"
                                                     VerticalAlignment="Bottom"/>
                                         </Grid>
                                     </Button>
+
+                                    <!-- Left accent bar -->
+                                    <Border Background="{DynamicResource AccentBrush}"
+                                            Width="4"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Stretch"
+                                            CornerRadius="8,0,0,8"
+                                            IsHitTestVisible="False"
+                                            Opacity="0.85"
+                                            ZIndex="1"/>
 
                                     <!-- Favorite Button -->
                                     <Button Classes="favoriteButton"

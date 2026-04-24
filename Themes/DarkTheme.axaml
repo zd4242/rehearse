@@ -27,13 +27,13 @@
     <SolidColorBrush x:Key="SurfaceActiveBackground" Color="#4A4540"/>
 
     <!-- Accent / brand -->
-    <SolidColorBrush x:Key="AccentBrush" Color="#1DB954"/>
-    <SolidColorBrush x:Key="AccentHoverBrush" Color="#1ED760"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#C4843A"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#D49248"/>
 
     <!-- Semantic states -->
-    <SolidColorBrush x:Key="DangerBackground" Color="#44FF0000"/>
-    <SolidColorBrush x:Key="DangerHoverBackground" Color="#66FF0000"/>
-    <SolidColorBrush x:Key="DangerForeground" Color="#FF4444"/>
+    <SolidColorBrush x:Key="DangerBackground" Color="#44C44030"/>
+    <SolidColorBrush x:Key="DangerHoverBackground" Color="#66C44030"/>
+    <SolidColorBrush x:Key="DangerForeground" Color="#C44030"/>
     <SolidColorBrush x:Key="ErrorBackground" Color="#332222"/>
 
     <!-- Notification / status -->
@@ -43,7 +43,7 @@
     <SolidColorBrush x:Key="ErrorBrush" Color="#F44336"/>
 
     <!-- UI details -->
-    <SolidColorBrush x:Key="FavoriteBrush" Color="#FFD700"/>
+    <SolidColorBrush x:Key="FavoriteBrush" Color="#E8A820"/>
     <SolidColorBrush x:Key="InactiveForeground" Color="#808080"/>
     <SolidColorBrush x:Key="TagBadgeBackground" Color="#2E2A27"/>
 
