@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
@@ -60,17 +59,12 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     private async void InitializeAsync()
     {
-        var sw = Stopwatch.StartNew();
-        Debug.WriteLine($"[LocalVideoPlayer] InitializeAsync start — thread {Environment.CurrentManagedThreadId}");
         try
         {
             // LibVLC is a shared singleton pre-created at app startup — cheap to await.
             // Only MediaPlayer needs to be created per instance.
             var libVlc = await _vlcInitializationService.GetLibVlcAsync();
-            Debug.WriteLine($"[LocalVideoPlayer] Got LibVLC at {sw.ElapsedMilliseconds}ms — thread {Environment.CurrentManagedThreadId}");
-
             var player = await Task.Run(() => new MediaPlayer(libVlc));
-            Debug.WriteLine($"[LocalVideoPlayer] Got MediaPlayer at {sw.ElapsedMilliseconds}ms — thread {Environment.CurrentManagedThreadId}");
 
             if (_isDisposed)
             {
@@ -82,7 +76,6 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             MediaPlayer = player;
 
             SetupVlcEvents();
-            Debug.WriteLine($"[LocalVideoPlayer] InitializeAsync done at {sw.ElapsedMilliseconds}ms");
         }
         catch (Exception ex)
         {
@@ -124,9 +117,6 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     private void InitializeMedia(LocalVideoMedia media)
     {
-        var sw = Stopwatch.StartNew();
-        Debug.WriteLine($"[LocalVideoPlayer] InitializeMedia start — thread {Environment.CurrentManagedThreadId}");
-
         if (MediaPlayer == null || _libVlc == null)
             return;
 
@@ -139,9 +129,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         }
 
         using var vlcMedia = new Media(_libVlc, videoPath);
-        Debug.WriteLine($"[LocalVideoPlayer] Media created at {sw.ElapsedMilliseconds}ms");
         MediaPlayer.Media = vlcMedia;
-        Debug.WriteLine($"[LocalVideoPlayer] MediaPlayer.Media set at {sw.ElapsedMilliseconds}ms");
 
         // Duration is populated via the LengthChanged event once playback starts.
         // Synchronous ParseLocal was removed to keep the UI thread unblocked.
@@ -150,7 +138,6 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
         // Initial volume sync
         MediaPlayer.Volume = (int)InternalVolume;
-        Debug.WriteLine($"[LocalVideoPlayer] InitializeMedia done at {sw.ElapsedMilliseconds}ms");
     }
 
     // --- IMediaPlayerAdapter Methods ---

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -63,9 +62,6 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, mediaControlsFactory)
     {
-        var sw = Stopwatch.StartNew();
-        Debug.WriteLine($"[YTPlayer] ctor start (after base) — thread {Environment.CurrentManagedThreadId}");
-
         InternalVolume = _defaultVolume;
 
         _modalService = modalService;
@@ -82,11 +78,8 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
             _downloadRequestedSubject.OnNext(Unit.Default);
         }, canRequestDownload);
 
-        Debug.WriteLine($"[YTPlayer] commands done at {sw.ElapsedMilliseconds}ms");
         SetUpObservables();
-        Debug.WriteLine($"[YTPlayer] SetUpObservables done at {sw.ElapsedMilliseconds}ms");
         SetUpHotkeys(hotkeyService);
-        Debug.WriteLine($"[YTPlayer] ctor done at {sw.ElapsedMilliseconds}ms");
     }
 
     public override void Play() => YoutubePlayerController?.PlayVideo();

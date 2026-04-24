@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using System.Reactive.Disposables;
+﻿using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -80,24 +79,15 @@ public class MainWindowViewModel : ViewModelBase
 
     private async Task LoadSong(Song song)
     {
-        var sw = Stopwatch.StartNew();
-        Debug.WriteLine($"[Nav] LoadSong start — thread {Environment.CurrentManagedThreadId}");
-
         if (!SongDetailViewModelLoaded)
         {
-            Debug.WriteLine("[Nav] Waiting for SongDetailViewModel...");
             await this.WhenAnyValue(vm => vm.SongDetailViewModelLoaded)
                 .ObserveOn(RxApp.TaskpoolScheduler)
                 .Where(x => x)
                 .FirstAsync();
-            Debug.WriteLine($"[Nav] VM ready after {sw.ElapsedMilliseconds}ms — thread {Environment.CurrentManagedThreadId}");
         }
 
-        Debug.WriteLine($"[Nav] Calling LoadSong at {sw.ElapsedMilliseconds}ms — thread {Environment.CurrentManagedThreadId}");
         _songDetailViewModel?.LoadSong(song);
-        Debug.WriteLine($"[Nav] LoadSong done at {sw.ElapsedMilliseconds}ms");
-
         CurrentPage = _songDetailViewModel;
-        Debug.WriteLine($"[Nav] CurrentPage set at {sw.ElapsedMilliseconds}ms");
     }
 }

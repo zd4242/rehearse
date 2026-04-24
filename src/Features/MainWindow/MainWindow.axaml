@@ -100,7 +100,7 @@
 
         <!-- Main Content -->
         <Panel Grid.Row="1" Background="{DynamicResource DeepBackground}">
-            <TransitioningContentControl Content="{Binding CurrentPage}" />
+            <TransitioningContentControl Content="{Binding CurrentPage}" /> <!-- PageTransition="{x:Null}" /> -->
             <notifications:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
 
             <!-- Modal -->

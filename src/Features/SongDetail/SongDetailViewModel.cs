@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -146,9 +145,6 @@ public class SongDetailViewModel : ViewModelBase
 
     public void LoadSong(Song song)
     {
-        var sw = Stopwatch.StartNew();
-        Debug.WriteLine($"[SongDetailVM] LoadSong start — thread {Environment.CurrentManagedThreadId}");
-
         _currentSong = song;
         Title = song.Title;
         Artist = song.Artist ?? string.Empty;
@@ -158,9 +154,7 @@ public class SongDetailViewModel : ViewModelBase
         IsNotesVisible = false;
 
         DisposeSongTabViewModels();
-        Debug.WriteLine($"[SongDetailVM] After dispose at {sw.ElapsedMilliseconds}ms");
         SongTabViewModels.Clear();
-        Debug.WriteLine($"[SongDetailVM] After clear at {sw.ElapsedMilliseconds}ms");
 
         var addNewTabSubject = new Subject<MediaBase>().DisposeWith(Disposables);
         addNewTabSubject.Subscribe(media =>
@@ -186,19 +180,15 @@ public class SongDetailViewModel : ViewModelBase
             ViewModel = _homeTabVmFactory(addNewTabSubject)
         };
         SongTabViewModels.Add(homeTab);
-        Debug.WriteLine($"[SongDetailVM] Home tab added at {sw.ElapsedMilliseconds}ms");
 
         foreach (var media in song.Media)
         {
-            Debug.WriteLine($"[SongDetailVM] Creating tab for {media.GetType().Name} at {sw.ElapsedMilliseconds}ms");
             var tabVm = CreateSongTabViewModelFromMedia(media);
-            Debug.WriteLine($"[SongDetailVM] Tab created at {sw.ElapsedMilliseconds}ms");
             if (tabVm != null)
                 SongTabViewModels.Add(tabVm);
         }
 
         SelectedTab = SongTabViewModels.Count > 1 ? SongTabViewModels[1] : homeTab;
-        Debug.WriteLine($"[SongDetailVM] LoadSong done at {sw.ElapsedMilliseconds}ms");
 
         Observable.Timer(TimeSpan.FromSeconds(_lastPracticedUpdateDelaySeconds), RxApp.TaskpoolScheduler)
                 .Subscribe(async _ => await UpdateSongLastPracticed(song))
@@ -213,14 +203,9 @@ public class SongDetailViewModel : ViewModelBase
         switch (songMedia)
         {
             case YouTubeVideoMedia videoMedia:
-                var ytSw = Stopwatch.StartNew();
                 var ytVideoVm = _youTubeVideoPlayerVmFactory();
-                Debug.WriteLine($"[SongDetailVM] YT factory done at {ytSw.ElapsedMilliseconds}ms");
-
                 ytVideoVm.Song = _currentSong;
-                Debug.WriteLine($"[SongDetailVM] YT Song set at {ytSw.ElapsedMilliseconds}ms");
                 ytVideoVm.Media = videoMedia;
-                Debug.WriteLine($"[SongDetailVM] YT Media set at {ytSw.ElapsedMilliseconds}ms");
 
                 ytVideoVm.DownloadRequested
                     .ObserveOn(RxApp.MainThreadScheduler)
