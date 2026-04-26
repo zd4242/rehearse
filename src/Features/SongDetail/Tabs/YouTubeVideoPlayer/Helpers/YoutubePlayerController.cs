@@ -100,7 +100,8 @@ public class YoutubePlayerController : ReactiveObject
                                     'enablejsapi': 1,
                                     'rel': 0,
                                     'modestbranding': 1,
-                                    'origin': '{_fakeOrigin}'
+                                    'origin': '{_fakeOrigin}',
+                                    'disablekb': 1
                                 }}
                             }});
                         }}
@@ -198,9 +199,9 @@ public class YoutubePlayerController : ReactiveObject
         }
     }
 
-    public void PlayVideo() => ExecutePlayerCommand("playVideo");
+    public void PlayVideo()  => ExecutePlayerCommand("playVideo");
     public void PauseVideo() => ExecutePlayerCommand("pauseVideo");
-    public void StopVideo() => ExecutePlayerCommand("stopVideo");
+    public void StopVideo()  => ExecutePlayerCommand("stopVideo");
 
     public void SeekTo(double seconds) => ExecutePlayerCommand("seekTo", $"{seconds}");
     public void SkipForwards(double seconds) => SeekTo(CurrentTime + seconds);

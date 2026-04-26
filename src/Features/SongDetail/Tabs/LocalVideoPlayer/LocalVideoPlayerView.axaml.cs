@@ -1,11 +1,46 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using Avalonia.ReactiveUI;
+using Rehearse.Platform;
 
 namespace Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 
 public partial class LocalVideoPlayerView : ReactiveUserControl<LocalVideoPlayerViewModel>
 {
+    private nint _companionHwnd;
+
     public LocalVideoPlayerView()
     {
         InitializeComponent();
+
+        videoView.SizeChanged += (_, _) => ClipVideoViewCorners();
+
+        this.Loaded += (_, _) =>
+            Dispatcher.UIThread.Post(ClipVideoViewCorners, DispatcherPriority.Background);
+    }
+
+    private void ClipVideoViewCorners()
+    {
+        var topLevel = TopLevel.GetTopLevel(this);
+        var platformHandle = topLevel?.TryGetPlatformHandle();
+        if (platformHandle is null) return;
+
+        var bounds = videoView.Bounds;
+        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+
+        var scaling = topLevel!.RenderScaling;
+        var pixelWidth  = (int)Math.Round(bounds.Width  * scaling);
+        var pixelHeight = (int)Math.Round(bounds.Height * scaling);
+
+        if (_companionHwnd == IntPtr.Zero)
+        {
+            var probe = videoView.PointToScreen(new Point(8, 8));
+            _companionHwnd = NativeWindowClipper.FindCompanionWindow(platformHandle.Handle, probe);
+        }
+
+        if (_companionHwnd != IntPtr.Zero)
+            NativeWindowClipper.ApplyRoundedRegion(_companionHwnd, pixelWidth, pixelHeight,
+                                                   (int)Math.Round(10 * scaling));
     }
 }

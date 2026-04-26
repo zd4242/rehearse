@@ -11,6 +11,7 @@ public class HotkeyService : IHotkeyService
 {
     private readonly Dictionary<KeyGesture, List<ICommand>> _keyRegistrations = [];
     private readonly Dictionary<MouseGesture, List<ICommand>> _mouseRegistrations = new();
+    private readonly HashSet<Key> _heldKeys = [];
 
     private TopLevel? _topLevel;
 
@@ -23,13 +24,16 @@ public class HotkeyService : IHotkeyService
         if (_topLevel != null)
         {
             _topLevel.RemoveHandler(InputElement.KeyDownEvent, OnPreviewKeyDown);
+            _topLevel.RemoveHandler(InputElement.KeyUpEvent, OnPreviewKeyUp);
             _topLevel.RemoveHandler(InputElement.PointerPressedEvent, OnPreviewPointerPressed);
         }
 
         _topLevel = topLevel;
+        _heldKeys.Clear();
 
         // Listen to both Keyboard and Mouse via Tunneling
         _topLevel.AddHandler(InputElement.KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        _topLevel.AddHandler(InputElement.KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
         _topLevel.AddHandler(InputElement.PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
     }
 
@@ -85,29 +89,49 @@ public class HotkeyService : IHotkeyService
         });
     }
 
+    private void OnPreviewKeyUp(object? sender, KeyEventArgs e)
+    {
+        _heldKeys.Remove(e.Key);
+
+        // ButtonBase responds to Space (and Enter) on KeyUp — mark KeyUp handled for any
+        // registered hotkey so focused buttons don't fire a second time on release.
+        foreach (var registration in _keyRegistrations)
+        {
+            if (registration.Key.Matches(e))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+    }
+
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (_topLevel == null)
             return;
 
-        // Check against all registered gestures
+        bool isRepeat = !_heldKeys.Add(e.Key);
+
         foreach (var registration in _keyRegistrations)
         {
             if (!registration.Key.Matches(e))
                 continue;
-            
+
             // Don't fire single-key shortcuts if the user is typing in a TextBox.
             if (!ValidSingleKeyHotkeys.Contains(registration.Key) && IsTypingInInputControl() && !IsModifierKeyPressed(e))
                 continue;
-            
-            // Execute the most recently added command (allows nested elements to override parents)
+
+            // Always mark handled — even on repeats — so focused buttons don't enter pressed state.
+            e.Handled = true;
+
+            if (isRepeat) // Prevent repeated triggering from holding keys
+                return;
+
             var cmd = registration.Value.LastOrDefault();
-            
             if (cmd == null || !cmd.CanExecute(null))
-                continue;
-            
+                return;
+
             cmd.Execute(null);
-            e.Handled = true; // Stop other controls from processing this
             return;
         }
     }

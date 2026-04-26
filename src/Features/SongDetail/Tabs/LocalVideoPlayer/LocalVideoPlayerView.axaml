@@ -17,7 +17,7 @@
                 CornerRadius="10"
                 ClipToBounds="True"
                 Margin="10,10,10,0">
-            <vlc:VideoView MediaPlayer="{Binding MediaPlayer}"/>
+            <vlc:VideoView x:Name="videoView" MediaPlayer="{Binding MediaPlayer}"/>
         </Border>
 
         <!-- Media Controls -->

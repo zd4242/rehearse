@@ -12,7 +12,7 @@
 
     <!-- Legacy named brushes (kept for MediaControls compatibility) -->
     <SolidColorBrush x:Key="DarkGrayBrush" Color="#2A2724"/>
-    <SolidColorBrush x:Key="MediumGrayBrush" Color="#363230"/>
+    <SolidColorBrush x:Key="MediumGrayBrush" Color="#403c3a"/>
 
     <!-- Backgrounds -->
     <SolidColorBrush x:Key="PageBackground" Color="#302B28"/>
