@@ -39,6 +39,7 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsPlaying { get; }
     [ObservableAsProperty] public double PlaybackRate { get; }
     [Reactive] public double Volume { get; set; } = YouTubeVideoPlayerViewModel._defaultVolume;
+    [Reactive] public double SliderPosition { get; set; }
     [ObservableAsProperty] public bool IsMuted { get; }
     [ObservableAsProperty] public string? StatusText { get; }
     [ObservableAsProperty] public bool AreControlsEnabled { get; }
@@ -61,6 +62,14 @@ public class MediaControlsViewModel : ViewModelBase
 
     private bool _loopRestartInProgress;
     private bool _isProgrammaticSelectionChange;
+    private bool _syncingVolume;
+
+    private static double VolumeToSlider(double vol) => Math.Pow(Math.Max(vol, 0) / 100.0, 0.5) * 100.0;
+    private static double SliderToVolume(double pos)
+    {
+        var vol = Math.Pow(Math.Max(pos, 0) / 100.0, 2.0) * 100.0;
+        return vol < 1.0 ? 0.0 : vol;  // Sub-1% volumes behave as 0 in the YT player, so snap cleanly
+    }
 
     public MediaControlsViewModel(
         IMediaPlayerAdapter player,
@@ -97,10 +106,36 @@ public class MediaControlsViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.PlaybackRate)
             .DisposeWith(Disposables);
 
+        SliderPosition = VolumeToSlider(Volume);
+
         _player.Volume
             .DistinctUntilChanged()
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(vol => Volume = vol)
+            .DisposeWith(Disposables);
+
+        // Volume → SliderPosition: sync slider display whenever volume changes from any source.
+        // _syncingVolume blocks re-entry so SliderPosition → Volume → SliderPosition doesn't loop.
+        // This works because ReactiveUI fires subscriptions synchronously, so the flag is still true
+        // when the inner WhenAnyValue(SliderPosition) fires.
+        this.WhenAnyValue(x => x.Volume)
+            .Subscribe(vol =>
+            {
+                if (_syncingVolume) return;
+                _syncingVolume = true;
+                SliderPosition = VolumeToSlider(vol);
+                _syncingVolume = false;
+            })
+            .DisposeWith(Disposables);
+
+        // SliderPosition → Volume: user dragged the slider.
+        this.WhenAnyValue(x => x.SliderPosition)
+            .Skip(1)
+            .Subscribe(pos =>
+            {
+                if (_syncingVolume) return;
+                Volume = SliderToVolume(pos);
+            })
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.Volume)

@@ -1,5 +1,6 @@
 using System.Reactive;
 using System.Reactive.Disposables;
+using System.Threading;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.RegularExpressions;
@@ -27,6 +28,12 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
 
     private bool _isInitializing = false;
     private bool _isDisposed = false;
+
+    // Suppress stale poll-reported volume for this many ms after SetVolume is called.
+    // The JS poll fires every 250ms and can return the old value before the player
+    // processes the change, which causes the slider to bounce back.
+    private long _lastVolumeSetMs;
+    private const long VolumeSettleMs = 600;
 
     private readonly Subject<Unit> _downloadRequestedSubject = new();
     public IObservable<Unit> DownloadRequested => _downloadRequestedSubject.AsObservable();
@@ -88,6 +95,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     public override void SetPlaybackRate(double rate) => YoutubePlayerController?.SetPlaybackRate(rate);
     public override void SetVolume(double volume)
     {
+        Volatile.Write(ref _lastVolumeSetMs, Environment.TickCount64);
         InternalVolume = volume;
         YoutubePlayerController?.SetVolume(volume);
     }
@@ -186,13 +194,31 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
                     .DisposeWith(Disposables);
 
                 // When the player is ready, push the C#-side volume to it.
-                // We don't sync the other way (player→InternalVolume) because the YouTube
-                // player reports its stored browser preference (often 100%) via getVolume(),
-                // which would override the intended starting volume.
+                // volumeInitialized blocks the sync until after SetVolume runs so the browser's
+                // stored default (often 100%) can't override the intended starting volume.
+                // WhenAnyValue fires synchronously, so the Where filter sees false while SetVolume
+                // is executing, and true for all subsequent poll-reported changes.
+                var volumeInitialized = false;
                 controller.WhenAnyValue(x => x.IsPlayerReady)
                     .Where(ready => ready)
                     .ObserveOn(RxApp.MainThreadScheduler)
-                    .Subscribe(_ => controller.SetVolume(InternalVolume))
+                    .Subscribe(_ =>
+                    {
+                        controller.SetVolume(InternalVolume);
+                        volumeInitialized = true;
+                    })
+                    .DisposeWith(Disposables);
+
+                // Sync native player volume changes (e.g. YT controls) back to InternalVolume.
+                // The cooldown filter discards stale poll values that arrive before the YT player
+                // has processed a SetVolume command. notifyVolume fires on a background thread
+                // so we use Volatile.Read for safe cross-thread access to _lastVolumeSetMs.
+                controller.WhenAnyValue(x => x.Volume)
+                    .Where(_ => volumeInitialized)
+                    .Where(_ => Environment.TickCount64 - Volatile.Read(ref _lastVolumeSetMs) >= VolumeSettleMs)
+                    .DistinctUntilChanged()
+                    .ObserveOn(RxApp.MainThreadScheduler)
+                    .Subscribe(vol => InternalVolume = vol)
                     .DisposeWith(Disposables);
             })
             .DisposeWith(Disposables);

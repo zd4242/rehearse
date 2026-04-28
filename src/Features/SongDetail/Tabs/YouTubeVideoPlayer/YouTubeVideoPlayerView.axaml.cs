@@ -18,25 +18,22 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
             if (DataContext is YouTubeVideoPlayerViewModel vm)
                 vm.WebView = webView;
 
-            // WebViewInitialized may fire off the UI thread
-            Dispatcher.UIThread.Post(ClipWebViewCorners);
+            Dispatcher.UIThread.Post(ScheduleClipWithRetry);
         };
 
         webView.SizeChanged += (_, _) => ClipWebViewCorners();
 
         // The companion HWND is hidden while IsVisible=false (CanShowPlayer binding).
-        // WindowFromPoint skips hidden windows, so re-probe when the WebView becomes visible.
+        // WindowFromPoint skips hidden windows, so retry after Win32 ShowWindow settles.
         webView.GetObservable(IsVisibleProperty).Subscribe(visible =>
         {
             if (visible)
-                Dispatcher.UIThread.Post(ClipWebViewCorners, DispatcherPriority.Background);
+                ScheduleClipWithRetry();
         });
 
-        // Loaded fires after the first render, by which point the companion HWND is
-        // guaranteed to be positioned. Background priority gives one more frame of margin.
         this.Loaded += (_, _) =>
         {
-            Dispatcher.UIThread.Post(ClipWebViewCorners, DispatcherPriority.Background);
+            ScheduleClipWithRetry();
 
             var hwnd = TopLevel.GetTopLevel(this)?.TryGetPlatformHandle()?.Handle;
             if (hwnd is { } h)
@@ -47,6 +44,22 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
         };
 
         this.Unloaded += (_, _) => _keyboardForwarder?.Uninstall();
+    }
+
+    // Try immediately, then once more after 150ms if the companion HWND wasn't found yet.
+    // Win32 ShowWindow runs in the native message pump independently of Avalonia's dispatcher,
+    // so the immediate post can race ahead of it; the delayed retry is the backstop.
+    private void ScheduleClipWithRetry()
+    {
+        Dispatcher.UIThread.Post(ClipWebViewCorners, DispatcherPriority.Background);
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        timer.Tick += (s, _) =>
+        {
+            ((DispatcherTimer)s!).Stop();
+            if (_companionHwnd == IntPtr.Zero)
+                ClipWebViewCorners();
+        };
+        timer.Start();
     }
 
     private void ClipWebViewCorners()

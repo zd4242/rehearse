@@ -15,14 +15,16 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         if (DataContext is not MediaControlsViewModel viewModel)
             return;
 
+        var delta = 0.05;
+
         switch (e.Delta.Y)
         {
             case > 0:
-                viewModel?.AdjustPlaybackRate(0.05);
+                viewModel?.AdjustPlaybackRate(delta);
                 break;
 
             case < 0:
-                viewModel.AdjustPlaybackRate(-0.05);
+                viewModel.AdjustPlaybackRate(-delta);
                 break;
         }
     }
@@ -83,7 +85,8 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         if (DataContext is not MediaControlsViewModel viewModel)
             return;
 
-        var delta = e.Delta.Y > 0 ? 5 : -5;
+        var changeAmnt = 3;
+        var delta = e.Delta.Y > 0 ? changeAmnt : -changeAmnt;
 
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
             delta /= 5;

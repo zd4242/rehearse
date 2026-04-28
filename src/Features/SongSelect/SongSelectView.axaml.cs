@@ -2,6 +2,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using Avalonia.Input;
 using Avalonia.ReactiveUI;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReactiveUI;
 
@@ -102,6 +103,7 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
     private void SongSelectView_AttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         Focus();
+        Dispatcher.UIThread.Post(UpdateGridColumns, DispatcherPriority.Loaded);
 
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel == null)

@@ -27,9 +27,9 @@
         </Style>
 
         <Style Selector="TabStripItem">
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="MinHeight" Value="40"/>
-            <Setter Property="Height" Value="40"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Height" Value="30"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Margin" Value="0,0,4,0"/>
         </Style>
@@ -104,14 +104,14 @@
         <Border Grid.Row="0"
                 BorderBrush="{DynamicResource MediumGrayBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="0,0,0,8">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto" >
+                Padding="0,0,0,4">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
             
             <!-- Back Button -->
             <Button Grid.Column="0"
                     Background="Transparent"
                     Command="{Binding NavigateBackCommand}"
-                    Padding="10,10"
+                    Padding="10,6"
                     ToolTip.Tip="Navigate Back">
                 <PathIcon Data="M16.2426 6.34317L14.8284 4.92896L7.75739 12L14.8285 19.0711L16.2427 17.6569L10.5858 12L16.2426 6.34317Z"
                          Width="10" 
@@ -125,32 +125,61 @@
                 
                 <StackPanel Orientation="Horizontal" 
                         Spacing="8">
-                    <TextBlock Text="{Binding Title}" 
-                            FontSize="20" 
+                    <TextBlock Text="{Binding Title}"
+                            FontSize="16"
                             FontWeight="SemiBold"
-                            VerticalAlignment="Bottom"/>
-                    <TextBlock Text="{Binding Artist}" 
-                            FontSize="14" 
+                            VerticalAlignment="Bottom"
+                            MaxWidth="200"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTip.Tip="{Binding Title}"/>
+                    <TextBlock Text="{Binding Artist}"
+                            FontSize="13"
                             Opacity="0.7"
-                            VerticalAlignment="Bottom"/>
+                            VerticalAlignment="Bottom"
+                            MaxWidth="140"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTip.Tip="{Binding Artist}"/>
                 </StackPanel>
             </StackPanel>
 
+            <!-- Inline Tab Bar -->
+            <ScrollViewer Grid.Column="2"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled"
+                          VerticalAlignment="Center">
+                <TabStrip ItemsSource="{Binding SongTabViewModels}"
+                          SelectedItem="{Binding SelectedTab}">
+                    <TabStrip.ItemTemplate>
+                        <DataTemplate x:DataType="tabs1:SongTabViewModel">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                        ToolTip.Tip="{Binding Title}">
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                                <Button Command="{Binding CloseCommand}"
+                                        IsVisible="{Binding IsClosable}"
+                                        ToolTip.Tip="Close Tab">
+                                    <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
+                                </Button>
+                            </StackPanel>
+                        </DataTemplate>
+                    </TabStrip.ItemTemplate>
+                </TabStrip>
+            </ScrollViewer>
+
             <!-- Edit Song Button-->
-            <Button Grid.Column="2"
-                    Command="{Binding EditSongCommand}"  
+            <Button Grid.Column="3"
+                    Command="{Binding EditSongCommand}"
                     Padding="10,10"
-                    Background="Transparent" 
-                    BorderThickness="0"      
-                    ToolTip.Tip="Edit Song">  
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ToolTip.Tip="Edit Song">
                 <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"
-                        Width="12" 
+                        Width="12"
                         Height="12"
                         Opacity="0.6"/>
             </Button>
 
             <!-- Notes Toggle Button -->
-            <Button Grid.Column="3"
+            <Button Grid.Column="4"
                     Command="{Binding ToggleNotesCommand}"
                     Background="Transparent"
                     Padding="8,4">
@@ -163,42 +192,23 @@
         </Border>
 
         <!-- Main Content Grid -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
              
-             <!-- Media Tabs -->
-             <DockPanel>
-                <TabStrip DockPanel.Dock="Top"
-                            ItemsSource="{Binding SongTabViewModels}"
-                            SelectedItem="{Binding SelectedTab}">
-                    <TabStrip.ItemTemplate>
-                        <DataTemplate x:DataType="tabs1:SongTabViewModel">
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
-                                <Button Command="{Binding CloseCommand}"
-                                        IsVisible="{Binding IsClosable}"
-                                        ToolTip.Tip="Close Tab">
-                                    <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-                                </Button>
-                            </StackPanel>
-                        </DataTemplate>
-                    </TabStrip.ItemTemplate>
-                </TabStrip>
-                
-                <ItemsControl ItemsSource="{Binding SongTabViewModels}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <Grid/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="tabs1:SongTabViewModel">
-                            <ContentControl Content="{Binding ViewModel}"
-                                            IsVisible="{Binding IsSelected}"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </DockPanel>
+             <!-- Tab Content -->
+             <ItemsControl ItemsSource="{Binding SongTabViewModels}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Grid/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="tabs1:SongTabViewModel">
+                        <ContentControl Content="{Binding ViewModel}"
+                                        IsVisible="{Binding IsSelected}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <!-- Notes Panel -->
             <Grid Classes="notesPanel"
