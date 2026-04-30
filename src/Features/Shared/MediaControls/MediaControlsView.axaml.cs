@@ -1,9 +1,13 @@
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.ReactiveUI;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReactiveUI;
 using Rehearse.Models;
 using System.Reactive.Disposables;
+using System.Reactive.Linq;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
@@ -15,17 +19,46 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
 
         this.WhenActivated(d =>
         {
-            if (ViewModel == null) return;
-            ViewModel.AutoTrackSelectionWrapper = action =>
-            {
-                var sv = this.FindControl<ListBox>("LoopSectionsListBox")
-                    ?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-                if (sv == null) { action(); return; }
-                var saved = sv.Offset;
-                action();
-                sv.Offset = saved;
-            };
-            Disposable.Create(() => ViewModel.AutoTrackSelectionWrapper = null).DisposeWith(d);
+            bool initialized = false;
+            this.WhenAnyValue(x => x.ViewModel)
+                .Subscribe(vm =>
+                {
+                    if (vm is null || initialized) return;
+                    initialized = true;
+
+                    bool svInitialized = false;
+                    bool suppress = false;
+
+                    vm.AutoTrackSelectionWrapper = action =>
+                    {
+                        // Lazy-find the ItemsPresenter on first call (visual tree is ready by then).
+                        // Add a RequestBringIntoView handler that cancels the scroll while suppressed.
+                        // This intercepts the event before ScrollContentPresenter can act on it,
+                        // preventing any scroll or flicker — unlike offset-restoration which races
+                        // against Avalonia's layout pass.
+                        if (!svInitialized)
+                        {
+                            svInitialized = true;
+                            var listBox = this.FindControl<ListBox>("LoopSectionsListBox");
+                            var itemsPresenter = listBox?.GetVisualDescendants()
+                                .OfType<ItemsPresenter>().FirstOrDefault();
+
+                            itemsPresenter?.AddHandler(
+                                RequestBringIntoViewEvent,
+                                (_, e) => { if (suppress) e.Handled = true; },
+                                RoutingStrategies.Bubble
+                            );
+                        }
+
+                        suppress = true;
+                        action();
+                        // Safety net: clear flag if the item was already visible (event never fired).
+                        Dispatcher.UIThread.Post(() => suppress = false, DispatcherPriority.Background);
+                    };
+
+                    d.Add(Disposable.Create(() => vm.AutoTrackSelectionWrapper = null));
+                })
+                .DisposeWith(d);
         });
     }
 
