@@ -204,7 +204,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
                     .ObserveOn(RxApp.MainThreadScheduler)
                     .Subscribe(_ =>
                     {
-                        controller.SetVolume(InternalVolume);
+                        controller?.SetVolume(InternalVolume);
                         volumeInitialized = true;
                     })
                     .DisposeWith(Disposables);

@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.ReactiveUI;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReactiveUI;
 
@@ -21,24 +24,25 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
             o => o.ColumnCount,
             (o, v) => o.ColumnCount = v);
 
-    private int _columnCount = 4; // Default column count
+    private int _columnCount = 4;
     public int ColumnCount
     {
         get => _columnCount;
-        private set => SetAndRaise(ColumnCountProperty, ref _columnCount, value);
+        private set
+        {
+            if (value != _columnCount)
+                Debug.WriteLine($"[SongSelect] ColumnCount: {_columnCount} -> {value}");
+            SetAndRaise(ColumnCountProperty, ref _columnCount, value);
+        }
     }
 
     public SongSelectView()
     {
         InitializeComponent();
 
-        this.GetObservable(BoundsProperty)
-            .Subscribe(_ => UpdateGridColumns());
-
         AttachedToVisualTree += SongSelectView_AttachedToVisualTree;
         DetachedFromVisualTree += SongSelectView_DetachedFromVisualTree;
 
-        // List to viewmodel for hotkey actions
         this.WhenActivated(disposables =>
         {
             if (ViewModel == null) return;
@@ -59,27 +63,43 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
                             if (searchBox != null && searchBox.IsFocused)
                             {
                                 searchBox.Clear();
-                                Focus(); // Unfocus the textbox
+                                Focus();
                             }
                             break;
 
                         case SongSelectViewActions.CloseFilterMenuFlyout:
                             this.FindControl<Button>(FilterMenuButtonName)?.Flyout?.Hide();
                             break;
-
                     }
                 })
                 .DisposeWith(disposables);
         });
     }
 
-    private void UpdateGridColumns()
+    protected override Size MeasureOverride(Size availableSize)
     {
-        if (Bounds.Width <= 0)
-            return;
+        Debug.WriteLine($"[SongSelect] MeasureOverride: availableSize={availableSize.Width:F1}x{availableSize.Height:F1}, ColumnCount={_columnCount}");
+        if (availableSize.Width > 0 && !double.IsInfinity(availableSize.Width))
+        {
+            const int targetWidth = 230;
+            ColumnCount = Math.Max(1, (int)(availableSize.Width / targetWidth));
+        }
+        var result = base.MeasureOverride(availableSize);
+        Debug.WriteLine($"[SongSelect] MeasureOverride done: desired={result.Width:F1}x{result.Height:F1}");
+        return result;
+    }
 
-        const int targetWidth = 230;
-        ColumnCount = Math.Max(1, (int)(Bounds.Width / targetWidth));
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        Debug.WriteLine($"[SongSelect] ArrangeOverride: finalSize={finalSize.Width:F1}x{finalSize.Height:F1}, ColumnCount={_columnCount}");
+        if (finalSize.Width > 0)
+        {
+            const int targetWidth = 230;
+            ColumnCount = Math.Max(1, (int)(finalSize.Width / targetWidth));
+        }
+        var result = base.ArrangeOverride(finalSize);
+        Debug.WriteLine($"[SongSelect] ArrangeOverride done: result={result.Width:F1}x{result.Height:F1}");
+        return result;
     }
 
     private static bool IsPartOfSearchBox(Visual visual, TextBox? searchBox)
@@ -87,7 +107,6 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
         if (searchBox == null)
             return false;
 
-        // Check if the visual is the search box or one of its visual ancestors
         var currentVisual = visual;
         while (currentVisual != null)
         {
@@ -103,7 +122,6 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
     private void SongSelectView_AttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         Focus();
-        Dispatcher.UIThread.Post(UpdateGridColumns, DispatcherPriority.Loaded);
 
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel == null)
@@ -113,7 +131,6 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
         if (searchTextBox == null)
             throw new Exception("Cannot find textbox in code behind");
 
-        // Add pointer pressed handler
         _pointerPressedHandler = Observable.FromEventPattern<PointerPressedEventArgs>(
                 h => topLevel.PointerPressed += h,
                 h => topLevel.PointerPressed -= h
@@ -126,7 +143,7 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
                 if (searchTextBox.IsFocused && !IsPartOfSearchBox(clickedElement, searchTextBox))
                 {
                     Focus();
-                    x.EventArgs.Handled = true; // Indicate we handled the press here
+                    x.EventArgs.Handled = true;
                 }
             });
     }

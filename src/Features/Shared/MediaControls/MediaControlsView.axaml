@@ -239,7 +239,8 @@
                     </Border>
 
                     <!-- ListBox for Loop Sections -->
-                    <ListBox ItemsSource="{Binding LoopingManager.LoopSections}"
+                    <ListBox x:Name="LoopSectionsListBox"
+                            ItemsSource="{Binding LoopingManager.LoopSections}"
                             SelectedItems="{Binding LoopingManager.SelectedLoopSections}"
                             SelectionMode="{Binding LoopingManager.CurrentLoopSectionSelectionMode}"
                             Background="{DynamicResource DeepBackground}"
@@ -250,7 +251,9 @@
 
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="models:LoopSection">
-                                <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="28">
+                                <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="28"
+                                      Background="Transparent"
+                                      PointerPressed="OnLoopSectionItemPointerPressed">
                                     <CheckBox Grid.Column="0"
                                             Margin="0,0,5,0"
                                             IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"

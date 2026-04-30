@@ -1,5 +1,9 @@
 using Avalonia.Input;
 using Avalonia.ReactiveUI;
+using Avalonia.VisualTree;
+using ReactiveUI;
+using Rehearse.Models;
+using System.Reactive.Disposables;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
@@ -8,6 +12,21 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
     public MediaControlsView()
     {
         InitializeComponent();
+
+        this.WhenActivated(d =>
+        {
+            if (ViewModel == null) return;
+            ViewModel.AutoTrackSelectionWrapper = action =>
+            {
+                var sv = this.FindControl<ListBox>("LoopSectionsListBox")
+                    ?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+                if (sv == null) { action(); return; }
+                var saved = sv.Offset;
+                action();
+                sv.Offset = saved;
+            };
+            Disposable.Create(() => ViewModel.AutoTrackSelectionWrapper = null).DisposeWith(d);
+        });
     }
 
     private void OnPlaybackRateWheelChanged(object? sender, PointerWheelEventArgs e)
@@ -77,6 +96,20 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
             case < 0:
                 await viewModel.AdjustActiveLoopEndTime(-.05);
                 break;
+        }
+    }
+
+    private void OnLoopSectionItemPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not MediaControlsViewModel viewModel)
+            return;
+        if (sender is not Control { DataContext: LoopSection section })
+            return;
+
+        if (!viewModel.LoopingManager.MultiLoopSectionModeActive
+            && viewModel.LoopingManager.SelectedLoopSections.Contains(section))
+        {
+            viewModel.SeekToLoopSection(section);
         }
     }
 

@@ -13,7 +13,7 @@
         x:DataType="mainWindow:MainWindowViewModel"
         Icon="/src/Assets/main-logo.ico"
         Height="820"
-        Width="950"
+        Width="980"
         MinHeight="500"
         MinWidth="980"
         ExtendClientAreaToDecorationsHint="True"

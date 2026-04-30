@@ -64,6 +64,8 @@ public class MediaControlsViewModel : ViewModelBase
     private bool _isProgrammaticSelectionChange;
     private bool _syncingVolume;
 
+    public Action<Action>? AutoTrackSelectionWrapper { get; set; }
+
     private static double VolumeToSlider(double vol) => Math.Pow(Math.Max(vol, 0) / 100.0, 0.5) * 100.0;
     private static double SliderToVolume(double pos)
     {
@@ -200,32 +202,40 @@ public class MediaControlsViewModel : ViewModelBase
 
         // Looping time check - Make selected loop section UI track the video's time (when looping not active)
         this.WhenAnyValue(x => x.CurrentTime)
-            .Where(_ => !LoopingManager.LoopingActive
-                        && LoopingManager.SelectedLoopSections.Count == 1
-                        && LoopingManager.LoopingEndTime != null)
-            .Where(time => time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)
+            .Where(_ => !LoopingManager.LoopingActive && !LoopingManager.MultiLoopSectionModeActive)
+            .Where(time => LoopingManager.SelectedLoopSections.Count == 0
+                           || (LoopingManager.LoopingEndTime != null
+                               && (time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)))
             .Throttle(TimeSpan.FromMilliseconds(50), RxApp.MainThreadScheduler)
             .Subscribe(time =>
             {
                 var sections = LoopingManager.LoopSections;
-
-                var count = sections.Count;
-                if (count == 0)
+                if (sections.Count == 0)
                     return;
 
-                var currentSection = LoopingManager.SelectedLoopSections[0];
-                var startIdx = sections.IndexOf(currentSection);
-
-                for (int i = 1; i < count; i++)
+                foreach (var candidate in sections)
                 {
-                    // Calculate index wrapping around the end of the list
-                    int idx = (startIdx + i) % count;
-                    var candidate = sections[idx];
-
                     if (time >= candidate.StartTime && time <= candidate.EndTime)
                     {
-                        SetSelectedLoopSection(candidate);
-                        return; // Exit immediately once found
+                        if (AutoTrackSelectionWrapper != null)
+                            AutoTrackSelectionWrapper(() => SetSelectedLoopSection(candidate));
+                        else
+                            SetSelectedLoopSection(candidate);
+                        return;
+                    }
+                }
+
+                // No section covers the current time — clear selection
+                if (LoopingManager.SelectedLoopSections.Count > 0)
+                {
+                    _isProgrammaticSelectionChange = true;
+                    try
+                    {
+                        LoopingManager.SelectedLoopSections.Clear();
+                    }
+                    finally
+                    {
+                        _isProgrammaticSelectionChange = false;
                     }
                 }
             })
@@ -246,16 +256,9 @@ public class MediaControlsViewModel : ViewModelBase
                 return collectionChanges.StartWith(sections.ToList());
             })
             .Switch()
-            .Where(_ => !_isProgrammaticSelectionChange) // Ignore playback tracker updates
-            .Where(sections => sections.Count == 1) // Only seek if exactly 1 section is selected
-            .Subscribe(sections =>
-            {
-                var section = sections[0];
-                if (section.StartTime.HasValue)
-                {
-                    _player.SeekTo(section.StartTime.Value);
-                }
-            })
+            .Where(_ => !_isProgrammaticSelectionChange)
+            .Where(sections => sections.Count == 1)
+            .Subscribe(sections => SeekToLoopSection(sections[0]))
             .DisposeWith(Disposables);
 
         SetUpHotkeys(hotkeyService);
@@ -329,6 +332,12 @@ public class MediaControlsViewModel : ViewModelBase
             // Notify parent to save
             await _onSaveRequired();
         }
+    }
+
+    public void SeekToLoopSection(LoopSection section)
+    {
+        if (section.StartTime.HasValue)
+            _player.SeekTo(section.StartTime.Value);
     }
 
     private async Task RestartLoopAsync()
