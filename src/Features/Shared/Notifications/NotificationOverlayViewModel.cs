@@ -33,7 +33,8 @@ public class NotificationOverlayViewModel : ViewModelBase
                         {
                             _notifications.Remove(vm);
                         }
-                    });
+                    })
+                    .DisposeWith(Disposables);
             })
             .DisposeWith(Disposables);
     }

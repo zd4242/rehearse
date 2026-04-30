@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Windows.Input;
 using DynamicData;
@@ -70,7 +71,8 @@ public class BulkTagEditModalViewModel : ViewModelBase
                         var song = _allSongs.First(s => s.Id == songVm.SongId);
                         OnSongCheckedChange(song, SelectedTag, isChecked);
                     }
-                });
+                })
+                .DisposeWith(Disposables);
         }
 
         this.WhenAnyValue(x => x.SelectedTag)

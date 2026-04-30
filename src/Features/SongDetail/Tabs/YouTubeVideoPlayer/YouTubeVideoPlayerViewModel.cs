@@ -159,20 +159,26 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
             })
             .DisposeWith(Disposables);
 
+        // Scoped disposable for controller subscriptions — replaced each time the controller changes.
+        var controllerSubs = new SerialDisposable().DisposeWith(Disposables);
+
         // Sync base class properties with controller
         this.WhenAnyValue(x => x.YoutubePlayerController)
             .Where(c => c != null)
             .Subscribe(controller =>
             {
+                var d = new CompositeDisposable();
+                controllerSubs.Disposable = d;
+
                 // Sync Time
                 controller.WhenAnyValue(x => x.CurrentTime)
                     .Subscribe(t => InternalCurrentTime = TimeSpan.FromSeconds(t))
-                    .DisposeWith(Disposables);
+                    .DisposeWith(d);
 
                 // Sync Duration
                 controller.WhenAnyValue(x => x.Duration)
-                    .Subscribe(d => InternalDuration = TimeSpan.FromSeconds(d))
-                    .DisposeWith(Disposables);
+                    .Subscribe(dur => InternalDuration = TimeSpan.FromSeconds(dur))
+                    .DisposeWith(d);
 
                 // Sync Playback Status (IsPlaying)
                 controller.WhenAnyValue(x => x.PlayerState)
@@ -181,17 +187,17 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
                         InternalIsPlaying = s == "Playing";
                         InternalStatusText = s ?? "Unknown";
                     })
-                    .DisposeWith(Disposables);
+                    .DisposeWith(d);
 
                 // Sync Ready
                 controller.WhenAnyValue(x => x.IsPlayerReady)
                     .Subscribe(r => InternalIsReady = r)
-                    .DisposeWith(Disposables);
+                    .DisposeWith(d);
 
                 // Sync Rate
                 controller.WhenAnyValue(x => x.PlaybackRate)
                     .Subscribe(r => InternalPlaybackRate = r)
-                    .DisposeWith(Disposables);
+                    .DisposeWith(d);
 
                 // When the player is ready, push the C#-side volume to it.
                 // volumeInitialized blocks the sync until after SetVolume runs so the browser's
@@ -207,7 +213,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
                         controller?.SetVolume(InternalVolume);
                         volumeInitialized = true;
                     })
-                    .DisposeWith(Disposables);
+                    .DisposeWith(d);
 
                 // Sync native player volume changes (e.g. YT controls) back to InternalVolume.
                 // The cooldown filter discards stale poll values that arrive before the YT player
@@ -219,7 +225,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
                     .DistinctUntilChanged()
                     .ObserveOn(RxApp.MainThreadScheduler)
                     .Subscribe(vol => InternalVolume = vol)
-                    .DisposeWith(Disposables);
+                    .DisposeWith(d);
             })
             .DisposeWith(Disposables);
     }

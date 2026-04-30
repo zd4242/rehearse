@@ -25,6 +25,7 @@ public class MainWindowViewModel : ViewModelBase
     private readonly ILoggingService _loggingService;
 
     private SongDetailViewModel? _songDetailViewModel;
+    private readonly SerialDisposable _loadSongWaiter = new();
 
     public MainWindowViewModel(
         Func<SongSelectViewModel> songSelectViewModelFactory,
@@ -39,6 +40,8 @@ public class MainWindowViewModel : ViewModelBase
         
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;
+
+        _loadSongWaiter.DisposeWith(Disposables);
 
         Observable.Start(LoadSongDetailViewModel, RxApp.TaskpoolScheduler);
 
@@ -81,10 +84,13 @@ public class MainWindowViewModel : ViewModelBase
     {
         if (!SongDetailViewModelLoaded)
         {
-            await this.WhenAnyValue(vm => vm.SongDetailViewModelLoaded)
+            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _loadSongWaiter.Disposable = this.WhenAnyValue(vm => vm.SongDetailViewModelLoaded)
                 .ObserveOn(RxApp.TaskpoolScheduler)
                 .Where(x => x)
-                .FirstAsync();
+                .Subscribe(_ => tcs.TrySetResult(true));
+            await tcs.Task;
+            _loadSongWaiter.Disposable = Disposable.Empty;
         }
 
         _songDetailViewModel?.LoadSong(song);
