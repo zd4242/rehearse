@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Rehearse.Enums;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 
@@ -40,8 +41,9 @@ public class BackupService : IBackupService
             var backupFileName = $"{_backupFilePrefix}{timestamp}{_backupFileExtension}";
             var backupPath = Path.Combine(_backupDirectory, backupFileName);
 
+            var data = new SongData { Songs = [.. songs] };
             using var stream = File.Create(backupPath);
-            await JsonSerializer.SerializeAsync(stream, songs, _jsonOptions);
+            await JsonSerializer.SerializeAsync(stream, data, _jsonOptions);
 
             _loggingService.Information($"Created backup: {backupFileName}");
             
@@ -67,9 +69,16 @@ public class BackupService : IBackupService
                 return null;
             }
 
-            using var stream = File.OpenRead(backupPath);
-            var songs = await JsonSerializer.DeserializeAsync<IEnumerable<Song>>(stream, _jsonOptions);
-            
+            await using var stream = File.OpenRead(backupPath);
+            using var doc = await JsonDocument.ParseAsync(stream);
+            stream.Position = 0;
+
+            IEnumerable<Song>? songs = DetermineVersion(doc) switch
+            {
+                SongVersion.V2 => (await JsonSerializer.DeserializeAsync<SongData>(stream, _jsonOptions))?.Songs,
+                _              => await JsonSerializer.DeserializeAsync<IEnumerable<Song>>(stream, _jsonOptions)
+            };
+
             _loggingService.Information($"Restored from backup: {backupFileName}");
             return songs;
         }
@@ -101,6 +110,19 @@ public class BackupService : IBackupService
         }
 
         return Task.FromResult(backups);
+    }
+
+    private static SongVersion DetermineVersion(JsonDocument doc)
+    {
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty(nameof(SongData.Version), out var versionProp)
+            && versionProp.TryGetInt32(out var versionInt)
+            && Enum.IsDefined(typeof(SongVersion), versionInt))
+        {
+            return (SongVersion)versionInt;
+        }
+
+        return SongVersion.V1;
     }
 
     public async Task DeleteOldBackupsAsync(int keepCount = 10)
