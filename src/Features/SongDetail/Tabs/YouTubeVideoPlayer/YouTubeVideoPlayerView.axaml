@@ -83,23 +83,21 @@
                 Margin="10,4,10,10"
                 BoxShadow="0 -2 16 2 #28000000"
                 Padding="15,12">
-            <StackPanel Orientation="Horizontal" 
-                        HorizontalAlignment="Center" 
-                        VerticalAlignment="Stretch"
-                        Spacing="25">
+            <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Stretch">
 
                 <!-- Shared Media Controls -->
-                <shared:MediaControlsView DataContext="{Binding MediaControlsViewModel}"
+                <shared:MediaControlsView Grid.Column="0"
+                                          DataContext="{Binding MediaControlsViewModel}"
                                           Margin="0"/>
 
-
-                <Border Classes="vertical-separator" />
+                <Border Grid.Column="1" Classes="vertical-separator" />
 
                 <!--  Download Button -->
-                <Button Command="{Binding RequestDownloadCommand}" 
+                <Button Grid.Column="2"
+                        Command="{Binding RequestDownloadCommand}"
                         Classes="HoverButton"
                         VerticalAlignment="Center"
-                        Margin="0,0,5,0"
+                        Margin="10,0"
                         Padding="10,5">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <PathIcon Data="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z" Width="14" Height="14"/>
@@ -107,7 +105,7 @@
                     </StackPanel>
                 </Button>
 
-            </StackPanel>
+            </Grid>
         </Border>
 
     </Grid>

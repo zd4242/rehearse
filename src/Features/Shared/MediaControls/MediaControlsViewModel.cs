@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Avalonia.Threading;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
@@ -43,6 +44,10 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsMuted { get; }
     [ObservableAsProperty] public string? StatusText { get; }
     [ObservableAsProperty] public bool AreControlsEnabled { get; }
+
+    // --- Intro tick signals (bound to VideoTimelineControl for glow animation) ---
+    [Reactive] public int TickFiredCount { get; private set; }
+    [Reactive] public bool IsLastTickFired { get; private set; }
 
     // --- Commands ---
     public ReactiveCommand<Unit, Unit> PlayPauseCommand { get; }
@@ -356,7 +361,19 @@ public class MediaControlsViewModel : ViewModelBase
         if (LoopingManager.PlayLoopIntroTicks && LoopingManager.NumLoopIntroTicks > 0)
         {
             _player.Pause();
-            await _audioPlaybackService.PlayMetronomeTicksAsync(LoopingManager.NumLoopIntroTicks, 700);
+            await _audioPlaybackService.PlayMetronomeTicksAsync(
+                LoopingManager.NumLoopIntroTicks, 700,
+                onTickFired: (i, total) => Dispatcher.UIThread.Post(() =>
+                {
+                    IsLastTickFired = i == total - 1;
+                    TickFiredCount++;
+                }));
+            // Downbeat flash — fires exactly when video resumes
+            Dispatcher.UIThread.Post(() =>
+            {
+                IsLastTickFired = true;
+                TickFiredCount++;
+            });
             _player.Play();
         }
 
@@ -493,6 +510,8 @@ public class MediaControlsViewModel : ViewModelBase
             _isProgrammaticSelectionChange = false;
         }
     }
+
+    public void Seek(TimeSpan time) => _player.SeekTo(time);
 
     public void AdjustPlaybackRate(double delta)
     {

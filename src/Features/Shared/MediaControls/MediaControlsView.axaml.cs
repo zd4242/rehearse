@@ -17,6 +17,10 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
     {
         InitializeComponent();
 
+        var timeline = this.FindControl<VideoTimelineControl>("Timeline")!;
+        timeline.SeekRequested += (_, time) => ViewModel?.Seek(time);
+        timeline.LoopSectionClicked += (_, section) => ViewModel?.SeekToLoopSection(section);
+
         this.WhenActivated(d =>
         {
             bool initialized = false;

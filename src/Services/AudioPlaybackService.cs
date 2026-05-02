@@ -1,3 +1,4 @@
+using System.IO;
 using NAudio.Wave;
 using Rehearse.Services.Contracts;
 
@@ -6,10 +7,16 @@ namespace Rehearse.Services;
 public class AudioPlaybackService : IAudioPlaybackService, IDisposable
 {
     private readonly ILoggingService _loggingService;
-    private WaveOutEvent? _waveOutDevice;
-    private AudioFileReader? _audioFileReader;
+
+    private WaveOutEvent? _waveOutNormal;
+    private WaveOutEvent? _waveOutHigh;
+    private MemoryStream? _normalStream;
+    private MemoryStream? _highStream;
+    private RawSourceWaveStream? _normalTickStream;
+    private RawSourceWaveStream? _highTickStream;
 
     private const string _metronomeTickPath = @"src\Assets\Perc_Teeth_hi.wav";
+    private const float _pitchFactor = 1.3f;
 
     private float _volume = .2f;
     public float Volume
@@ -18,10 +25,8 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
         set
         {
             _volume = Math.Clamp(value, 0.0f, 1.0f);
-            if (_audioFileReader != null)
-            {
-                _audioFileReader.Volume = _volume;
-            }
+            if (_waveOutNormal != null) _waveOutNormal.Volume = _volume;
+            if (_waveOutHigh != null)   _waveOutHigh.Volume   = _volume;
         }
     }
 
@@ -31,51 +36,97 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
 
         try
         {
-            _audioFileReader = new AudioFileReader(_metronomeTickPath)
-            {
-                Volume = _volume
-            };
+            using var reader = new AudioFileReader(_metronomeTickPath);
+            var sampleRate = reader.WaveFormat.SampleRate;
+            var channels   = reader.WaveFormat.Channels;
 
-            _waveOutDevice = new WaveOutEvent();
-            _waveOutDevice.Init(_audioFileReader);
+            var sampleCount = (int)(reader.Length / sizeof(float));
+            var samples     = new float[sampleCount];
+            var read        = reader.Read(samples, 0, sampleCount);
+
+            var pcmBytes = new byte[read * sizeof(float)];
+            Buffer.BlockCopy(samples, 0, pcmBytes, 0, pcmBytes.Length);
+
+            var normalFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channels);
+            var highFormat   = WaveFormat.CreateIeeeFloatWaveFormat((int)(sampleRate * _pitchFactor), channels);
+
+            _normalStream     = new MemoryStream(pcmBytes, writable: false);
+            _highStream       = new MemoryStream(pcmBytes, writable: false);
+            _normalTickStream = new RawSourceWaveStream(_normalStream, normalFormat);
+            _highTickStream   = new RawSourceWaveStream(_highStream,   highFormat);
+
+            _waveOutNormal = new WaveOutEvent();
+            _waveOutNormal.Init(_normalTickStream);
+            _waveOutNormal.Volume = _volume;
+
+            _waveOutHigh = new WaveOutEvent();
+            _waveOutHigh.Init(_highTickStream);
+            _waveOutHigh.Volume = _volume;
         }
         catch (Exception ex)
         {
             _loggingService.Error($"Error initializing NAudio: {ex.Message}");
-            _waveOutDevice?.Dispose();
-            _audioFileReader?.Dispose();
-            _waveOutDevice = null;
-            _audioFileReader = null;
+            DisposeAudio();
         }
     }
 
     public void Dispose()
     {
-        _waveOutDevice?.Stop();
-        _audioFileReader?.Dispose();
-        _audioFileReader = null;
-        _waveOutDevice?.Dispose();
-        _waveOutDevice = null;
+        DisposeAudio();
         _loggingService.Information("AudioPlaybackService Disposed.");
         GC.SuppressFinalize(this);
     }
 
-    public async Task PlayMetronomeTicksAsync(int tickCount, int msDelayAfterTick)
+    private void DisposeAudio()
     {
-        if (_waveOutDevice != null && _audioFileReader != null)
-        {
-            for (var i = 0; i < tickCount; i++)
-            {
-                _waveOutDevice.Stop();
-                _audioFileReader.Position = 0;
-                _waveOutDevice.Play();
+        _waveOutNormal?.Stop();
+        _waveOutNormal?.Dispose();
+        _waveOutNormal = null;
 
-                await Task.Delay(msDelayAfterTick);
-            }
+        _waveOutHigh?.Stop();
+        _waveOutHigh?.Dispose();
+        _waveOutHigh = null;
+
+        _normalTickStream?.Dispose();
+        _normalTickStream = null;
+        _highTickStream?.Dispose();
+        _highTickStream = null;
+
+        _normalStream?.Dispose();
+        _normalStream = null;
+        _highStream?.Dispose();
+        _highStream = null;
+    }
+
+    public async Task PlayMetronomeTicksAsync(int tickCount, int msDelayAfterTick, Action<int, int>? onTickFired = null)
+    {
+        if (_waveOutNormal == null || _waveOutHigh == null)
+        {
+            _loggingService.Warning("Audio playback is not initialized. Cannot play tick.");
+            return;
+        }
+
+        for (var i = 0; i < tickCount; i++)
+        {
+            onTickFired?.Invoke(i, tickCount);
+            PlayTick(isHighPitch: i == tickCount - 1);
+            await Task.Delay(msDelayAfterTick);
+        }
+    }
+
+    private void PlayTick(bool isHighPitch)
+    {
+        if (isHighPitch)
+        {
+            _waveOutHigh!.Stop();
+            _highTickStream!.Position = 0;
+            _waveOutHigh.Play();
         }
         else
         {
-            _loggingService.Warning("Audio playback is not initialized. Cannot play tick.");
+            _waveOutNormal!.Stop();
+            _normalTickStream!.Position = 0;
+            _waveOutNormal.Play();
         }
     }
 }
