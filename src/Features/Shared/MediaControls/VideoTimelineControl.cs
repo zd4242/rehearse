@@ -93,6 +93,8 @@ public class VideoTimelineControl : Control
     // --- State ---
     private bool _isScrubbing;
     private double _displayFraction;
+    private double? _previewFraction;
+    private DispatcherTimer? _previewClearTimer;
     private readonly List<(Rect Bounds, LoopSection Section)> _sectionBodyHits = [];
 
     // --- Collection subscriptions ---
@@ -139,6 +141,8 @@ public class VideoTimelineControl : Control
             _selectedCollection = change.NewValue as INotifyCollectionChanged;
             if (_selectedCollection != null)
                 _selectedCollection.CollectionChanged += OnInvalidatingCollectionChange;
+            _previewFraction = null;
+            _previewClearTimer?.Stop();
         }
         else if (change.Property == TickFiredCountProperty)
         {
@@ -215,7 +219,30 @@ public class VideoTimelineControl : Control
     }
 
     private void OnInvalidatingCollectionChange(object? sender, NotifyCollectionChangedEventArgs e)
-        => InvalidateVisual();
+    {
+        _previewFraction = null;
+        _previewClearTimer?.Stop();
+        InvalidateVisual();
+    }
+
+    private void ResetPreviewClearTimer()
+    {
+        _previewClearTimer ??= new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(500)
+        };
+        _previewClearTimer.Tick -= OnPreviewClearTimerTick;
+        _previewClearTimer.Tick += OnPreviewClearTimerTick;
+        _previewClearTimer.Stop();
+        _previewClearTimer.Start();
+    }
+
+    private void OnPreviewClearTimerTick(object? sender, EventArgs e)
+    {
+        _previewClearTimer!.Stop();
+        _previewFraction = null;
+        InvalidateVisual();
+    }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -224,6 +251,7 @@ public class VideoTimelineControl : Control
         if (_selectedCollection != null)
             _selectedCollection.CollectionChanged -= OnInvalidatingCollectionChange;
         _glowTimer?.Stop();
+        _previewClearTimer?.Stop();
     }
 
     // --- Rendering ---
@@ -249,8 +277,21 @@ public class VideoTimelineControl : Control
         var activeMarkerTop    = trackY - (MarkerOverhang + 3.0);
         var activeMarkerHeight = TrackHeight + (MarkerOverhang + 3.0) * 2;
 
-        var sections     = LoopSections?.ToList() ?? [];
-        var selectedList = (SelectedLoopSections ?? []).ToList();
+        var sections = LoopSections?.ToList() ?? [];
+        List<LoopSection> selectedList;
+        if (_previewFraction.HasValue && dur > 0)
+        {
+            var previewTime = TimeSpan.FromSeconds(_previewFraction.Value * dur);
+            selectedList = sections
+                .Where(s => s.StartTime.HasValue && s.EndTime.HasValue
+                            && previewTime >= s.StartTime.Value
+                            && previewTime <= s.EndTime.Value)
+                .ToList();
+        }
+        else
+        {
+            selectedList = (SelectedLoopSections ?? []).ToList();
+        }
         var selectedSet  = selectedList.ToHashSet();
         bool isMultiSelect = selectedList.Count > 1;
         bool anyActive     = selectedList.Count > 0;
@@ -286,7 +327,7 @@ public class VideoTimelineControl : Control
             TrackHeight / 2, TrackHeight / 2);
 
         // --- Section fills ---
-        byte inactiveFillAlpha = anyActive ? (byte)40 : (byte)100;
+        byte inactiveFillAlpha = anyActive ? (byte)90 : (byte)160;
 
         for (int i = 0; i < sections.Count; i++)
         {
@@ -335,42 +376,47 @@ public class VideoTimelineControl : Control
         }
 
         // --- Section boundary markers ---
-        byte inactiveMarkerAlpha = anyActive ? (byte)90 : (byte)165;
+        byte inactiveMarkerAlpha = anyActive ? (byte)110 : (byte)180;
 
+        // First pass: inactive markers and hit rects
         for (int i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
             if (dur <= 0 || !section.StartTime.HasValue || !section.EndTime.HasValue) continue;
 
-            bool isSelected = selectedSet.Contains(section);
-            var baseColor   = SectionPalette[i % SectionPalette.Length];
+            var baseColor = SectionPalette[i % SectionPalette.Length];
             var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
             var xEnd   = tx + TimeToX(section.EndTime.Value,   tw, dur);
 
-            if (!isSelected && IsEncapsulated(section))
-            {
-                // Encapsulated inactive section — hidden entirely, but still hit-testable
-            }
-            else if (isMultiSelect && isSelected)
-            {
-                // Selected markers replaced by merged boundary markers below
-            }
-            else
-            {
-                byte markerAlpha = isSelected ? (byte)230 : inactiveMarkerAlpha;
-                double markerW   = isSelected ? 4.0 : MarkerWidth;
-                double mTop      = isSelected ? activeMarkerTop    : markerTop;
-                double mHeight   = isSelected ? activeMarkerHeight : markerHeight;
-                DrawMarker(ctx, xStart, mTop, mHeight, trackCY, Color.FromArgb(markerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true,  widthOverride: markerW);
-                DrawMarker(ctx, xEnd,   mTop, mHeight, trackCY, Color.FromArgb(markerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: markerW);
-            }
-
             _sectionBodyHits.Add((new Rect(xStart, trackY - 2, xEnd - xStart, TrackHeight + 4), section));
+
+            bool isSelected = selectedSet.Contains(section);
+            if (isSelected || IsEncapsulated(section)) continue;
+
+            DrawMarker(ctx, xStart, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true);
+            DrawMarker(ctx, xEnd,   markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false);
+        }
+
+        // Second pass: active marker(s) drawn last at full opacity so nothing bleeds through
+        if (!isMultiSelect && selectedList.Count == 1)
+        {
+            var section = selectedList[0];
+            var idx = sections.IndexOf(section);
+            if (idx >= 0 && section.StartTime.HasValue && section.EndTime.HasValue)
+            {
+                var baseColor = SectionPalette[idx % SectionPalette.Length];
+                var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
+                var xEnd   = tx + TimeToX(section.EndTime.Value,   tw, dur);
+                DrawMarker(ctx, xStart, activeMarkerTop, activeMarkerHeight, trackCY,
+                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true, widthOverride: 4.0);
+                DrawMarker(ctx, xEnd,   activeMarkerTop, activeMarkerHeight, trackCY,
+                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: 4.0);
+            }
         }
 
         if (isMultiSelect && hasMergedSpan)
         {
-            var multiSelectFull = Color.FromArgb(230, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B);
+            var multiSelectFull = Color.FromArgb(255, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B);
             DrawMarker(ctx, tx + TimeToX(mergedStart, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: true,  widthOverride: 3.5);
             DrawMarker(ctx, tx + TimeToX(mergedEnd,   tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: false, widthOverride: 3.5);
         }
@@ -440,6 +486,7 @@ public class VideoTimelineControl : Control
     private static void DrawSectionFill(DrawingContext ctx, LoopSection section, int index,
         double w, double dur, double trackY, byte alpha, double vertOverflow = 0, double xOffset = 0)
     {
+        const double FillInset = 0.5;
         var baseColor = SectionPalette[index % SectionPalette.Length];
         var xStart = xOffset + TimeToX(section.StartTime!.Value, w, dur);
         var xEnd   = xOffset + TimeToX(section.EndTime!.Value,   w, dur);
@@ -447,7 +494,7 @@ public class VideoTimelineControl : Control
         ctx.DrawRectangle(
             new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B)),
             null,
-            new Rect(xStart, trackY - vertOverflow, xEnd - xStart, TrackHeight + vertOverflow * 2));
+            new Rect(xStart + FillInset, trackY - vertOverflow, Math.Max(0, xEnd - xStart - FillInset * 2), TrackHeight + vertOverflow * 2));
     }
 
     private static void DrawMarker(DrawingContext ctx, double x, double top, 
@@ -480,7 +527,8 @@ public class VideoTimelineControl : Control
                 sgc.EndFigure(isClosed: true);
             }
         }
-        ctx.DrawGeometry(brush, null, geometry);
+        var stroke = new Pen(new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)), 0.5);
+        ctx.DrawGeometry(brush, stroke, geometry);
     }
 
     private static string FormatTime(TimeSpan t) =>
@@ -503,6 +551,8 @@ public class VideoTimelineControl : Control
         if (!_isScrubbing) return;
         var tw = Bounds.Width - TrackPadX * 2;
         _displayFraction = Math.Clamp((e.GetPosition(this).X - TrackPadX) / tw, 0, 1);
+        _previewFraction = _displayFraction;
+        ResetPreviewClearTimer();
         InvalidateVisual();
     }
 
@@ -528,6 +578,8 @@ public class VideoTimelineControl : Control
         var tw = Bounds.Width - TrackPadX * 2;
         _isScrubbing     = true;
         _displayFraction = Math.Clamp((pos.X - TrackPadX) / tw, 0, 1);
+        _previewFraction = _displayFraction;
+        ResetPreviewClearTimer();
         e.Pointer.Capture(this);
         InvalidateVisual();
     }
@@ -544,6 +596,7 @@ public class VideoTimelineControl : Control
         _displayFraction = dur > 0 ? time.TotalSeconds / dur : 0;
         e.Pointer.Capture(null);
         SeekRequested?.Invoke(this, time);
+        ResetPreviewClearTimer();
         InvalidateVisual();
     }
 }

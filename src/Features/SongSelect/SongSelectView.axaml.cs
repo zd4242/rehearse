@@ -1,10 +1,8 @@
-using System.Diagnostics;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.ReactiveUI;
 using Avalonia.VisualTree;
 using ReactiveUI;
@@ -28,12 +26,7 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
     public int ColumnCount
     {
         get => _columnCount;
-        private set
-        {
-            if (value != _columnCount)
-                Debug.WriteLine($"[SongSelect] ColumnCount: {_columnCount} -> {value}");
-            SetAndRaise(ColumnCountProperty, ref _columnCount, value);
-        }
+        private set => SetAndRaise(ColumnCountProperty, ref _columnCount, value);
     }
 
     public SongSelectView()
@@ -76,32 +69,6 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
         });
     }
 
-    protected override Size MeasureOverride(Size availableSize)
-    {
-        Debug.WriteLine($"[SongSelect] MeasureOverride: availableSize={availableSize.Width:F1}x{availableSize.Height:F1}, ColumnCount={_columnCount}");
-        if (availableSize.Width > 0 && !double.IsInfinity(availableSize.Width))
-        {
-            const int targetWidth = 230;
-            ColumnCount = Math.Max(1, (int)(availableSize.Width / targetWidth));
-        }
-        var result = base.MeasureOverride(availableSize);
-        Debug.WriteLine($"[SongSelect] MeasureOverride done: desired={result.Width:F1}x{result.Height:F1}");
-        return result;
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        Debug.WriteLine($"[SongSelect] ArrangeOverride: finalSize={finalSize.Width:F1}x{finalSize.Height:F1}, ColumnCount={_columnCount}");
-        if (finalSize.Width > 0)
-        {
-            const int targetWidth = 230;
-            ColumnCount = Math.Max(1, (int)(finalSize.Width / targetWidth));
-        }
-        var result = base.ArrangeOverride(finalSize);
-        Debug.WriteLine($"[SongSelect] ArrangeOverride done: result={result.Width:F1}x{result.Height:F1}");
-        return result;
-    }
-
     private static bool IsPartOfSearchBox(Visual visual, TextBox? searchBox)
     {
         if (searchBox == null)
@@ -117,6 +84,17 @@ public partial class SongSelectView : ReactiveUserControl<SongSelectViewModel>
         }
 
         return false;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == BoundsProperty && Bounds.Width > 0)
+        {
+            const int targetWidth = 230;
+            ColumnCount = Math.Max(1, (int)(Bounds.Width / targetWidth));
+        }
     }
 
     private void SongSelectView_AttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)

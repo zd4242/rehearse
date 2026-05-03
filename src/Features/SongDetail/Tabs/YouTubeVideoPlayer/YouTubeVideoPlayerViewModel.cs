@@ -24,7 +24,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
 
-    public const double _defaultVolume = 10;
+    public const double _defaultVolume = 5;
 
     private bool _isInitializing = false;
     private bool _isDisposed = false;
@@ -210,7 +210,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
                     .ObserveOn(RxApp.MainThreadScheduler)
                     .Subscribe(_ =>
                     {
-                        controller?.SetVolume(InternalVolume);
+                        SetVolume(InternalVolume);
                         volumeInitialized = true;
                     })
                     .DisposeWith(d);
