@@ -69,12 +69,11 @@ public class VideoTimelineControl : Control
     public event EventHandler<LoopSection>? LoopSectionClicked;
 
     // --- Layout constants ---
-    private const double TrackHeight  = 10.0;
-    private const double ThumbRadius  = 7.5;
-    private const double MarkerOverhang = 7.0;
-    private const double MarkerWidth  = 2.0;
-    // Horizontal inset: track stays visually padded; glow fills the full control width
-    private const double TrackPadX = 8.0;
+    private const double _trackHeight = 10.0;
+    private const double _thumbRadius = 7.5;
+    private const double _markerOverhang = 7.0;
+    private const double _markerWidth = 2.0;
+    private const double _trackPadX = 8.0; // Horizontal inset: track stays visually padded; glow fills the full control width
 
     // --- Section color palette ---
     private static readonly Color[] SectionPalette =
@@ -86,9 +85,14 @@ public class VideoTimelineControl : Control
         Color.FromArgb(255, 156, 39,  176),
     ];
 
-    private static readonly Color _multiSelectColor  = Color.FromArgb(255, 64, 196, 255);
-    private static readonly Color _playedFillColor   = Color.FromArgb(90, 220, 210, 200);
-    private static readonly Color _glowColor         = Colors.White;
+    private static readonly Color _multiSelectColor = Color.FromArgb(255, 64, 196, 255);
+    private static readonly Color _playedFillColor = Color.FromArgb(90, 220, 210, 200);
+    private static readonly Color _glowColor = Colors.White;
+
+    private const byte _markerAlphaNoActiveSection = 180;
+    private const byte _markerAlphaOtherActiveSection = 110;
+    private const byte _barFillAlphaNoActiveSection = 160;
+    private const byte _barFillAlphaOtherActiveSection = 90;
 
     // --- State ---
     private bool _isScrubbing;
@@ -107,6 +111,9 @@ public class VideoTimelineControl : Control
     private DispatcherTimer? _glowTimer;
     private DateTime _glowPulseStart;
     private const double _glowDurationMs = 150;
+
+    // --- Computed layout ---
+    private double TrackWidth => Bounds.Width - _trackPadX * 2;
 
     static VideoTimelineControl()
     {
@@ -138,9 +145,11 @@ public class VideoTimelineControl : Control
         {
             if (_selectedCollection != null)
                 _selectedCollection.CollectionChanged -= OnInvalidatingCollectionChange;
+
             _selectedCollection = change.NewValue as INotifyCollectionChanged;
             if (_selectedCollection != null)
                 _selectedCollection.CollectionChanged += OnInvalidatingCollectionChange;
+
             _previewFraction = null;
             _previewClearTimer?.Stop();
         }
@@ -154,7 +163,7 @@ public class VideoTimelineControl : Control
 
     private void TriggerGlowPulse()
     {
-        _glowIntensity  = 1.0;
+        _glowIntensity = 1.0;
         _glowPulseStart = DateTime.UtcNow;
 
         _glowTimer ??= new DispatcherTimer(DispatcherPriority.Render)
@@ -265,81 +274,86 @@ public class VideoTimelineControl : Control
         if (w <= 0 || h <= 0) return;
 
         var dur = Duration.TotalSeconds;
-
-        // Track occupies the inner region; glow uses the full control width
-        var tw = w - TrackPadX * 2;
-        var tx = TrackPadX;
-
-        var trackY           = (h - TrackHeight) / 2;
-        var trackCY          = h / 2;
-        var markerTop        = trackY - MarkerOverhang;
-        var markerHeight     = TrackHeight + MarkerOverhang * 2;
-        var activeMarkerTop    = trackY - (MarkerOverhang + 3.0);
-        var activeMarkerHeight = TrackHeight + (MarkerOverhang + 3.0) * 2;
+        var tw = TrackWidth;
+        var tx = _trackPadX;
+        var trackY = (h - _trackHeight) / 2;
+        var trackCY = h / 2;
 
         var sections = LoopSections?.ToList() ?? [];
-        List<LoopSection> selectedList;
-        if (_previewFraction.HasValue && dur > 0)
-        {
-            var previewTime = TimeSpan.FromSeconds(_previewFraction.Value * dur);
-            selectedList = sections
-                .Where(s => s.StartTime.HasValue && s.EndTime.HasValue
-                            && previewTime >= s.StartTime.Value
-                            && previewTime <= s.EndTime.Value)
-                .ToList();
-        }
-        else
-        {
-            selectedList = (SelectedLoopSections ?? []).ToList();
-        }
-        var selectedSet  = selectedList.ToHashSet();
-        bool isMultiSelect = selectedList.Count > 1;
-        bool anyActive     = selectedList.Count > 0;
+        var selectedList = BuildSelectedList(sections, dur);
+        var selectedSet = selectedList.ToHashSet();
+        var mergedSpan = ComputeMergedSpan(selectedList);
 
-        TimeSpan mergedStart = default, mergedEnd = default;
-        bool hasMergedSpan = false;
-        if (isMultiSelect)
-        {
-            var validSel = selectedList.Where(s => s.StartTime.HasValue && s.EndTime.HasValue).ToList();
-            if (validSel.Count > 0)
-            {
-                mergedStart   = validSel.Min(s => s.StartTime!.Value);
-                mergedEnd     = validSel.Max(s => s.EndTime!.Value);
-                hasMergedSpan = true;
-            }
-        }
-
-        bool IsEncapsulated(LoopSection s)
-        {
-            return hasMergedSpan && s.StartTime.HasValue && s.EndTime.HasValue &&
-                   s.StartTime.Value >= mergedStart && s.EndTime.Value <= mergedEnd;
-        }
-
-        // --- Glow (drawn first so the track renders on top) ---
         if (_glowIntensity > 0)
             DrawGlow(ctx, w, trackY, _glowColor);
 
-        // --- Track background ---
         ctx.DrawRectangle(
             new SolidColorBrush(Color.FromRgb(0x40, 0x3C, 0x3A)),
             null,
-            new Rect(tx, trackY, tw, TrackHeight),
-            TrackHeight / 2, TrackHeight / 2);
+            new Rect(tx, trackY, tw, _trackHeight),
+            _trackHeight / 2, _trackHeight / 2);
 
-        // --- Section fills ---
-        byte inactiveFillAlpha = anyActive ? (byte)90 : (byte)160;
+        DrawSectionFills(ctx, sections, selectedList, selectedSet, mergedSpan, tw, dur, trackY, tx);
+
+        if (_displayFraction > 0)
+        {
+            ctx.DrawRectangle(
+                new SolidColorBrush(_playedFillColor),
+                null,
+                new Rect(tx, trackY, Math.Min(tw * _displayFraction, tw), _trackHeight),
+                _trackHeight / 2, _trackHeight / 2);
+        }
+
+        DrawSectionMarkers(ctx, sections, selectedList, selectedSet, mergedSpan, tw, dur, trackY, trackCY, tx);
+
+        DrawPlayhead(ctx, tx, tw, trackCY);
+
+        DrawTimeLabel(ctx, dur, w, h, tx, tw);
+    }
+
+    private List<LoopSection> BuildSelectedList(List<LoopSection> sections, double dur)
+    {
+        if (_previewFraction.HasValue && dur > 0)
+        {
+            var previewTime = TimeSpan.FromSeconds(_previewFraction.Value * dur);
+            return [.. sections.Where(s => s.StartTime.HasValue && s.EndTime.HasValue
+                            && previewTime >= s.StartTime.Value
+                            && previewTime <= s.EndTime.Value)];
+        }
+        return [.. SelectedLoopSections ?? []];
+    }
+
+    private static (TimeSpan Start, TimeSpan End)? ComputeMergedSpan(List<LoopSection> selectedList)
+    {
+        if (selectedList.Count <= 1) return null;
+        var valid = selectedList.Where(s => s.StartTime.HasValue && s.EndTime.HasValue).ToList();
+        if (valid.Count == 0) return null;
+        return (valid.Min(s => s.StartTime!.Value), valid.Max(s => s.EndTime!.Value));
+    }
+
+    private static bool IsEncapsulated(LoopSection s, (TimeSpan Start, TimeSpan End)? mergedSpan) =>
+        mergedSpan.HasValue && s.StartTime.HasValue && s.EndTime.HasValue &&
+        s.StartTime.Value >= mergedSpan.Value.Start && s.EndTime.Value <= mergedSpan.Value.End;
+
+    private static void DrawSectionFills(DrawingContext ctx, List<LoopSection> sections,
+        List<LoopSection> selectedList, HashSet<LoopSection> selectedSet,
+        (TimeSpan Start, TimeSpan End)? mergedSpan, double tw, double dur, double trackY, double tx)
+    {
+        bool isMultiSelect = selectedList.Count > 1;
+        bool anyActive = selectedList.Count > 0;
+        byte inactiveFillAlpha = anyActive ? _barFillAlphaOtherActiveSection : _barFillAlphaNoActiveSection;
 
         for (int i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
             if (dur <= 0 || !section.StartTime.HasValue || !section.EndTime.HasValue) continue;
             if (selectedSet.Contains(section)) continue;
-            if (IsEncapsulated(section)) continue;
+            if (IsEncapsulated(section, mergedSpan)) continue;
 
             DrawSectionFill(ctx, section, i, tw, dur, trackY, alpha: inactiveFillAlpha, xOffset: tx);
         }
 
-        if (isMultiSelect && hasMergedSpan)
+        if (isMultiSelect && mergedSpan.HasValue)
         {
             for (int i = 0; i < sections.Count; i++)
             {
@@ -349,13 +363,13 @@ public class VideoTimelineControl : Control
                 DrawSectionFill(ctx, section, i, tw, dur, trackY, alpha: 80, xOffset: tx);
             }
 
-            var xMs = tx + TimeToX(mergedStart, tw, dur);
-            var xMe = tx + TimeToX(mergedEnd,   tw, dur);
+            var xMs = tx + TimeToX(mergedSpan.Value.Start, tw, dur);
+            var xMe = tx + TimeToX(mergedSpan.Value.End, tw, dur);
             if (xMe < xMs + 1) xMe = xMs + 1;
             ctx.DrawRectangle(
                 new SolidColorBrush(Color.FromArgb(210, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B)),
                 null,
-                new Rect(xMs, trackY - 2.0, xMe - xMs, TrackHeight + 4.0));
+                new Rect(xMs, trackY - 2.0, xMe - xMs, _trackHeight + 4.0));
         }
         else if (selectedList.Count == 1)
         {
@@ -364,19 +378,20 @@ public class VideoTimelineControl : Control
                 DrawSectionFill(ctx, section, sections.IndexOf(section), tw, dur, trackY,
                     alpha: 215, vertOverflow: 2.0, xOffset: tx);
         }
+    }
 
-        // --- Played fill ---
-        if (_displayFraction > 0)
-        {
-            ctx.DrawRectangle(
-                new SolidColorBrush(_playedFillColor),
-                null,
-                new Rect(tx, trackY, Math.Min(tw * _displayFraction, tw), TrackHeight),
-                TrackHeight / 2, TrackHeight / 2);
-        }
-
-        // --- Section boundary markers ---
-        byte inactiveMarkerAlpha = anyActive ? (byte)110 : (byte)180;
+    private void DrawSectionMarkers(DrawingContext ctx, List<LoopSection> sections,
+        List<LoopSection> selectedList, HashSet<LoopSection> selectedSet,
+        (TimeSpan Start, TimeSpan End)? mergedSpan, double tw, double dur,
+        double trackY, double trackCY, double tx)
+    {
+        var markerTop = trackY - _markerOverhang;
+        var markerHeight = _trackHeight + _markerOverhang * 2;
+        var activeMarkerTop = trackY - (_markerOverhang + 3.0);
+        var activeMarkerHeight = _trackHeight + (_markerOverhang + 3.0) * 2;
+        bool isMultiSelect = selectedList.Count > 1;
+        bool anyActive = selectedList.Count > 0;
+        byte inactiveMarkerAlpha = anyActive ? _markerAlphaOtherActiveSection : _markerAlphaNoActiveSection;
 
         // First pass: inactive markers and hit rects
         for (int i = 0; i < sections.Count; i++)
@@ -386,15 +401,15 @@ public class VideoTimelineControl : Control
 
             var baseColor = SectionPalette[i % SectionPalette.Length];
             var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
-            var xEnd   = tx + TimeToX(section.EndTime.Value,   tw, dur);
+            var xEnd = tx + TimeToX(section.EndTime.Value, tw, dur);
 
-            _sectionBodyHits.Add((new Rect(xStart, trackY - 2, xEnd - xStart, TrackHeight + 4), section));
+            _sectionBodyHits.Add((new Rect(xStart, trackY - 2, xEnd - xStart, _trackHeight + 4), section));
 
             bool isSelected = selectedSet.Contains(section);
-            if (isSelected || IsEncapsulated(section)) continue;
+            if (isSelected || IsEncapsulated(section, mergedSpan)) continue;
 
             DrawMarker(ctx, xStart, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true);
-            DrawMarker(ctx, xEnd,   markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false);
+            DrawMarker(ctx, xEnd, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false);
         }
 
         // Second pass: active marker(s) drawn last at full opacity so nothing bleeds through
@@ -406,57 +421,59 @@ public class VideoTimelineControl : Control
             {
                 var baseColor = SectionPalette[idx % SectionPalette.Length];
                 var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
-                var xEnd   = tx + TimeToX(section.EndTime.Value,   tw, dur);
+                var xEnd = tx + TimeToX(section.EndTime.Value, tw, dur);
                 DrawMarker(ctx, xStart, activeMarkerTop, activeMarkerHeight, trackCY,
                     Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true, widthOverride: 4.0);
-                DrawMarker(ctx, xEnd,   activeMarkerTop, activeMarkerHeight, trackCY,
+                DrawMarker(ctx, xEnd, activeMarkerTop, activeMarkerHeight, trackCY,
                     Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: 4.0);
             }
         }
 
-        if (isMultiSelect && hasMergedSpan)
+        if (isMultiSelect && mergedSpan.HasValue)
         {
             var multiSelectFull = Color.FromArgb(255, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B);
-            DrawMarker(ctx, tx + TimeToX(mergedStart, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: true,  widthOverride: 3.5);
-            DrawMarker(ctx, tx + TimeToX(mergedEnd,   tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: false, widthOverride: 3.5);
+            DrawMarker(ctx, tx + TimeToX(mergedSpan.Value.Start, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: true, widthOverride: 3.5);
+            DrawMarker(ctx, tx + TimeToX(mergedSpan.Value.End, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: false, widthOverride: 3.5);
         }
+    }
 
-        // --- Playhead ---
-        var headX   = tx + tw * _displayFraction;
+    private void DrawPlayhead(DrawingContext ctx, double tx, double tw, double trackCY)
+    {
+        var headX = tx + tw * _displayFraction;
         var headPen = new Pen(new SolidColorBrush(Colors.White), 1.5);
-        ctx.DrawLine(headPen, new Point(headX, trackCY - ThumbRadius - 1), new Point(headX, trackCY + ThumbRadius + 1));
-        ctx.DrawEllipse(new SolidColorBrush(Colors.White), null, new Point(headX, trackCY), ThumbRadius, ThumbRadius);
+        ctx.DrawLine(headPen, new Point(headX, trackCY - _thumbRadius - 1), new Point(headX, trackCY + _thumbRadius + 1));
+        ctx.DrawEllipse(new SolidColorBrush(Colors.White), null, new Point(headX, trackCY), _thumbRadius, _thumbRadius);
+    }
 
-        // --- Time label ---
-        if (dur > 0 && w > 80)
-        {
-            var currentTs = TimeSpan.FromSeconds(Math.Clamp(_displayFraction * dur, 0, dur));
-            var label = $"{FormatTime(currentTs)} / {FormatTime(Duration)}";
-            var ft = new FormattedText(
-                label,
-                System.Globalization.CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight,
-                new Typeface("Segoe UI", weight: FontWeight.SemiBold),
-                12,
-                new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)));
-            ctx.DrawText(ft, new Point(tx + tw - ft.Width - 6, (h - ft.Height) / 2));
-        }
+    private void DrawTimeLabel(DrawingContext ctx, double dur, double w, double h, double tx, double tw)
+    {
+        if (dur <= 0 || w <= 80) return;
+        var currentTs = TimeSpan.FromSeconds(Math.Clamp(_displayFraction * dur, 0, dur));
+        var label = $"{FormatTime(currentTs)} / {FormatTime(Duration)}";
+        var ft = new FormattedText(
+            label,
+            System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            new Typeface("Segoe UI", weight: FontWeight.SemiBold),
+            12,
+            new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)));
+        ctx.DrawText(ft, new Point(tx + tw - ft.Width - 6, (h - ft.Height) / 2));
     }
 
     private void DrawGlow(DrawingContext ctx, double w, double trackY, Color color)
     {
         const double YExpand = 14.0;
-        const double HFade   = 0.06; // fraction of width to fade on each horizontal edge
+        const double HFade = 0.06; // fraction of width to fade on each horizontal edge
 
         var peakA = (byte)(_glowIntensity * 120);
-        var fade  = Color.FromArgb(0,     color.R, color.G, color.B);
-        var peak  = Color.FromArgb(peakA, color.R, color.G, color.B);
-        var rect  = new Rect(0, trackY - YExpand, w, TrackHeight + YExpand * 2);
+        var fade = Color.FromArgb(0, color.R, color.G, color.B);
+        var peak = Color.FromArgb(peakA, color.R, color.G, color.B);
+        var rect = new Rect(0, trackY - YExpand, w, _trackHeight + YExpand * 2);
 
         var brush = new LinearGradientBrush
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-            EndPoint   = new RelativePoint(0, 1, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
             GradientStops =
             {
                 new GradientStop(fade, 0.00),
@@ -469,7 +486,7 @@ public class VideoTimelineControl : Control
         var hMask = new LinearGradientBrush
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-            EndPoint   = new RelativePoint(1, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
             GradientStops =
             {
                 new GradientStop(Colors.Transparent, 0.0),
@@ -489,19 +506,19 @@ public class VideoTimelineControl : Control
         const double FillInset = 0.5;
         var baseColor = SectionPalette[index % SectionPalette.Length];
         var xStart = xOffset + TimeToX(section.StartTime!.Value, w, dur);
-        var xEnd   = xOffset + TimeToX(section.EndTime!.Value,   w, dur);
+        var xEnd = xOffset + TimeToX(section.EndTime!.Value, w, dur);
         if (xEnd < xStart + 1) xEnd = xStart + 1;
         ctx.DrawRectangle(
             new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B)),
             null,
-            new Rect(xStart + FillInset, trackY - vertOverflow, Math.Max(0, xEnd - xStart - FillInset * 2), TrackHeight + vertOverflow * 2));
+            new Rect(xStart + FillInset, trackY - vertOverflow, Math.Max(0, xEnd - xStart - FillInset * 2), _trackHeight + vertOverflow * 2));
     }
 
-    private static void DrawMarker(DrawingContext ctx, double x, double top, 
-        double height, double trackCY, Color color, bool isStartMarker, double widthOverride = MarkerWidth)
+    private static void DrawMarker(DrawingContext ctx, double x, double top,
+        double height, double trackCY, Color color, bool isStartMarker, double widthOverride = _markerWidth)
     {
-        var brush  = new SolidColorBrush(color);
-        var halfW  = widthOverride / 2;
+        var brush = new SolidColorBrush(color);
+        var halfW = widthOverride / 2;
         var bottom = top + height;
         const double TipDepth = 3.0;
 
@@ -537,10 +554,18 @@ public class VideoTimelineControl : Control
     private static double TimeToX(TimeSpan t, double width, double dur) =>
         Math.Clamp(t.TotalSeconds / dur, 0, 1) * width;
 
-    private TimeSpan XToTime(double x)
+    private double PositionToFraction(double x) =>
+        Math.Clamp((x - _trackPadX) / TrackWidth, 0, 1);
+
+    private TimeSpan XToTime(double x) =>
+        TimeSpan.FromSeconds(PositionToFraction(x) * Duration.TotalSeconds);
+
+    private void UpdateScrubPosition(double x)
     {
-        var tw = Bounds.Width - TrackPadX * 2;
-        return TimeSpan.FromSeconds(Math.Clamp((x - TrackPadX) / tw, 0, 1) * Duration.TotalSeconds);
+        _displayFraction = PositionToFraction(x);
+        _previewFraction = _displayFraction;
+        ResetPreviewClearTimer();
+        InvalidateVisual();
     }
 
     // --- Pointer events ---
@@ -549,11 +574,7 @@ public class VideoTimelineControl : Control
     {
         base.OnPointerMoved(e);
         if (!_isScrubbing) return;
-        var tw = Bounds.Width - TrackPadX * 2;
-        _displayFraction = Math.Clamp((e.GetPosition(this).X - TrackPadX) / tw, 0, 1);
-        _previewFraction = _displayFraction;
-        ResetPreviewClearTimer();
-        InvalidateVisual();
+        UpdateScrubPosition(e.GetPosition(this).X);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -575,13 +596,9 @@ public class VideoTimelineControl : Control
             }
         }
 
-        var tw = Bounds.Width - TrackPadX * 2;
-        _isScrubbing     = true;
-        _displayFraction = Math.Clamp((pos.X - TrackPadX) / tw, 0, 1);
-        _previewFraction = _displayFraction;
-        ResetPreviewClearTimer();
+        _isScrubbing = true;
+        UpdateScrubPosition(pos.X);
         e.Pointer.Capture(this);
-        InvalidateVisual();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
