@@ -69,11 +69,11 @@ public class VideoTimelineControl : Control
     public event EventHandler<LoopSection>? LoopSectionClicked;
 
     // --- Layout constants ---
-    private const double _trackHeight = 10.0;
-    private const double _thumbRadius = 7.5;
-    private const double _markerOverhang = 7.0;
-    private const double _markerWidth = 2.0;
-    private const double _trackPadX = 8.0; // Horizontal inset: track stays visually padded; glow fills the full control width
+    private const double _trackHeight = 13.5;
+    private const double _thumbRadius = 10.0;
+    private const double _markerOverhang = 9.5;
+    private const double _markerWidth = 2.5;
+    private const double _trackPadX = 11.0; // Horizontal inset: track stays visually padded; glow fills the full control width
 
     // --- Section color palette ---
     private static readonly Color[] SectionPalette =
@@ -369,14 +369,14 @@ public class VideoTimelineControl : Control
             ctx.DrawRectangle(
                 new SolidColorBrush(Color.FromArgb(210, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B)),
                 null,
-                new Rect(xMs, trackY - 2.0, xMe - xMs, _trackHeight + 4.0));
+                new Rect(xMs, trackY - 2.5, xMe - xMs, _trackHeight + 5.0));
         }
         else if (selectedList.Count == 1)
         {
             var section = selectedList[0];
             if (dur > 0 && section.StartTime.HasValue && section.EndTime.HasValue)
                 DrawSectionFill(ctx, section, sections.IndexOf(section), tw, dur, trackY,
-                    alpha: 215, vertOverflow: 2.0, xOffset: tx);
+                    alpha: 215, vertOverflow: 2.5, xOffset: tx);
         }
     }
 
@@ -387,8 +387,8 @@ public class VideoTimelineControl : Control
     {
         var markerTop = trackY - _markerOverhang;
         var markerHeight = _trackHeight + _markerOverhang * 2;
-        var activeMarkerTop = trackY - (_markerOverhang + 3.0);
-        var activeMarkerHeight = _trackHeight + (_markerOverhang + 3.0) * 2;
+        var activeMarkerTop = trackY - (_markerOverhang + 4.0);
+        var activeMarkerHeight = _trackHeight + (_markerOverhang + 4.0) * 2;
         bool isMultiSelect = selectedList.Count > 1;
         bool anyActive = selectedList.Count > 0;
         byte inactiveMarkerAlpha = anyActive ? _markerAlphaOtherActiveSection : _markerAlphaNoActiveSection;
@@ -403,7 +403,7 @@ public class VideoTimelineControl : Control
             var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
             var xEnd = tx + TimeToX(section.EndTime.Value, tw, dur);
 
-            _sectionBodyHits.Add((new Rect(xStart, trackY - 2, xEnd - xStart, _trackHeight + 4), section));
+            _sectionBodyHits.Add((new Rect(xStart, trackY - 2.5, xEnd - xStart, _trackHeight + 5), section));
 
             bool isSelected = selectedSet.Contains(section);
             if (isSelected || IsEncapsulated(section, mergedSpan)) continue;
@@ -455,14 +455,14 @@ public class VideoTimelineControl : Control
             System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
             new Typeface("Segoe UI", weight: FontWeight.SemiBold),
-            12,
+            13,
             new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)));
-        ctx.DrawText(ft, new Point(tx + tw - ft.Width - 6, (h - ft.Height) / 2));
+        ctx.DrawText(ft, new Point(tx + tw - ft.Width - 8, (h - ft.Height) / 2));
     }
 
     private void DrawGlow(DrawingContext ctx, double w, double trackY, Color color)
     {
-        const double YExpand = 14.0;
+        const double YExpand = 19.0;
         const double HFade = 0.06; // fraction of width to fade on each horizontal edge
 
         var peakA = (byte)(_glowIntensity * 120);

@@ -130,7 +130,7 @@
             TickFiredCount="{Binding TickFiredCount}"
             IsLastTickFired="{Binding IsLastTickFired}"
             IsEnabled="{Binding AreControlsEnabled}"
-            Height="56"
+            Height="76"
             Margin="8,0"/>
 
         <StackPanel Grid.Row="1"
