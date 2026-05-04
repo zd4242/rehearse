@@ -13,6 +13,8 @@ namespace Rehearse.Features.Shared.MediaControls;
 
 public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewModel>
 {
+    private bool _listboxItemHovering = false;
+
     public MediaControlsView()
     {
         InitializeComponent();
@@ -20,6 +22,26 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         var timeline = this.FindControl<VideoTimelineControl>("Timeline")!;
         timeline.SeekRequested += (_, time) => ViewModel?.Seek(time);
         timeline.LoopSectionClicked += (_, section) => ViewModel?.SeekToLoopSection(section);
+        timeline.PreviewedSectionsChanged += (_, sections) =>
+        {
+            if (sections == null && _listboxItemHovering) return;
+            if (ViewModel is { } vm)
+                vm.LoopingManager.PreviewedLoopSections = BuildPreviewList(vm, sections);
+        };
+
+        var listBox = this.FindControl<ListBox>("LoopSectionsListBox")!;
+        listBox.ContainerPrepared += (_, e) =>
+        {
+            if (e.Container is not ListBoxItem item) return;
+            item.PointerEntered += OnListboxItemPointerEntered;
+            item.PointerExited += OnListboxItemPointerExited;
+        };
+        listBox.ContainerClearing += (_, e) =>
+        {
+            if (e.Container is not ListBoxItem item) return;
+            item.PointerEntered -= OnListboxItemPointerEntered;
+            item.PointerExited -= OnListboxItemPointerExited;
+        };
 
         this.WhenActivated(d =>
         {
@@ -134,6 +156,28 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
                 await viewModel.AdjustActiveLoopEndTime(-.05);
                 break;
         }
+    }
+
+    private void OnListboxItemPointerEntered(object? sender, PointerEventArgs e)
+    {
+        if (sender is not ListBoxItem item || item.DataContext is not LoopSection section || ViewModel is not { } vm)
+            return;
+        _listboxItemHovering = true;
+        vm.LoopingManager.PreviewedLoopSections = BuildPreviewList(vm, [section]);
+    }
+
+    private static IReadOnlyList<LoopSection>? BuildPreviewList(MediaControlsViewModel vm, IReadOnlyList<LoopSection>? incoming)
+    {
+        if (incoming == null) return null;
+        if (!vm.LoopingManager.MultiLoopSectionModeActive) return incoming;
+        return [.. vm.LoopingManager.SelectedLoopSections.Concat(incoming).Distinct()];
+    }
+
+    private void OnListboxItemPointerExited(object? sender, PointerEventArgs e)
+    {
+        _listboxItemHovering = false;
+        if (ViewModel is { } vm)
+            vm.LoopingManager.PreviewedLoopSections = null;
     }
 
     private void OnLoopSectionItemPointerPressed(object? sender, PointerPressedEventArgs e)

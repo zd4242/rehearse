@@ -28,6 +28,9 @@ public class VideoTimelineControl : Control
     public static readonly StyledProperty<bool> IsLastTickFiredProperty =
         AvaloniaProperty.Register<VideoTimelineControl, bool>(nameof(IsLastTickFired));
 
+    public static readonly StyledProperty<IReadOnlyList<LoopSection>?> ExternalPreviewedLoopSectionsProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, IReadOnlyList<LoopSection>?>(nameof(ExternalPreviewedLoopSections));
+
     public TimeSpan CurrentTime
     {
         get => GetValue(CurrentTimeProperty);
@@ -64,9 +67,16 @@ public class VideoTimelineControl : Control
         set => SetValue(IsLastTickFiredProperty, value);
     }
 
+    public IReadOnlyList<LoopSection>? ExternalPreviewedLoopSections
+    {
+        get => GetValue(ExternalPreviewedLoopSectionsProperty);
+        set => SetValue(ExternalPreviewedLoopSectionsProperty, value);
+    }
+
     // --- Events ---
     public event EventHandler<TimeSpan>? SeekRequested;
     public event EventHandler<LoopSection>? LoopSectionClicked;
+    public event EventHandler<IReadOnlyList<LoopSection>?>? PreviewedSectionsChanged;
 
     // --- Layout constants ---
     private const double _trackHeight = 13.5;
@@ -119,7 +129,8 @@ public class VideoTimelineControl : Control
     {
         AffectsRender<VideoTimelineControl>(
             CurrentTimeProperty, DurationProperty,
-            LoopSectionsProperty, SelectedLoopSectionsProperty);
+            LoopSectionsProperty, SelectedLoopSectionsProperty,
+            ExternalPreviewedLoopSectionsProperty);
 
         FocusableProperty.OverrideDefaultValue<VideoTimelineControl>(false);
         ClipToBoundsProperty.OverrideDefaultValue<VideoTimelineControl>(false);
@@ -152,6 +163,7 @@ public class VideoTimelineControl : Control
 
             _previewFraction = null;
             _previewClearTimer?.Stop();
+            NotifyPreviewedSections();
         }
         else if (change.Property == TickFiredCountProperty)
         {
@@ -231,6 +243,7 @@ public class VideoTimelineControl : Control
     {
         _previewFraction = null;
         _previewClearTimer?.Stop();
+        NotifyPreviewedSections();
         InvalidateVisual();
     }
 
@@ -250,6 +263,7 @@ public class VideoTimelineControl : Control
     {
         _previewClearTimer!.Stop();
         _previewFraction = null;
+        NotifyPreviewedSections();
         InvalidateVisual();
     }
 
@@ -320,7 +334,30 @@ public class VideoTimelineControl : Control
                             && previewTime >= s.StartTime.Value
                             && previewTime <= s.EndTime.Value)];
         }
+        if (ExternalPreviewedLoopSections is { Count: > 0 })
+            return [.. ExternalPreviewedLoopSections];
         return [.. SelectedLoopSections ?? []];
+    }
+
+    private void NotifyPreviewedSections()
+    {
+        if (!_previewFraction.HasValue)
+        {
+            PreviewedSectionsChanged?.Invoke(this, null);
+            return;
+        }
+        var dur = Duration.TotalSeconds;
+        if (dur <= 0)
+        {
+            PreviewedSectionsChanged?.Invoke(this, null);
+            return;
+        }
+        var previewTime = TimeSpan.FromSeconds(_previewFraction.Value * dur);
+        var sections = LoopSections?.ToList() ?? [];
+        var previewed = sections.Where(s => s.StartTime.HasValue && s.EndTime.HasValue
+            && previewTime >= s.StartTime.Value
+            && previewTime <= s.EndTime.Value).ToList();
+        PreviewedSectionsChanged?.Invoke(this, previewed.Count > 0 ? previewed : null);
     }
 
     private static (TimeSpan Start, TimeSpan End)? ComputeMergedSpan(List<LoopSection> selectedList)
@@ -564,6 +601,7 @@ public class VideoTimelineControl : Control
     {
         _displayFraction = PositionToFraction(x);
         _previewFraction = _displayFraction;
+        NotifyPreviewedSections();
         ResetPreviewClearTimer();
         InvalidateVisual();
     }

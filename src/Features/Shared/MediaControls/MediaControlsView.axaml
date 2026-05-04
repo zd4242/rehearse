@@ -127,6 +127,7 @@
             Duration="{Binding Duration}"
             LoopSections="{Binding LoopingManager.LoopSections}"
             SelectedLoopSections="{Binding LoopingManager.SelectedLoopSections}"
+            ExternalPreviewedLoopSections="{Binding LoopingManager.PreviewedLoopSections}"
             TickFiredCount="{Binding TickFiredCount}"
             IsLastTickFired="{Binding IsLastTickFired}"
             IsEnabled="{Binding AreControlsEnabled}"
@@ -269,6 +270,7 @@
 
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="models:LoopSection">
+                                <Panel>
                                 <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="28"
                                       Background="Transparent"
                                       PointerPressed="OnLoopSectionItemPointerPressed">
@@ -351,6 +353,11 @@
                                         </StackPanel>
                                     </Grid>
                                 </Grid>
+                                <Border IsVisible="{Binding IsPreviewHighlighted}"
+                                        Background="#2040C4FF"
+                                        CornerRadius="3"
+                                        IsHitTestVisible="False"/>
+                                </Panel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

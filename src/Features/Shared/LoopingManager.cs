@@ -15,6 +15,7 @@ public class LoopingManager : ReactiveObject
 
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
     [Reactive] public ObservableCollection<LoopSection> SelectedLoopSections { get; set; } = [];
+    [Reactive] public IReadOnlyList<LoopSection>? PreviewedLoopSections { get; set; }
     [Reactive] public bool LoopingActive { get; set; }
     [Reactive] public bool PlayLoopIntroTicks { get; set; }
     [Reactive] public int NumLoopIntroTicks { get; set; } = 3;
@@ -94,6 +95,13 @@ public class LoopingManager : ReactiveObject
                 ? SelectionMode.Multiple | SelectionMode.Toggle
                 : SelectionMode.Single)
             .ToPropertyEx(this, x => x.CurrentLoopSectionSelectionMode);
+
+        this.WhenAnyValue(x => x.PreviewedLoopSections)
+            .Subscribe(previewed =>
+            {
+                foreach (var s in LoopSections)
+                    s.IsPreviewHighlighted = previewed?.Contains(s) ?? false;
+            });
     }
 
     public void IncreaseNumLoopIntroTicks(int amount = 1)
