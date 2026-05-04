@@ -85,16 +85,6 @@ public class VideoTimelineControl : Control
     private const double _markerWidth = 2.5;
     private const double _trackPadX = 11.0; // Horizontal inset: track stays visually padded; glow fills the full control width
 
-    // --- Section color palette ---
-    private static readonly Color[] SectionPalette =
-    [
-        Color.FromArgb(255, 33,  150, 243),
-        Color.FromArgb(255, 76,  175, 80),
-        Color.FromArgb(255, 255, 193, 7),
-        Color.FromArgb(255, 244, 67,  54),
-        Color.FromArgb(255, 156, 39,  176),
-    ];
-
     private static readonly Color _multiSelectColor = Color.FromArgb(255, 64, 196, 255);
     private static readonly Color _playedFillColor = Color.FromArgb(90, 220, 210, 200);
     private static readonly Color _glowColor = Colors.White;
@@ -387,7 +377,7 @@ public class VideoTimelineControl : Control
             if (selectedSet.Contains(section)) continue;
             if (IsEncapsulated(section, mergedSpan)) continue;
 
-            DrawSectionFill(ctx, section, i, tw, dur, trackY, alpha: inactiveFillAlpha, xOffset: tx);
+            DrawSectionFill(ctx, section, tw, dur, trackY, alpha: inactiveFillAlpha, xOffset: tx);
         }
 
         if (isMultiSelect && mergedSpan.HasValue)
@@ -397,7 +387,7 @@ public class VideoTimelineControl : Control
                 var section = sections[i];
                 if (!selectedSet.Contains(section)) continue;
                 if (dur <= 0 || !section.StartTime.HasValue || !section.EndTime.HasValue) continue;
-                DrawSectionFill(ctx, section, i, tw, dur, trackY, alpha: 80, xOffset: tx);
+                DrawSectionFill(ctx, section, tw, dur, trackY, alpha: 80, xOffset: tx);
             }
 
             var xMs = tx + TimeToX(mergedSpan.Value.Start, tw, dur);
@@ -412,7 +402,7 @@ public class VideoTimelineControl : Control
         {
             var section = selectedList[0];
             if (dur > 0 && section.StartTime.HasValue && section.EndTime.HasValue)
-                DrawSectionFill(ctx, section, sections.IndexOf(section), tw, dur, trackY,
+                DrawSectionFill(ctx, section, tw, dur, trackY,
                     alpha: 215, vertOverflow: 2.5, xOffset: tx);
         }
     }
@@ -436,7 +426,7 @@ public class VideoTimelineControl : Control
             var section = sections[i];
             if (dur <= 0 || !section.StartTime.HasValue || !section.EndTime.HasValue) continue;
 
-            var baseColor = SectionPalette[i % SectionPalette.Length];
+            var baseColor = section.SectionColor;
             var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
             var xEnd = tx + TimeToX(section.EndTime.Value, tw, dur);
 
@@ -456,7 +446,7 @@ public class VideoTimelineControl : Control
             var idx = sections.IndexOf(section);
             if (idx >= 0 && section.StartTime.HasValue && section.EndTime.HasValue)
             {
-                var baseColor = SectionPalette[idx % SectionPalette.Length];
+                var baseColor = section.SectionColor;
                 var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
                 var xEnd = tx + TimeToX(section.EndTime.Value, tw, dur);
                 DrawMarker(ctx, xStart, activeMarkerTop, activeMarkerHeight, trackCY,
@@ -537,11 +527,11 @@ public class VideoTimelineControl : Control
             ctx.DrawRectangle(brush, null, rect);
     }
 
-    private static void DrawSectionFill(DrawingContext ctx, LoopSection section, int index,
+    private static void DrawSectionFill(DrawingContext ctx, LoopSection section,
         double w, double dur, double trackY, byte alpha, double vertOverflow = 0, double xOffset = 0)
     {
         const double FillInset = 0.5;
-        var baseColor = SectionPalette[index % SectionPalette.Length];
+        var baseColor = section.SectionColor;
         var xStart = xOffset + TimeToX(section.StartTime!.Value, w, dur);
         var xEnd = xOffset + TimeToX(section.EndTime!.Value, w, dur);
         if (xEnd < xStart + 1) xEnd = xStart + 1;
@@ -611,8 +601,26 @@ public class VideoTimelineControl : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (!_isScrubbing) return;
-        UpdateScrubPosition(e.GetPosition(this).X);
+        var x = e.GetPosition(this).X;
+        if (_isScrubbing)
+        {
+            UpdateScrubPosition(x);
+            return;
+        }
+        _previewFraction = PositionToFraction(x);
+        NotifyPreviewedSections();
+        ResetPreviewClearTimer();
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        if (_isScrubbing) return;
+        _previewClearTimer?.Stop();
+        _previewFraction = null;
+        NotifyPreviewedSections();
+        InvalidateVisual();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

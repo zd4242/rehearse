@@ -92,7 +92,7 @@
 
         <!-- Loop sections listbox -->
         <Style Selector="ListBoxItem">
-            <Setter Property="Padding" Value="5,2,2,2"/>
+            <Setter Property="Padding" Value="2"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
@@ -281,8 +281,14 @@
                                             VerticalAlignment="Center"
                                             Focusable="False"/>
 
-                                    <!-- Col 1: Name -->
-                                    <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                    <!-- Col 1: Name with color dot -->
+                                    <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8"
+                                                 Fill="{Binding ColorBrush}"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,6,0"/>
+                                        <TextBlock Text="{Binding Name}" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
 
                                     <!-- Col 2: Time and Buttons overlay -->
                                     <Grid Grid.Column="2" VerticalAlignment="Center">

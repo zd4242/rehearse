@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Reactive;
@@ -10,6 +11,15 @@ namespace Rehearse.Features.Shared;
 
 public class LoopingManager : ReactiveObject
 {
+    internal static readonly Color[] SectionPalette =
+    [
+        Color.FromArgb(255, 33,  150, 243),
+        Color.FromArgb(255, 76,  175, 80),
+        Color.FromArgb(255, 255, 193, 7),
+        Color.FromArgb(255, 244, 67,  54),
+        Color.FromArgb(255, 156, 39,  176),
+    ];
+
     private const int _minLoopIntroTicks = 1;
     private const int _maxLoopIntroTicks = 8;
 
@@ -102,6 +112,26 @@ public class LoopingManager : ReactiveObject
                 foreach (var s in LoopSections)
                     s.IsPreviewHighlighted = previewed?.Contains(s) ?? false;
             });
+
+        this.WhenAnyValue(x => x.LoopSections)
+            .Select(sections =>
+                Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                        h => sections.CollectionChanged += h,
+                        h => sections.CollectionChanged -= h)
+                    .Select(_ => sections)
+                    .StartWith(sections))
+            .Switch()
+            .Subscribe(AssignSectionColors);
+    }
+
+    private static void AssignSectionColors(ObservableCollection<LoopSection> sections)
+    {
+        for (int i = 0; i < sections.Count; i++)
+        {
+            var color = SectionPalette[i % SectionPalette.Length];
+            sections[i].SectionColor = color;
+            sections[i].ColorBrush = new SolidColorBrush(color);
+        }
     }
 
     public void IncreaseNumLoopIntroTicks(int amount = 1)
