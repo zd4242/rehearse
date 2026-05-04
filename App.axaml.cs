@@ -1,6 +1,7 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
+using WebViewControl;
 using Rehearse.Features.MainWindow;
 using Rehearse.Features.Shared.Notifications;
 using Rehearse.Features.SongDetail;
@@ -25,6 +26,7 @@ public partial class App : Application
 
     public override void Initialize()
     {
+        WebView.Settings.AddCommandLineSwitch("autoplay-policy", "no-user-gesture-required");
         AvaloniaXamlLoader.Load(this);
         ConfigureServices();
     }

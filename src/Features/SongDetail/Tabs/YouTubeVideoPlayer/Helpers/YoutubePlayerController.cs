@@ -96,6 +96,7 @@ public class YoutubePlayerController : ReactiveObject
                                 }},
                                 playerVars: {{
                                     'autoplay': 1,
+                                    'mute': 1,
                                     'controls': 0,
                                     'enablejsapi': 1,
                                     'rel': 0,
@@ -109,6 +110,7 @@ public class YoutubePlayerController : ReactiveObject
                         function onPlayerReady(event) {{
                             {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
+                            event.target.unMute();
                             event.target.setVolume({YouTubeVideoPlayerViewModel._defaultVolume});
                             event.target.playVideo();
                             updatePlayerInfo();
