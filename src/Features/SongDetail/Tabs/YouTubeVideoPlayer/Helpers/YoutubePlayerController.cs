@@ -96,7 +96,7 @@ public class YoutubePlayerController : ReactiveObject
                                 }},
                                 playerVars: {{
                                     'autoplay': 1,
-                                    'controls': 1,
+                                    'controls': 0,
                                     'enablejsapi': 1,
                                     'rel': 0,
                                     'modestbranding': 1,
