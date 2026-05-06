@@ -17,12 +17,9 @@ public partial class MainWindow : Window
     private ModalWindow? _modalWindow;
     private IDisposable? _modalBoundsSync;
 
-    public MainWindow(IModalService modalService)
+    public MainWindow()
     {
         InitializeComponent();
-
-        modalService.ShowModalObservable.Subscribe(ShowModalWindow);
-        modalService.CloseModalObservable.Subscribe(_ => CloseModalWindow());
 
 #if DEBUG
         this.AttachDevTools();
@@ -33,9 +30,12 @@ public partial class MainWindow : Window
 
         this.GetObservable(WindowStateProperty)
             .Subscribe(x => UpdateMaximizeRestoreButton());
+    }
 
-        // this.AddHandler(InputElement.GotFocusEvent, Window_FocusChanged, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
-        // this.AddHandler(InputElement.LostFocusEvent, Window_FocusChanged, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+    public MainWindow(IModalService modalService) : this()
+    {
+        modalService.ShowModalObservable.Subscribe(ShowModalWindow);
+        modalService.CloseModalObservable.Subscribe(_ => CloseModalWindow());
     }
 
     private void ShowModalWindow(ViewModelBase content)
