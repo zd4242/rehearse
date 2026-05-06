@@ -103,21 +103,32 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var settingsService = _serviceProvider!.GetRequiredService<ISettingsService>();
-            settingsService.LoadAsync().GetAwaiter().GetResult();
-            ApplyTheme(settingsService.Current.Theme);
-
-            settingsService.SettingsChanged.Subscribe(s => ApplyTheme(s.Theme));
-
-            desktop.MainWindow = new MainWindow(_serviceProvider.GetRequiredService<IModalService>())
+            try
             {
-                DataContext = _serviceProvider.GetRequiredService<MainWindowViewModel>(),
-            };
+                var settingsService = _serviceProvider!.GetRequiredService<ISettingsService>();
+                settingsService.LoadAsync().GetAwaiter().GetResult();
+                ApplyTheme(settingsService.Current.Theme);
 
-            // Register hotkey service
-            if (_serviceProvider?.GetRequiredService<IHotkeyService>() is HotkeyService concreteHotkeyService)
+                settingsService.SettingsChanged.Subscribe(s => ApplyTheme(s.Theme));
+
+                desktop.MainWindow = new MainWindow(_serviceProvider!.GetRequiredService<IModalService>())
+                {
+                    DataContext = _serviceProvider!.GetRequiredService<MainWindowViewModel>(),
+                };
+
+                // Register hotkey service
+                if (_serviceProvider!.GetRequiredService<IHotkeyService>() is HotkeyService concreteHotkeyService)
+                {
+                    concreteHotkeyService.SetTopLevel(desktop.MainWindow);
+                }
+            }
+            catch (Exception ex)
             {
-                concreteHotkeyService.SetTopLevel(desktop.MainWindow);
+                var logPath = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "Rehearse", "startup-error.log");
+                System.IO.File.WriteAllText(logPath, ex.ToString());
+                throw;
             }
         }
 
