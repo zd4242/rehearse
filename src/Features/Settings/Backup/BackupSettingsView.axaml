@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:backup="clr-namespace:Rehearse.Features.Settings.Backup"
+             x:Class="Rehearse.Features.Settings.Backup.BackupSettingsView"
+             x:DataType="backup:BackupSettingsViewModel"
+             mc:Ignorable="d">
+
+    <StackPanel Spacing="24">
+        <!-- Auto Backup Toggle -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Auto Backup"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Automatically back up your song library on a schedule."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ToggleSwitch IsChecked="{Binding AutoBackupEnabled}"
+                          OnContent="Enabled"
+                          OffContent="Disabled"
+                          Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Backup Interval -->
+        <StackPanel Spacing="6"
+                    IsEnabled="{Binding AutoBackupEnabled}">
+            <TextBlock Text="Backup Interval (Days)"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="How often a backup is created automatically."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <NumericUpDown Value="{Binding AutoBackupIntervalDays}"
+                           Minimum="1"
+                           Maximum="365"
+                           Increment="1"
+                           FormatString="0"
+                           MinWidth="120"
+                           Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Custom Backup Path -->
+        <StackPanel Spacing="6"
+                    IsEnabled="{Binding AutoBackupEnabled}">
+            <TextBlock Text="Custom Backup Location"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Override the default backup folder. Leave blank to use the default location."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <TextBox Text="{Binding CustomBackupPath}"
+                     Watermark="Default location"
+                     MinWidth="320"
+                     Margin="0,4,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
