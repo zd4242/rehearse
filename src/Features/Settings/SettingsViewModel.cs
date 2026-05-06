@@ -2,9 +2,11 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Subjects;
 using System.Windows.Input;
+using Avalonia.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
+using Rehearse.Core.Input;
 using Rehearse.Features.Settings.Appearance;
 using Rehearse.Features.Settings.Backup;
 using Rehearse.Features.Settings.Playback;
@@ -40,7 +42,7 @@ public class SettingsViewModel : ViewModelBase
     private readonly Subject<Unit> _navigateBack = new();
     public IObservable<Unit> NavigateBack => _navigateBack;
 
-    public SettingsViewModel(ISettingsService settingsService)
+    public SettingsViewModel(ISettingsService settingsService, IHotkeyService hotkeyService)
     {
         Appearance = new AppearanceSettingsViewModel(settingsService);
         Playback = new PlaybackSettingsViewModel(settingsService);
@@ -60,6 +62,9 @@ public class SettingsViewModel : ViewModelBase
 
         _navigateBack.DisposeWith(Disposables);
         NavigateBackCommand = ReactiveCommand.Create(() => _navigateBack.OnNext(Unit.Default));
+
+        hotkeyService.RegisterMouse(new MouseGesture(MouseButton.XButton1), NavigateBackCommand)
+            .DisposeWith(Disposables);
     }
 }
 
