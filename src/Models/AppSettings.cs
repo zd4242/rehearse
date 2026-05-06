@@ -1,0 +1,25 @@
+using Rehearse.Enums;
+
+namespace Rehearse.Models;
+
+public class AppSettings
+{
+    // Appearance
+    public AppTheme Theme { get; set; } = AppTheme.Dark;
+
+    // Playback
+    public VideoPlayerType DefaultVideoPlayer { get; set; } = VideoPlayerType.YouTube;
+    public bool AutoplayOnSongOpen { get; set; } = false;
+    public double DefaultPlaybackSpeed { get; set; } = 1.0;
+
+    // Data & Backup
+    public bool AutoBackupEnabled { get; set; } = true;
+    public int AutoBackupIntervalDays { get; set; } = 7;
+    public string? CustomBackupPath { get; set; }
+
+    // Song List
+    public SongSortOption DefaultSortOption { get; set; } = SongSortOption.LastPracticed;
+    public bool DefaultSortDescending { get; set; } = true;
+    public SongViewType DefaultViewType { get; set; } = SongViewType.Grid;
+    public bool ShowFavoritedSongsFirst { get; set; } = true;
+}

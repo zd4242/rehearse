@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:playback="clr-namespace:Rehearse.Features.Settings.Playback"
+             xmlns:converters="clr-namespace:Rehearse.Converters"
+             xmlns:enums="using:Rehearse.Enums"
+             x:Class="Rehearse.Features.Settings.Playback.PlaybackSettingsView"
+             x:DataType="playback:PlaybackSettingsViewModel"
+             mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <converters:EnumToDisplayStringConverter x:Key="EnumToDisplayStringConverter"/>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="24">
+        <!-- Default Video Player -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Default Video Player"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Which video player tab opens first when viewing a song."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ComboBox ItemsSource="{Binding VideoPlayerOptions}"
+                      SelectedItem="{Binding DefaultVideoPlayer}"
+                      MinWidth="180"
+                      Margin="0,4,0,0">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="enums:VideoPlayerType">
+                        <TextBlock Text="{Binding Converter={StaticResource EnumToDisplayStringConverter}}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <!-- Autoplay -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Autoplay on Song Open"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Automatically start video playback when opening a song."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ToggleSwitch IsChecked="{Binding AutoplayOnSongOpen}"
+                          OnContent="On"
+                          OffContent="Off"
+                          Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Default Playback Speed -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Default Playback Speed"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Starting playback speed applied when opening a song."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ComboBox ItemsSource="{Binding PlaybackSpeedOptions}"
+                      SelectedItem="{Binding DefaultPlaybackSpeed}"
+                      MinWidth="180"
+                      Margin="0,4,0,0">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:Double">
+                        <TextBlock Text="{Binding StringFormat='{}{0:0.##}x'}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

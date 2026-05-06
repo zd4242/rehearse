@@ -1,16 +1,28 @@
 using System.Diagnostics;
+using System.Reactive;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Rehearse.Core;
+using Rehearse.Features.Shared.Modals.Base;
+using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.MainWindow;
 
 public partial class MainWindow : Window
 {
     private readonly PathIcon? _maximizeIcon;
+    private ModalWindow? _modalWindow;
+    private IDisposable? _modalBoundsSync;
 
-    public MainWindow()
+    public MainWindow(IModalService modalService)
     {
         InitializeComponent();
+
+        modalService.ShowModalObservable.Subscribe(ShowModalWindow);
+        modalService.CloseModalObservable.Subscribe(_ => CloseModalWindow());
 
 #if DEBUG
         this.AttachDevTools();
@@ -24,6 +36,45 @@ public partial class MainWindow : Window
 
         // this.AddHandler(InputElement.GotFocusEvent, Window_FocusChanged, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
         // this.AddHandler(InputElement.LostFocusEvent, Window_FocusChanged, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+    }
+
+    private void ShowModalWindow(ViewModelBase content)
+    {
+        var modalVm = new ModalViewModel();
+        _modalWindow = new ModalWindow { DataContext = modalVm };
+
+        SyncModalBounds();
+        _modalBoundsSync = new CompositeDisposable(
+            this.GetObservable(BoundsProperty).Select(_ => Unit.Default)
+                .Merge(Observable.FromEventPattern<PixelPointEventArgs>(
+                    h => PositionChanged += h, h => PositionChanged -= h)
+                    .Select(_ => Unit.Default))
+                .Subscribe(_ => SyncModalBounds()));
+
+        _modalWindow.Show(this);
+
+        // Set content after the window is shown so the enter animation plays correctly.
+        Dispatcher.UIThread.Post(() =>
+        {
+            modalVm.Content = content;
+            modalVm.IsVisible = true;
+        });
+    }
+
+    private void CloseModalWindow()
+    {
+        _modalBoundsSync?.Dispose();
+        _modalBoundsSync = null;
+        _modalWindow?.CloseIntentionally();
+        _modalWindow = null;
+    }
+
+    private void SyncModalBounds()
+    {
+        if (_modalWindow is null) return;
+        _modalWindow.Width = ClientSize.Width;
+        _modalWindow.Height = ClientSize.Height;
+        _modalWindow.Position = Position;
     }
 
     private void UpdateMaximizeRestoreButton()

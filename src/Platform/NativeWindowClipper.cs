@@ -21,6 +21,9 @@ internal static class NativeWindowClipper
     [DllImport("gdi32.dll")]
     private static extern nint CreateRoundRectRgn(int x1, int y1, int x2, int y2, int cx, int cy);
 
+    [DllImport("gdi32.dll")]
+    private static extern nint CreateRectRgn(int x1, int y1, int x2, int y2);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X, Y; }
 
@@ -56,6 +59,17 @@ internal static class NativeWindowClipper
     {
         var rgn = CreateRoundRectRgn(0, 0, pixelWidth, pixelHeight,
                                      cornerRadiusPx * 2, cornerRadiusPx * 2);
+        SetWindowRgn(hwnd, rgn, true);
+    }
+
+    /// <summary>
+    /// Makes <paramref name="hwnd"/> visually invisible by assigning it a zero-area clipping
+    /// region. The HWND stays alive and findable via WindowFromPoint.
+    /// Call <see cref="ApplyRoundedRegion"/> to restore visibility.
+    /// </summary>
+    public static void ApplyEmptyRegion(nint hwnd)
+    {
+        var rgn = CreateRectRgn(0, 0, 0, 0);
         SetWindowRgn(hwnd, rgn, true);
     }
 }

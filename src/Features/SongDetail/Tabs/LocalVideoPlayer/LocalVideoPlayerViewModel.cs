@@ -26,7 +26,6 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     public LocalVideoPlayerViewModel(
         ISongDataService songDataService,
-        IModalService modalService,
         IVlcInitializationService vlcInitializationService,
         IVideoStorageService videoStorageService,
         MediaControlsFactory mediaControlsFactory)
@@ -44,12 +43,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         Observable.CombineLatest(
                 this.WhenAnyValue(x => x.Media),
                 this.WhenAnyValue(x => x.MediaPlayer),
-                modalService.WhenAnyValue(x => x.IsModalOpen),
-                (media, player, isModalOpen) =>
-                    media != null &&
-                    player != null &&
-                    !isModalOpen
-            )
+                (media, player) => media != null && player != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .ToPropertyEx(this, x => x.CanShowPlayer)
             .DisposeWith(Disposables);

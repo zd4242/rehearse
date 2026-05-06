@@ -8,6 +8,7 @@ public interface IModalService
     void ShowModal(ViewModelBase viewModel);
     void CloseModal();
     bool IsModalOpen { get; }
-    IObservable<object> ShowModalObservable { get; }
+    IObservable<ViewModelBase> ShowModalObservable { get; }
     IObservable<Unit> CloseModalObservable { get; }
+    IObservable<bool> IsModalOpenObservable { get; }
 }

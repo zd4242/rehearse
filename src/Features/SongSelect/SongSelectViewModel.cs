@@ -22,8 +22,8 @@ public class SongSelectViewModel : ViewModelBase
     [Reactive] private ObservableCollection<Song> Songs { get; set; } = [];
     [Reactive] public ObservableCollection<Song> FilteredSongs { get; set; } = [];
     [Reactive] public ObservableCollection<TagFilterItemViewModel> TagFilterOptions { get; set; } = [];
-    [Reactive] public SongViewType ViewType { get; set; } = SongViewType.Grid;
-    [Reactive] public bool ShowFavoritedSongsFirst { get; internal set; } = true;
+    [Reactive] public SongViewType ViewType { get; set; }
+    [Reactive] public bool ShowFavoritedSongsFirst { get; internal set; }
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -36,7 +36,7 @@ public class SongSelectViewModel : ViewModelBase
         }
     }
 
-    private SongSortOption _selectedSortOption = SongSortOption.LastPracticed;
+    private SongSortOption _selectedSortOption;
     public SongSortOption SelectedSortOption
     {
         get => _selectedSortOption;
@@ -47,7 +47,7 @@ public class SongSelectViewModel : ViewModelBase
         }
     }
 
-    private bool _sortDescending = true;
+    private bool _sortDescending;
     public bool SortDescending
     {
         get => _sortDescending;
@@ -92,6 +92,7 @@ public class SongSelectViewModel : ViewModelBase
          ILoggingService loggingService,
          IModalService modalService,
          IHotkeyService hotkeyService,
+         ISettingsService settingsService,
          ITagManagementService tagManagementService,
          BulkTagEditModalFactory bulkTagEditModalFactory)
     {
@@ -102,6 +103,12 @@ public class SongSelectViewModel : ViewModelBase
         _tagManagementService = tagManagementService;
         _bulkTagEditModalFactory = bulkTagEditModalFactory;
         _songSelected = new Subject<Song>().DisposeWith(Disposables);
+
+        var settings = settingsService.Current;
+        ViewType = settings.DefaultViewType;
+        ShowFavoritedSongsFirst = settings.ShowFavoritedSongsFirst;
+        _selectedSortOption = settings.DefaultSortOption;
+        _sortDescending = settings.DefaultSortDescending;
 
         // Instantiate Commands
         SongClickCommand = ReactiveCommand.Create((Song song) => _songSelected.OnNext(song)).DisposeWith(Disposables);

@@ -20,7 +20,6 @@ namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 
 public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideoMedia>
 {
-    private readonly IModalService _modalService;
     private readonly ILoggingService _loggingService;
     private readonly ISongDataService _songDataService;
 
@@ -47,8 +46,6 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     [Reactive] private bool HasInitializedPlayer { get; set; }
     [Reactive] public VideoPlayerDisplayState CurrentState { get; set; } = VideoPlayerDisplayState.Loading;
 
-    [Reactive] public bool IsModalOpen { get; private set; } = false;
-
     [ObservableAsProperty] public bool IsLoading { get; }
     [ObservableAsProperty] public bool CanShowPlayer { get; }
     [ObservableAsProperty] public bool ShowInvalidUrlMessage { get; }
@@ -62,7 +59,6 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
             .Select(t => t.Item1 && t.Item2 == VideoPlayerDisplayState.Ready);
 
     public YouTubeVideoPlayerViewModel(
-        IModalService modalService,
         ILoggingService loggingService,
         ISongDataService songDataService,
         IHotkeyService hotkeyService,
@@ -71,7 +67,6 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     {
         InternalVolume = _defaultVolume;
 
-        _modalService = modalService;
         _loggingService = loggingService;
         _songDataService = songDataService;
 
@@ -118,11 +113,6 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     private void SetUpObservables()
     {
         BindToVideoPlayerState();
-
-        _modalService.WhenAnyValue(x => x.IsModalOpen)
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .BindTo(this, vm => vm.IsModalOpen)
-            .DisposeWith(Disposables);
 
         // When WebView is set OR ParsedVideoId changes, re-initialize the player
         this.WhenAnyValue(x => x.WebView, x => x.ParsedVideoId)
@@ -248,9 +238,8 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
             .ToPropertyEx(this, x => x.ShowErrorMessage)
             .DisposeWith(Disposables);
 
-        // CanShowPlayer depends on player being Ready AND modal not being open
-        this.WhenAnyValue(x => x.CurrentState, x => x.IsModalOpen)
-            .Select(tuple => tuple.Item1 == VideoPlayerDisplayState.Ready && !tuple.Item2)
+        this.WhenAnyValue(x => x.CurrentState)
+            .Select(state => state == VideoPlayerDisplayState.Ready)
             .ToPropertyEx(this, x => x.CanShowPlayer)
             .DisposeWith(Disposables);
     }

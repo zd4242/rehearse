@@ -17,6 +17,9 @@ using MainWindow = Rehearse.Features.MainWindow.MainWindow;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 using Rehearse.Features.SongSelect.Components.BulkTagEditModal;
+using Rehearse.Features.Settings;
+using Avalonia.Styling;
+using Rehearse.Enums;
 
 namespace Rehearse;
 
@@ -36,6 +39,7 @@ public partial class App : Application
         var services = new ServiceCollection();
 
         // Register services
+        services.AddSingleton<ISettingsService, JsonSettingsService>();
         services.AddSingleton<ISongDataService, JsonSongDataService>();
         services.AddSingleton<IImageStorageService, FileImageStorageService>();
         services.AddSingleton<INotificationService, NotificationService>();
@@ -64,6 +68,8 @@ public partial class App : Application
         services.AddTransient<Func<YouTubeVideoPlayerViewModel>>(sp => sp.GetRequiredService<YouTubeVideoPlayerViewModel>);
         services.AddTransient<LocalVideoPlayerViewModel>();
         services.AddTransient<Func<LocalVideoPlayerViewModel>>(sp => sp.GetRequiredService<LocalVideoPlayerViewModel>);
+        services.AddTransient<SettingsViewModel>();
+        services.AddTransient<Func<SettingsViewModel>>(sp => sp.GetRequiredService<SettingsViewModel>);
         services.AddTransient<HomeTabViewModel>();
 
         services.AddTransient<Func<IObserver<MediaBase>, HomeTabViewModel>>(sp =>
@@ -97,9 +103,15 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
+            var settingsService = _serviceProvider!.GetRequiredService<ISettingsService>();
+            settingsService.LoadAsync().GetAwaiter().GetResult();
+            ApplyTheme(settingsService.Current.Theme);
+
+            settingsService.SettingsChanged.Subscribe(s => ApplyTheme(s.Theme));
+
+            desktop.MainWindow = new MainWindow(_serviceProvider.GetRequiredService<IModalService>())
             {
-                DataContext = _serviceProvider?.GetRequiredService<MainWindowViewModel>(),
+                DataContext = _serviceProvider.GetRequiredService<MainWindowViewModel>(),
             };
 
             // Register hotkey service
@@ -110,5 +122,12 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void ApplyTheme(AppTheme theme)
+    {
+        Application.Current!.RequestedThemeVariant = theme == AppTheme.Dark
+            ? ThemeVariant.Dark
+            : ThemeVariant.Light;
     }
 }

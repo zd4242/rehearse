@@ -1,9 +1,10 @@
-﻿using System.Reactive.Disposables;
+using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Windows.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
-using Rehearse.Features.Shared.Modals.Base;
+using Rehearse.Features.Settings;
 using Rehearse.Features.Shared.Notifications;
 using Rehearse.Features.SongDetail;
 using Rehearse.Features.SongSelect;
@@ -17,27 +18,32 @@ public class MainWindowViewModel : ViewModelBase
     public NotificationOverlayViewModel NotificationOverlay { get; }
 
     [Reactive] public ViewModelBase? CurrentPage { get; set; }
-    [Reactive] public ModalViewModel ModalViewModel { get; set; }
     [Reactive] private bool SongDetailViewModelLoaded { get; set; }
 
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
+    private readonly Func<SettingsViewModel> _settingsViewModelFactory;
     private readonly ILoggingService _loggingService;
 
     private SongDetailViewModel? _songDetailViewModel;
+    private SettingsViewModel? _settingsViewModel;
+    private ViewModelBase? _previousPage;
     private readonly SerialDisposable _loadSongWaiter = new();
+
+    public ICommand OpenSettingsCommand { get; }
 
     public MainWindowViewModel(
         Func<SongSelectViewModel> songSelectViewModelFactory,
         Func<SongDetailViewModel> songDetailViewModelFactory,
+        Func<SettingsViewModel> settingsViewModelFactory,
         NotificationOverlayViewModel notificationOverlay,
-        IModalService modalService,
         ILoggingService loggingService)
     {
         _songSelectViewModel = songSelectViewModelFactory();
         _loggingService = loggingService;
         _songDetailViewModelFactory = songDetailViewModelFactory;
-        
+        _settingsViewModelFactory = settingsViewModelFactory;
+
         NotificationOverlay = notificationOverlay;
         CurrentPage = _songSelectViewModel;
 
@@ -45,22 +51,30 @@ public class MainWindowViewModel : ViewModelBase
 
         Observable.Start(LoadSongDetailViewModel, RxApp.TaskpoolScheduler);
 
-        ModalViewModel = new ModalViewModel();
-
         _songSelectViewModel.SongSelected.Subscribe(async (song) => await LoadSong(song))
             .DisposeWith(Disposables);
 
-        modalService.ShowModalObservable.Subscribe(vm =>
+        var canOpenSettings = this.WhenAnyValue(x => x.CurrentPage)
+            .Select(page => page is not SettingsViewModel);
+
+        OpenSettingsCommand = ReactiveCommand.Create(OpenSettings, canOpenSettings);
+    }
+
+    private void OpenSettings()
+    {
+        _previousPage = CurrentPage;
+
+        _settingsViewModel?.Dispose();
+        _settingsViewModel = _settingsViewModelFactory();
+
+        _settingsViewModel.NavigateBack.Subscribe(_ =>
         {
-            ModalViewModel.Content = vm;
-            ModalViewModel.IsVisible = true;
+            CurrentPage = _previousPage ?? _songSelectViewModel;
+            _settingsViewModel.Dispose();
+            _settingsViewModel = null;
         }).DisposeWith(Disposables);
 
-        modalService.CloseModalObservable.Subscribe(_ =>
-        {
-            ModalViewModel.Content = null;
-            ModalViewModel.IsVisible = false;
-        }).DisposeWith(Disposables);
+        CurrentPage = _settingsViewModel;
     }
 
     private void LoadSongDetailViewModel()

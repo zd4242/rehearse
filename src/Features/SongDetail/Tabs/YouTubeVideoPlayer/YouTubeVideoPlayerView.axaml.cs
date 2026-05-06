@@ -23,11 +23,13 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
 
         webView.SizeChanged += (_, _) => ClipWebViewCorners();
 
-        // The companion HWND is hidden while IsVisible=false (CanShowPlayer binding).
-        // WindowFromPoint skips hidden windows, so retry after Win32 ShowWindow settles.
+        // HWND discovery: the WebView is hidden (IsVisible=false) during the Loading state,
+        // so WindowFromPoint can't find it at Loaded/WebViewInitialized time. Retry when the
+        // player first becomes visible (CanShowPlayer=true → IsVisible=true). Modal open/close
+        // no longer affects IsVisible, so this only fires for content state transitions.
         webView.GetObservable(IsVisibleProperty).Subscribe(visible =>
         {
-            if (visible)
+            if (visible && _companionHwnd == IntPtr.Zero)
                 ScheduleClipWithRetry();
         });
 
@@ -76,8 +78,7 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
         var pixelHeight = (int)Math.Round(bounds.Height * scaling);
 
         // Probe a point well inside the webView to locate the companion HWND.
-        // Only runs once; hidden HWNDs are invisible to WindowFromPoint, so this
-        // is triggered again via the IsVisible subscription when CanShowPlayer becomes true.
+        // Only runs once; once found it is cached and reused for all subsequent region calls.
         if (_companionHwnd == IntPtr.Zero)
         {
             var probe = webView.PointToScreen(new Point(8, 8));

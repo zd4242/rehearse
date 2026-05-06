@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:appearance="clr-namespace:Rehearse.Features.Settings.Appearance"
+             xmlns:converters="clr-namespace:Rehearse.Converters"
+             xmlns:enums="using:Rehearse.Enums"
+             x:Class="Rehearse.Features.Settings.Appearance.AppearanceSettingsView"
+             x:DataType="appearance:AppearanceSettingsViewModel"
+             mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <converters:EnumToDisplayStringConverter x:Key="EnumToDisplayStringConverter"/>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="24">
+        <StackPanel Spacing="6">
+            <TextBlock Text="Theme"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Controls the overall color scheme of the application."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ComboBox ItemsSource="{Binding ThemeOptions}"
+                      SelectedItem="{Binding Theme}"
+                      MinWidth="180"
+                      Margin="0,4,0,0">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="enums:AppTheme">
+                        <TextBlock Text="{Binding Converter={StaticResource EnumToDisplayStringConverter}}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

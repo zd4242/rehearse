@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:songList="clr-namespace:Rehearse.Features.Settings.SongList"
+             xmlns:converters="clr-namespace:Rehearse.Converters"
+             xmlns:enums="using:Rehearse.Enums"
+             x:Class="Rehearse.Features.Settings.SongList.SongListSettingsView"
+             x:DataType="songList:SongListSettingsViewModel"
+             mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <converters:EnumToDisplayStringConverter x:Key="EnumToDisplayStringConverter"/>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="24">
+        <!-- Default Sort -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Default Sort"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="How the song list is sorted when the app first opens."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ComboBox ItemsSource="{Binding SortOptions}"
+                      SelectedItem="{Binding DefaultSortOption}"
+                      MinWidth="180"
+                      Margin="0,4,0,0">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="enums:SongSortOption">
+                        <TextBlock Text="{Binding Converter={StaticResource EnumToDisplayStringConverter}}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <!-- Sort Direction -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Sort Direction"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Whether the sort order is descending or ascending by default."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ToggleSwitch IsChecked="{Binding DefaultSortDescending}"
+                          OnContent="Descending"
+                          OffContent="Ascending"
+                          Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Default View Type -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Default View"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Whether the song list opens in Grid or Details view by default."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ComboBox ItemsSource="{Binding ViewTypeOptions}"
+                      SelectedItem="{Binding DefaultViewType}"
+                      MinWidth="180"
+                      Margin="0,4,0,0">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="enums:SongViewType">
+                        <TextBlock Text="{Binding Converter={StaticResource EnumToDisplayStringConverter}}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <!-- Favorites First -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Favorites First"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Pin favorited songs to the top of the song list."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ToggleSwitch IsChecked="{Binding ShowFavoritedSongsFirst}"
+                          OnContent="On"
+                          OffContent="Off"
+                          Margin="0,4,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

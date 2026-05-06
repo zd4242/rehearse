@@ -2,6 +2,7 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Services.Contracts;
 using System.Reactive;
+using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -13,8 +14,13 @@ namespace Rehearse.Services;
 
 public class ModalService(ILoggingService loggingService) : ReactiveObject, IModalService
 {
-    private readonly Subject<object> _showModalSubject = new();
-    public IObservable<object> ShowModalObservable => _showModalSubject;
+    private readonly Subject<ViewModelBase> _showModalSubject = new();
+    public IObservable<ViewModelBase> ShowModalObservable => _showModalSubject;
+
+    public IObservable<bool> IsModalOpenObservable =>
+        _showModalSubject.Select(_ => true)
+            .Merge(_closeModalSubject.Select(_ => false))
+            .StartWith(false);
 
     private readonly Subject<Unit> _closeModalSubject = new();
     public IObservable<Unit> CloseModalObservable => _closeModalSubject;
@@ -47,19 +53,20 @@ public class ModalService(ILoggingService loggingService) : ReactiveObject, IMod
     {
         if (IsModalOpen)
         {
-            var lifetime = GetDesktopLifetime();
-            if (_elementToRestoreFocusTo is Control controlToRestore && controlToRestore.IsAttachedToVisualTree() && controlToRestore.Focusable)
+            if (_elementToRestoreFocusTo != null)
             {
-                Dispatcher.UIThread.Post(() =>
+                if (_elementToRestoreFocusTo is Control controlToRestore && controlToRestore.IsAttachedToVisualTree() && controlToRestore.Focusable)
                 {
-                    controlToRestore.Focus(NavigationMethod.Unspecified);
-                }, DispatcherPriority.Input);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        controlToRestore.Focus(NavigationMethod.Unspecified);
+                    }, DispatcherPriority.Input);
+                }
+                else
+                {
+                    loggingService.Warning($"Couldn't restore focus in {nameof(ModalService)}.");
+                }
             }
-            else
-            {
-                loggingService.Warning($"Couldn't restore focus in {nameof(ModalService)}.");
-            }
-
 
             _closeModalSubject.OnNext(Unit.Default);
             IsModalOpen = false;
