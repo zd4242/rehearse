@@ -23,6 +23,7 @@ public class JsonSongDataService : ISongDataService
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IBackupService _backupService;
+    private readonly IMediaLinkService _mediaLinkService;
     private List<Song> _cachedSongs = [];
     private readonly object _songCacheLock = new();
 
@@ -31,7 +32,8 @@ public class JsonSongDataService : ISongDataService
     public JsonSongDataService(
         INotificationService notificationService,
         ILoggingService loggingService,
-        IBackupService backupService)
+        IBackupService backupService,
+        IMediaLinkService mediaLinkService)
     {
         var appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -49,6 +51,7 @@ public class JsonSongDataService : ISongDataService
         _notificationService = notificationService;
         _loggingService = loggingService;
         _backupService = backupService;
+        _mediaLinkService = mediaLinkService;
         _songsUpdatedSubject = new BehaviorSubject<IReadOnlyList<Song>>([]);
     }
 
@@ -60,7 +63,9 @@ public class JsonSongDataService : ISongDataService
             {
                 var (version, needsMigration) = await LoadAndMigrateSongsFromFile();
 
-                if (needsMigration)
+                var hadEmptyMediaIds = AssignMissingMediaIds(_cachedSongs);
+
+                if (needsMigration || hadEmptyMediaIds)
                 {
                     await SaveToFileAsync();
                     _notificationService.ShowInformation($"Migrated {_cachedSongs.Count} songs to new version {version} format.");
@@ -73,6 +78,7 @@ public class JsonSongDataService : ISongDataService
                 _cachedSongs = [];
             }
 
+            _mediaLinkService.WireLinkedPairs(_cachedSongs);
             NotifySongsUpdated();
             _notificationService.ShowInformation($"Loaded {_cachedSongs.Count} songs.");
             return _cachedSongs;
@@ -242,6 +248,17 @@ public class JsonSongDataService : ISongDataService
             _loggingService.Error($"Error saving songs: {ex.Message}", ex);
             throw;
         }
+    }
+
+    private static bool AssignMissingMediaIds(IEnumerable<Song> songs)
+    {
+        var changed = false;
+        foreach (var media in songs.SelectMany(s => s.Media).Where(m => m.Id == Guid.Empty))
+        {
+            media.Id = Guid.NewGuid();
+            changed = true;
+        }
+        return changed;
     }
 
     private void NotifySongsUpdated()

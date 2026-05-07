@@ -5,9 +5,11 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.Modals.Confirmation;
+using Rehearse.Features.Shared.Modals.LinkMedia;
 using Rehearse.Features.Shared.Modals.TextEdit;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
+using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
 using System.Collections.Specialized;
 using System.Reactive;
@@ -28,11 +30,18 @@ public class MediaControlsViewModel : ViewModelBase
     private readonly IModalService _modalService;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
+    private readonly IMediaLinkService _mediaLinkService;
 
     private readonly Func<Task> _onSaveRequired; // Injected from the parent so that it can save changes
     private double _previousVolume = YouTubeVideoPlayerViewModel._defaultVolume; // Default restore point
 
     public LoopingManager LoopingManager { get; }
+
+    [Reactive] public Song? Song { get; set; }
+    [Reactive] public VideoMediaBase? VideoMedia { get; set; }
+    [ObservableAsProperty] public bool IsLinked { get; }
+    [ObservableAsProperty] public bool CanManageLink { get; }
+    [ObservableAsProperty] public string? LinkButtonTooltip { get; }
 
     // --- State observed from the Adapter ---
     [ObservableAsProperty] public TimeSpan CurrentTime { get; }
@@ -64,6 +73,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> AddNewLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> EditLoopSectionNameCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> ManageLinkCommand { get; }
 
     private bool _loopRestartInProgress;
     private bool _isProgrammaticSelectionChange;
@@ -86,6 +96,7 @@ public class MediaControlsViewModel : ViewModelBase
         INotificationService notificationService,
         ILoggingService loggingService,
         IHotkeyService hotkeyService,
+        IMediaLinkService mediaLinkService,
         Func<Task> onSaveRequired)
     {
         _player = player;
@@ -94,7 +105,43 @@ public class MediaControlsViewModel : ViewModelBase
         _modalService = modalService;
         _notificationService = notificationService;
         _loggingService = loggingService;
+        _mediaLinkService = mediaLinkService;
         _onSaveRequired = onSaveRequired;
+
+        this.WhenAnyValue(x => x.VideoMedia)
+            .Select(m => m != null
+                ? m.WhenAnyValue(x => x.LinkedMediaId).Select(id => id.HasValue)
+                : Observable.Return(false))
+            .Switch()
+            .ToPropertyEx(this, x => x.IsLinked)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.IsLinked)
+            .Select(linked => linked ? "Manage Link" : "Link Loop Sections")
+            .ToPropertyEx(this, x => x.LinkButtonTooltip)
+            .DisposeWith(Disposables);
+
+        // Show the link button only when already linked (unlink still needed) OR there is more
+        // than one video in the song to link with. Re-evaluates when Song or its Media changes.
+        this.WhenAnyValue(x => x.Song, x => x.IsLinked)
+            .Select(t =>
+            {
+                var (song, isLinked) = t;
+                if (isLinked)
+                    return Observable.Return(true);
+                if (song == null)
+                    return Observable.Return(false);
+
+                return Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                        h => song.Media.CollectionChanged += h,
+                        h => song.Media.CollectionChanged -= h)
+                    .Select(_ => Unit.Default)
+                    .StartWith(Unit.Default)
+                    .Select(_ => song.Media.OfType<VideoMediaBase>().Count() > 1);
+            })
+            .Switch()
+            .ToPropertyEx(this, x => x.CanManageLink)
+            .DisposeWith(Disposables);
 
         // Bind Adapter Inputs to Properties
         _player.CurrentTime
@@ -195,6 +242,7 @@ public class MediaControlsViewModel : ViewModelBase
         AddNewLoopSectionCommand = ReactiveCommand.CreateFromTask(AddNewLoopSectionAsync);
         EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionName);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
+        ManageLinkCommand = ReactiveCommand.Create(OpenLinkModal);
 
         // Looping time check - restart loop if looping active
         this.WhenAnyValue(x => x.CurrentTime)
@@ -509,6 +557,52 @@ public class MediaControlsViewModel : ViewModelBase
         {
             _isProgrammaticSelectionChange = false;
         }
+    }
+
+    private void OpenLinkModal()
+    {
+        if (Song == null || VideoMedia == null)
+            return;
+
+        var linkedMedia = _mediaLinkService.GetLinkedMedia(VideoMedia, Song);
+
+        var availableMedia = Song.Media
+            .OfType<VideoMediaBase>()
+            .Where(m => m.Id != VideoMedia.Id && !m.LinkedMediaId.HasValue)
+            .ToList();
+
+        var currentMedia = VideoMedia;
+        var currentSong = Song;
+
+        var modalVm = new LinkMediaModalViewModel(currentMedia, availableMedia, linkedMedia)
+        {
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal)
+        };
+
+        modalVm.ConfirmLinkCommand = ReactiveCommand.CreateFromTask(
+            async () =>
+            {
+                if (modalVm.SelectedMedia == null)
+                    return;
+
+                var (primary, secondary) = modalVm.Direction == LinkDirection.CurrentIsPrimary
+                    ? (currentMedia, modalVm.SelectedMedia)
+                    : (modalVm.SelectedMedia, currentMedia);
+
+                _mediaLinkService.Link(primary, secondary);
+                await _onSaveRequired();
+                _modalService.CloseModal();
+            },
+            modalVm.WhenAnyValue(x => x.CanConfirmLink));
+
+        modalVm.UnlinkCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            _mediaLinkService.Unlink(currentMedia, currentSong);
+            await _onSaveRequired();
+            _modalService.CloseModal();
+        });
+
+        _modalService.ShowModal(modalVm);
     }
 
     public void Seek(TimeSpan time) => _player.SeekTo(time);

@@ -53,6 +53,7 @@ public partial class App : Application
         services.AddSingleton<IVlcInitializationService, VlcInitializationService>();
         services.AddSingleton<IVideoStorageService, FileVideoStorageService>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
+        services.AddSingleton<IMediaLinkService, MediaLinkService>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();

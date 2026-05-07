@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:linkMedia="clr-namespace:Rehearse.Features.Shared.Modals.LinkMedia"
+             x:DataType="linkMedia:LinkMediaModalViewModel"
+             x:Class="Rehearse.Features.Shared.Modals.LinkMedia.LinkMediaModalView">
+    <StackPanel Margin="20" Spacing="12" MinWidth="380">
+
+        <!-- Already linked state -->
+        <StackPanel IsVisible="{Binding IsAlreadyLinked}" Spacing="10">
+            <TextBlock Text="Linked Video" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
+            <TextBlock Text="{Binding CurrentLinkedMedia.Title, StringFormat='Currently linked to: {0}'}"
+                       TextWrapping="Wrap"/>
+            <TextBlock Text="Unlinking will give each video its own independent copy of the current sections."
+                       Foreground="Gray" FontSize="12" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,12,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" Width="80"/>
+                <Button Content="Unlink" Command="{Binding UnlinkCommand}" Width="80"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Not linked state -->
+        <StackPanel IsVisible="{Binding !IsAlreadyLinked}" Spacing="10">
+            <TextBlock Text="Link Loop Sections" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
+
+            <!-- No other videos available -->
+            <StackPanel IsVisible="{Binding !HasAvailableMedia}" Spacing="8">
+                <TextBlock Text="No other videos are available to link." TextWrapping="Wrap"/>
+                <TextBlock Text="A video can only be in one link at a time. Other videos in this song may already be linked."
+                           Foreground="Gray" FontSize="12" TextWrapping="Wrap"/>
+                <Button Content="Close" Command="{Binding CancelCommand}"
+                        HorizontalAlignment="Right" Width="80" Margin="0,12,0,0"/>
+            </StackPanel>
+
+            <!-- Has videos to link -->
+            <StackPanel IsVisible="{Binding HasAvailableMedia}" Spacing="10">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Link with:"/>
+                    <ComboBox ItemsSource="{Binding AvailableMedia}"
+                              SelectedItem="{Binding SelectedMedia}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Initial copy direction:"/>
+                    <RadioButton Content="Copy sections from this video to selected"
+                                 IsChecked="{Binding IsCurrentPrimary}"
+                                 GroupName="LinkDirection"/>
+                    <RadioButton Content="Copy sections from selected to this video"
+                                 IsChecked="{Binding IsTargetPrimary}"
+                                 GroupName="LinkDirection"/>
+                </StackPanel>
+
+                <TextBlock Text="{Binding WarningText}"
+                           IsVisible="{Binding WarningText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Foreground="Orange" FontSize="12" TextWrapping="Wrap"/>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,12,0,0">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" Width="80"/>
+                    <Button Content="Link" Command="{Binding ConfirmLinkCommand}" Width="80"/>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+
+    </StackPanel>
+</UserControl>

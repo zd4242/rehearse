@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using ReactiveUI;
@@ -74,24 +75,31 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
             }
         );
 
-        // 2. Common Logic: Sync Loop Sections when Media changes
+        // 2. Common Logic: Sync Loop Sections when Media changes or when the LoopSections
+        // collection reference on the media is replaced (e.g., when a link is established).
+        this.WhenAnyValue(x => x.Media)
+            .Select(m => m != null
+                ? m.WhenAnyValue(x => x.LoopSections)
+                : Observable.Return<ObservableCollection<LoopSection>>([]))
+            .Switch()
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(sections =>
+            {
+                LoopingManager.LoopSections = sections;
+                LoopingManager.SelectedLoopSections = sections.Count > 0 ? [sections.First()] : [];
+            })
+            .DisposeWith(Disposables);
+
+        // 3. Keep MediaControlsViewModel in sync with the current Song and Media so it can
+        // expose link management without needing its own references injected at construction.
+        this.WhenAnyValue(x => x.Song)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(song => MediaControlsViewModel.Song = song)
+            .DisposeWith(Disposables);
+
         this.WhenAnyValue(x => x.Media)
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(media =>
-            {
-                if (media != null)
-                {
-                    LoopingManager.LoopSections = media.LoopSections;
-                    LoopingManager.SelectedLoopSections = (media.LoopSections.Count > 0)
-                        ? [media.LoopSections.First()]
-                        : [];
-                }
-                else
-                {
-                    LoopingManager.LoopSections = [];
-                    LoopingManager.SelectedLoopSections = [];
-                }
-            })
+            .Subscribe(media => MediaControlsViewModel.VideoMedia = media)
             .DisposeWith(Disposables);
     }
 }

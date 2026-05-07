@@ -9,6 +9,6 @@ namespace Rehearse.Models.Media;
 [JsonDerivedType(typeof(LocalVideoMedia), typeDiscriminator: "localVideo")]
 public abstract class MediaBase : ReactiveObject
 {
-    public Guid Id { get; set; }
+    public Guid Id { get; set; } = Guid.NewGuid();
     [Reactive] public string Title { get; set; } = nameof(Title);
 }
