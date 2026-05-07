@@ -44,8 +44,8 @@ public class JsonSettingsService : ISettingsService
 
         try
         {
-            await using var stream = File.OpenRead(_filePath);
-            var settings = await JsonSerializer.DeserializeAsync<AppSettings>(stream, _jsonOptions);
+            using var stream = File.OpenRead(_filePath);
+            var settings = await JsonSerializer.DeserializeAsync<AppSettings>(stream, _jsonOptions).ConfigureAwait(false);
             if (settings is not null)
                 _settingsSubject.OnNext(settings);
         }
@@ -67,8 +67,8 @@ public class JsonSettingsService : ISettingsService
     {
         try
         {
-            await using var stream = File.Create(_filePath);
-            await JsonSerializer.SerializeAsync(stream, settings, _jsonOptions);
+            using var stream = File.Create(_filePath);
+            await JsonSerializer.SerializeAsync(stream, settings, _jsonOptions).ConfigureAwait(false);
         }
         catch { }
     }
