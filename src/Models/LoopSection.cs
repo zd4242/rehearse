@@ -17,4 +17,12 @@ public class LoopSection : ReactiveObject
     [Reactive]
     [JsonIgnore]
     public IBrush? ColorBrush { get; set; }
+
+    [Reactive]
+    [JsonIgnore]
+    public bool IsRenaming { get; set; }
+
+    [Reactive]
+    [JsonIgnore]
+    public string? EditingName { get; set; }
 }

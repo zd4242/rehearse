@@ -6,7 +6,7 @@ using Rehearse.Core;
 using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Features.Shared.Modals.LinkMedia;
-using Rehearse.Features.Shared.Modals.TextEdit;
+using System.Reactive.Subjects;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Models.Media;
@@ -34,6 +34,9 @@ public class MediaControlsViewModel : ViewModelBase
 
     private readonly Func<Task> _onSaveRequired; // Injected from the parent so that it can save changes
     private double _previousVolume = YouTubeVideoPlayerViewModel._defaultVolume; // Default restore point
+    private readonly Subject<LoopSection> _renameStarted = new();
+
+    public IObservable<LoopSection> RenameStarted => _renameStarted.AsObservable();
 
     public LoopingManager LoopingManager { get; }
 
@@ -71,7 +74,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> SetLoopEndCommand { get; }
     public ReactiveCommand<Unit, Unit> RestartLoopCommand { get; }
     public ReactiveCommand<Unit, Unit> AddNewLoopSectionCommand { get; }
-    public ReactiveCommand<LoopSection, Unit> EditLoopSectionNameCommand { get; }
+    public ReactiveCommand<LoopSection, Unit> BeginRenameLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
     public ReactiveCommand<Unit, Unit> ManageLinkCommand { get; }
 
@@ -240,7 +243,7 @@ public class MediaControlsViewModel : ViewModelBase
         SetLoopEndCommand = ReactiveCommand.CreateFromTask(SetLoopEndAsync, canSetLoopTimes);
         RestartLoopCommand = ReactiveCommand.CreateFromTask(RestartLoopAsync);
         AddNewLoopSectionCommand = ReactiveCommand.CreateFromTask(AddNewLoopSectionAsync);
-        EditLoopSectionNameCommand = ReactiveCommand.Create<LoopSection>(EditLoopSectionName);
+        BeginRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(BeginRenameLoopSection);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
         ManageLinkCommand = ReactiveCommand.Create(OpenLinkModal);
 
@@ -442,33 +445,37 @@ public class MediaControlsViewModel : ViewModelBase
         await _onSaveRequired();
     }
 
-    private void EditLoopSectionName(LoopSection section)
+    private void BeginRenameLoopSection(LoopSection section)
     {
-        var textEditVm = new TextEditModalViewModel("Loop Section Name:", section.Name)
+        section.EditingName = section.Name;
+        section.IsRenaming = true;
+        _renameStarted.OnNext(section);
+    }
+
+    public async Task CommitRenameAsync(LoopSection section)
+    {
+        var newName = section.EditingName?.Trim();
+        section.IsRenaming = false;
+
+        if (string.IsNullOrWhiteSpace(newName) || newName == section.Name)
+            return;
+
+        try
         {
-            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal),
-
-        };
-
-        textEditVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+            section.Name = newName;
+            await _onSaveRequired();
+        }
+        catch (Exception ex)
         {
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(textEditVm.Value) && textEditVm.Value.Trim() != section.Name)
-                {
-                    section.Name = textEditVm.Value.Trim();
-                    await _onSaveRequired();
-                }
-                _modalService.CloseModal();
-            }
-            catch (Exception ex)
-            {
-                _notificationService.ShowError($"Failed to rename loop section: {ex.Message}");
-                _loggingService.Error("Failed to save loop section name", ex);
-            }
-        });
+            _notificationService.ShowError($"Failed to rename loop section: {ex.Message}");
+            _loggingService.Error("Failed to save loop section name", ex);
+        }
+    }
 
-        _modalService.ShowModal(textEditVm);
+    public void CancelRename(LoopSection section)
+    {
+        section.IsRenaming = false;
+        section.EditingName = section.Name;
     }
 
     private void TryDeleteLoopSection(LoopSection section)

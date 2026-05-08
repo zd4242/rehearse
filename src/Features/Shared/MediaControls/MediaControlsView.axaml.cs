@@ -8,6 +8,7 @@ using ReactiveUI;
 using Rehearse.Models;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Threading.Tasks;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
@@ -83,6 +84,20 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
                     };
 
                     d.Add(Disposable.Create(() => vm.AutoTrackSelectionWrapper = null));
+
+                    d.Add(vm.RenameStarted
+                        .ObserveOn(RxApp.MainThreadScheduler)
+                        .Subscribe(section =>
+                        {
+                            var lb = this.FindControl<ListBox>("LoopSectionsListBox")!;
+                            var container = lb.ContainerFromItem(section) as ListBoxItem;
+                            Dispatcher.UIThread.Post(() =>
+                            {
+                                var textBox = container?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+                                textBox?.Focus();
+                                textBox?.SelectAll();
+                            }, DispatcherPriority.Input);
+                        }));
                 })
                 .DisposeWith(d);
         });
@@ -186,12 +201,41 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
             return;
         if (sender is not Control { DataContext: LoopSection section })
             return;
+        if (section.IsRenaming)
+            return;
 
         if (!viewModel.LoopingManager.MultiLoopSectionModeActive
             && viewModel.LoopingManager.SelectedLoopSections.Contains(section))
         {
             viewModel.SeekToLoopSection(section);
         }
+    }
+
+    private async void OnRenameTextBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: LoopSection section } || ViewModel is not { } vm)
+            return;
+
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await vm.CommitRenameAsync(section);
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            vm.CancelRename(section);
+        }
+    }
+
+    private async void OnRenameTextBoxLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: LoopSection section } || ViewModel is not { } vm)
+            return;
+        if (!section.IsRenaming)
+            return;
+
+        await vm.CommitRenameAsync(section);
     }
 
     private void OnVolumeWheelChanged(object? sender, PointerWheelEventArgs e)
