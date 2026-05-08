@@ -3,6 +3,7 @@
              xmlns:controls="clr-namespace:Rehearse.Features.Shared.MediaControls"
              xmlns:models="using:Rehearse.Models"
              xmlns:converters="clr-namespace:Rehearse.Converters"
+             xmlns:behaviors="clr-namespace:Rehearse.Behaviors"
              x:Class="Rehearse.Features.Shared.MediaControls.MediaControlsView"
              x:DataType="controls:MediaControlsViewModel">
     
@@ -309,12 +310,14 @@
                                                        Foreground="White"
                                                        VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis"/>
-                                            <TextBox Text="{Binding EditingName, Mode=TwoWay}"
+                                            <TextBox x:CompileBindings="False"
+                                                     Text="{Binding EditingName, Mode=TwoWay}"
                                                      IsVisible="{Binding IsRenaming}"
                                                      VerticalAlignment="Center"
                                                      Padding="2,1"
-                                                     KeyDown="OnRenameTextBoxKeyDown"
-                                                     LostFocus="OnRenameTextBoxLostFocus"/>
+                                                     behaviors:InlineRenameHelper.Enable="True"
+                                                     behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameLoopSectionCommand}"
+                                                     behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameLoopSectionCommand}"/>
                                         </Grid>
                                     </DockPanel>
 

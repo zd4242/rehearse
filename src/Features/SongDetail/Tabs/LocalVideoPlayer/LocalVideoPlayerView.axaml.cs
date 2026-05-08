@@ -18,6 +18,23 @@ public partial class LocalVideoPlayerView : ReactiveUserControl<LocalVideoPlayer
 
         this.Loaded += (_, _) =>
             Dispatcher.UIThread.Post(ClipVideoViewCorners, DispatcherPriority.Background);
+
+        this.Unloaded += (_, _) => _companionHwnd = IntPtr.Zero;
+    }
+
+    internal void SetVideoSuppressed(bool suppressed)
+    {
+        if (suppressed)
+        {
+            videoView.IsVisible = false;
+            return;
+        }
+
+        if (!IsVisible)
+            return;
+
+        videoView.IsVisible = true;
+        Dispatcher.UIThread.Post(ClipVideoViewCorners, DispatcherPriority.Background);
     }
 
     private void ClipVideoViewCorners()

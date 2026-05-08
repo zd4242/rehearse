@@ -85,19 +85,6 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
 
                     d.Add(Disposable.Create(() => vm.AutoTrackSelectionWrapper = null));
 
-                    d.Add(vm.RenameStarted
-                        .ObserveOn(RxApp.MainThreadScheduler)
-                        .Subscribe(section =>
-                        {
-                            var lb = this.FindControl<ListBox>("LoopSectionsListBox")!;
-                            var container = lb.ContainerFromItem(section) as ListBoxItem;
-                            Dispatcher.UIThread.Post(() =>
-                            {
-                                var textBox = container?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
-                                textBox?.Focus();
-                                textBox?.SelectAll();
-                            }, DispatcherPriority.Input);
-                        }));
                 })
                 .DisposeWith(d);
         });
@@ -209,33 +196,6 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         {
             viewModel.SeekToLoopSection(section);
         }
-    }
-
-    private async void OnRenameTextBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (sender is not TextBox { DataContext: LoopSection section } || ViewModel is not { } vm)
-            return;
-
-        if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            await vm.CommitRenameAsync(section);
-        }
-        else if (e.Key == Key.Escape)
-        {
-            e.Handled = true;
-            vm.CancelRename(section);
-        }
-    }
-
-    private async void OnRenameTextBoxLostFocus(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not TextBox { DataContext: LoopSection section } || ViewModel is not { } vm)
-            return;
-        if (!section.IsRenaming)
-            return;
-
-        await vm.CommitRenameAsync(section);
     }
 
     private void OnVolumeWheelChanged(object? sender, PointerWheelEventArgs e)

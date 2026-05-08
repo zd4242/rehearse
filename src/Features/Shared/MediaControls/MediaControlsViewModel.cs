@@ -6,7 +6,6 @@ using Rehearse.Core;
 using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Features.Shared.Modals.LinkMedia;
-using System.Reactive.Subjects;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Models.Media;
@@ -34,10 +33,6 @@ public class MediaControlsViewModel : ViewModelBase
 
     private readonly Func<Task> _onSaveRequired; // Injected from the parent so that it can save changes
     private double _previousVolume = YouTubeVideoPlayerViewModel._defaultVolume; // Default restore point
-    private readonly Subject<LoopSection> _renameStarted = new();
-
-    public IObservable<LoopSection> RenameStarted => _renameStarted.AsObservable();
-
     public LoopingManager LoopingManager { get; }
 
     [Reactive] public Song? Song { get; set; }
@@ -75,6 +70,8 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> RestartLoopCommand { get; }
     public ReactiveCommand<Unit, Unit> AddNewLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> BeginRenameLoopSectionCommand { get; }
+    public ReactiveCommand<LoopSection, Unit> CommitRenameLoopSectionCommand { get; }
+    public ReactiveCommand<LoopSection, Unit> CancelRenameLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
     public ReactiveCommand<Unit, Unit> ManageLinkCommand { get; }
 
@@ -244,6 +241,8 @@ public class MediaControlsViewModel : ViewModelBase
         RestartLoopCommand = ReactiveCommand.CreateFromTask(RestartLoopAsync);
         AddNewLoopSectionCommand = ReactiveCommand.CreateFromTask(AddNewLoopSectionAsync);
         BeginRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(BeginRenameLoopSection);
+        CommitRenameLoopSectionCommand = ReactiveCommand.CreateFromTask<LoopSection>(CommitRenameAsync);
+        CancelRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(CancelRename);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
         ManageLinkCommand = ReactiveCommand.Create(OpenLinkModal);
 
@@ -437,7 +436,7 @@ public class MediaControlsViewModel : ViewModelBase
         {
             Name = $"Section {LoopingManager.LoopSections.Count + 1}",
             StartTime = CurrentTime,
-            EndTime = CurrentTime.Add(TimeSpan.FromSeconds(5))
+            EndTime = CurrentTime.Add(TimeSpan.FromSeconds(3))
         };
 
         LoopingManager.LoopSections.Add(newSection);
@@ -449,7 +448,6 @@ public class MediaControlsViewModel : ViewModelBase
     {
         section.EditingName = section.Name;
         section.IsRenaming = true;
-        _renameStarted.OnNext(section);
     }
 
     public async Task CommitRenameAsync(LoopSection section)

@@ -40,6 +40,12 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public ObservableCollection<SongTabViewModel> SongTabViewModels { get; set; } = [];
     [Reactive] public SongTabViewModel? SelectedTab { get; set; }
 
+    // Mirror of SongTabViewModels used exclusively by the content-area ItemsControl.
+    // Receives Add/Remove/Clear but NEVER Move events — this prevents ItemsControl from
+    // detaching and re-attaching video-player containers during a tab reorder, which would
+    // disrupt WebView2 and VLC native HWND rendering.
+    public ObservableCollection<SongTabViewModel> SongTabViewModelsForContent { get; } = [];
+
     public ICommand NavigateBackCommand { get; }
     public ICommand ToggleNotesCommand { get; }
     public ICommand SaveNotesCommand { get; }
@@ -132,6 +138,29 @@ public class SongDetailViewModel : ViewModelBase
                 }
             })
             .DisposeWith(Disposables);
+
+        // Keep the content-area mirror collection in sync with the tab collection, but
+        // intentionally skip Move events so the ItemsControl visual tree never rearranges.
+        SongTabViewModels.CollectionChanged += (_, args) =>
+        {
+            switch (args.Action)
+            {
+                case System.Collections.Specialized.NotifyCollectionChangedAction.Add:
+                    if (args.NewItems != null)
+                        foreach (SongTabViewModel item in args.NewItems)
+                            SongTabViewModelsForContent.Add(item);
+                    break;
+                case System.Collections.Specialized.NotifyCollectionChangedAction.Remove:
+                    if (args.OldItems != null)
+                        foreach (SongTabViewModel item in args.OldItems)
+                            SongTabViewModelsForContent.Remove(item);
+                    break;
+                case System.Collections.Specialized.NotifyCollectionChangedAction.Reset:
+                    SongTabViewModelsForContent.Clear();
+                    break;
+                // Move: intentionally not mirrored — keeps video-player containers stable.
+            }
+        };
 
         this.WhenActivated(d =>
         {
@@ -243,6 +272,8 @@ public class SongDetailViewModel : ViewModelBase
             Title = songMedia.Title,
             CloseCommand = ReactiveCommand.Create(() => ConfirmAndCloseTab(songMedia))
         };
+        tabVm.CommitRenameCommand = ReactiveCommand.CreateFromTask<SongTabViewModel>(CommitTabRenameAsync);
+        tabVm.CancelRenameCommand = ReactiveCommand.Create<SongTabViewModel>(CancelTabRename);
 
         viewModel.DisposeWith(Disposables);
         return tabVm;
@@ -323,6 +354,71 @@ public class SongDetailViewModel : ViewModelBase
     {
         song.LastPracticed = DateTime.Now;
         await _songDataService.SaveSongAsync(song, showSuccessNotification: false);
+    }
+
+    private async Task CommitTabRenameAsync(SongTabViewModel tab)
+    {
+        if (!tab.IsRenaming)
+            return;
+
+        var newName = tab.EditingName?.Trim();
+        tab.IsRenaming = false;
+
+        if (string.IsNullOrWhiteSpace(newName) || newName == tab.Title)
+            return;
+
+        tab.Title = newName;
+        if (tab.Media != null && _currentSong != null)
+        {
+            tab.Media.Title = newName;
+            await _songDataService.SaveSongAsync(_currentSong);
+        }
+    }
+
+    private void CancelTabRename(SongTabViewModel tab)
+    {
+        tab.IsRenaming = false;
+        tab.EditingName = tab.Title;
+    }
+
+    public void ReorderTab(SongTabViewModel source, SongTabViewModel target, bool insertBefore)
+    {
+        if (source.Media == null || target.Media == null || _currentSong == null || source == target)
+            return;
+
+        var sourceIdx = SongTabViewModels.IndexOf(source);
+        var targetIdx = SongTabViewModels.IndexOf(target);
+        if (sourceIdx < 0 || targetIdx < 0)
+            return;
+
+        // Move(fromIdx, toIdx) removes the item first, so toIdx is in the post-removal array.
+        // If source precedes target, removing source shifts target down by one.
+        var toIdx = insertBefore
+            ? (sourceIdx < targetIdx ? targetIdx - 1 : targetIdx)
+            : (sourceIdx < targetIdx ? targetIdx : targetIdx + 1);
+
+        if (sourceIdx != toIdx)
+        {
+            // Preserve the active tab — TabStrip resets SelectedItem on CollectionChanged.
+            var previousSelected = SelectedTab;
+            SongTabViewModels.Move(sourceIdx, toIdx);
+            SelectedTab = previousSelected;
+        }
+
+        var mediaSourceIdx = _currentSong.Media.IndexOf(source.Media);
+        var mediaTargetIdx = _currentSong.Media.IndexOf(target.Media);
+        if (mediaSourceIdx < 0 || mediaTargetIdx < 0)
+            return;
+
+        var mediaToIdx = insertBefore
+            ? (mediaSourceIdx < mediaTargetIdx ? mediaTargetIdx - 1 : mediaTargetIdx)
+            : (mediaSourceIdx < mediaTargetIdx ? mediaTargetIdx : mediaTargetIdx + 1);
+
+        if (mediaSourceIdx != mediaToIdx)
+        {
+            _currentSong.Media.Move(mediaSourceIdx, mediaToIdx);
+            _ = _songDataService.SaveSongAsync(_currentSong);
+        }
     }
 
     private void ConfirmAndCloseTab(MediaBase media)

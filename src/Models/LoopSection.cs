@@ -1,11 +1,12 @@
 using Avalonia.Media;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using Rehearse.Core;
 using System.Text.Json.Serialization;
 
 namespace Rehearse.Models;
 
-public class LoopSection : ReactiveObject
+public class LoopSection : ReactiveObject, IInlineRenamable
 {
     [Reactive] public string? Name { get; set; }
     [Reactive] public TimeSpan? StartTime { get; set; }

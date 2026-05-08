@@ -430,7 +430,10 @@ public class VideoTimelineControl : Control
             var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
             var xEnd = tx + TimeToX(section.EndTime.Value, tw, dur);
 
-            _sectionBodyHits.Add((new Rect(xStart, trackY - 2.5, xEnd - xStart, _trackHeight + 5), section));
+            var hitRect = new Rect(xStart, trackY - _markerOverhang, xEnd - xStart, _trackHeight + _markerOverhang * 2);
+            _sectionBodyHits.Add((hitRect, section));
+            // Transparent fill registers the above/below-track interior for pointer hit-testing
+            ctx.DrawRectangle(Brushes.Transparent, null, hitRect);
 
             bool isSelected = selectedSet.Contains(section);
             if (isSelected || IsEncapsulated(section, mergedSpan)) continue;
@@ -609,7 +612,6 @@ public class VideoTimelineControl : Control
         }
         _previewFraction = PositionToFraction(x);
         NotifyPreviewedSections();
-        ResetPreviewClearTimer();
         InvalidateVisual();
     }
 
