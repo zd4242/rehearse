@@ -42,6 +42,10 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     public IObservable<double> Volume => this.WhenAnyValue(x => x.InternalVolume);
     public virtual IObservable<bool> CanControlPlayer => IsReady;
 
+    // Compensates for the window-level LayoutTransformControl so native video controls
+    // (WebView, VideoView) are sized to their correct physical bounds at any zoom level.
+    [Reactive] public double InverseUiScale { get; private set; }
+
     public abstract void Play();
     public abstract void Pause();
     public abstract void SeekTo(TimeSpan time);
@@ -50,12 +54,20 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     {
         InternalVolume = volume;
     }
-    
+
     protected VideoPlayerViewModelBase(
         ISongDataService songDataService,
+        ISettingsService settingsService,
         MediaControlsFactory mediaControlsFactory)
     {
         LoopingManager = new LoopingManager();
+
+        InverseUiScale = 1.0 / settingsService.Current.UiScale;
+        settingsService.SettingsChanged
+            .Select(s => 1.0 / s.UiScale)
+            .DistinctUntilChanged()
+            .Subscribe(scale => InverseUiScale = scale)
+            .DisposeWith(Disposables);
 
         InternalPlaybackRate = 1.0;
         InternalStatusText = "Loading...";

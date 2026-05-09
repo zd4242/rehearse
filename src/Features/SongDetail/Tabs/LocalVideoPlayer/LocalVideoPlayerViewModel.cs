@@ -26,10 +26,11 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     public LocalVideoPlayerViewModel(
         ISongDataService songDataService,
+        ISettingsService settingsService,
         IVlcInitializationService vlcInitializationService,
         IVideoStorageService videoStorageService,
         MediaControlsFactory mediaControlsFactory)
-        : base(songDataService, mediaControlsFactory)
+        : base(songDataService, settingsService, mediaControlsFactory)
     {
         _vlcInitializationService = vlcInitializationService;
         _videoStorageService = videoStorageService;

@@ -39,8 +39,13 @@
 
     <Grid RowDefinitions="*, Auto" Background="{DynamicResource DeepBackground}">
         <!-- === Player Area (Row 0) === -->
-        <Border Grid.Row="0"
-                CornerRadius="10"
+        <!-- Counter-transform: cancels the window-level LayoutTransformControl so the native
+             WebView HWND is placed at its correct physical bounds at any zoom level. -->
+        <LayoutTransformControl Grid.Row="0">
+            <LayoutTransformControl.LayoutTransform>
+                <ScaleTransform ScaleX="{Binding InverseUiScale}" ScaleY="{Binding InverseUiScale}"/>
+            </LayoutTransformControl.LayoutTransform>
+        <Border CornerRadius="10"
                 ClipToBounds="True"
                 Margin="10,10,10,0">
         <Panel>
@@ -75,6 +80,7 @@
 
         </Panel>
         </Border>
+        </LayoutTransformControl>
 
         <!-- === Controls Area (Row 1) === -->
         <Border Grid.Row="1"

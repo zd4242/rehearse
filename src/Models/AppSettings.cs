@@ -6,6 +6,7 @@ public class AppSettings
 {
     // Appearance
     public AppTheme Theme { get; set; } = AppTheme.Dark;
+    public double UiScale { get; set; } = 1.0;
 
     // Playback
     public VideoPlayerType DefaultVideoPlayer { get; set; } = VideoPlayerType.YouTube;

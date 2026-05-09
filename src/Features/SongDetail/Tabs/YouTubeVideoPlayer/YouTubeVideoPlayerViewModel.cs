@@ -61,9 +61,10 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     public YouTubeVideoPlayerViewModel(
         ILoggingService loggingService,
         ISongDataService songDataService,
+        ISettingsService settingsService,
         IHotkeyService hotkeyService,
         MediaControlsFactory mediaControlsFactory)
-        : base(songDataService, mediaControlsFactory)
+        : base(songDataService, settingsService, mediaControlsFactory)
     {
         InternalVolume = _defaultVolume;
 

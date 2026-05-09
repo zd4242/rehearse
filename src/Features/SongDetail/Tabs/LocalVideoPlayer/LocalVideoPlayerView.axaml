@@ -11,14 +11,20 @@
 
     <Grid RowDefinitions="*, Auto" Background="{DynamicResource DeepBackground}">
         <!-- Video Area -->
-        <Border Grid.Row="0"
-                Background="Black"
-                IsVisible="{Binding CanShowPlayer}"
-                CornerRadius="10"
-                ClipToBounds="True"
-                Margin="10,10,10,0">
-            <vlc:VideoView x:Name="videoView" MediaPlayer="{Binding MediaPlayer}"/>
-        </Border>
+        <!-- Counter-transform: cancels the window-level LayoutTransformControl so the native
+             VideoView HWND is placed at its correct physical bounds at any zoom level. -->
+        <LayoutTransformControl Grid.Row="0">
+            <LayoutTransformControl.LayoutTransform>
+                <ScaleTransform ScaleX="{Binding InverseUiScale}" ScaleY="{Binding InverseUiScale}"/>
+            </LayoutTransformControl.LayoutTransform>
+            <Border Background="Black"
+                    IsVisible="{Binding CanShowPlayer}"
+                    CornerRadius="10"
+                    ClipToBounds="True"
+                    Margin="10,10,10,0">
+                <vlc:VideoView x:Name="videoView" MediaPlayer="{Binding MediaPlayer}"/>
+            </Border>
+        </LayoutTransformControl>
 
         <!-- Media Controls -->
         <Border Grid.Row="1"

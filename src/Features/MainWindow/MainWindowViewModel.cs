@@ -15,11 +15,17 @@ namespace Rehearse.Features.MainWindow;
 
 public class MainWindowViewModel : ViewModelBase
 {
+    private const double ZoomStep = 0.1;
+    private const double ZoomMin = 0.5;
+    private const double ZoomMax = 3.0;
+
     public NotificationOverlayViewModel NotificationOverlay { get; }
 
     [Reactive] public ViewModelBase? CurrentPage { get; set; }
     [Reactive] private bool SongDetailViewModelLoaded { get; set; }
+    [Reactive] public double UiScale { get; private set; }
 
+    private readonly ISettingsService _settingsService;
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
     private readonly Func<SettingsViewModel> _settingsViewModelFactory;
@@ -31,14 +37,19 @@ public class MainWindowViewModel : ViewModelBase
     private readonly SerialDisposable _loadSongWaiter = new();
 
     public ICommand OpenSettingsCommand { get; }
+    public ICommand ZoomInCommand { get; }
+    public ICommand ZoomOutCommand { get; }
+    public ICommand ResetZoomCommand { get; }
 
     public MainWindowViewModel(
         Func<SongSelectViewModel> songSelectViewModelFactory,
         Func<SongDetailViewModel> songDetailViewModelFactory,
         Func<SettingsViewModel> settingsViewModelFactory,
         NotificationOverlayViewModel notificationOverlay,
+        ISettingsService settingsService,
         ILoggingService loggingService)
     {
+        _settingsService = settingsService;
         _songSelectViewModel = songSelectViewModelFactory();
         _loggingService = loggingService;
         _songDetailViewModelFactory = songDetailViewModelFactory;
@@ -49,6 +60,14 @@ public class MainWindowViewModel : ViewModelBase
 
         _loadSongWaiter.DisposeWith(Disposables);
 
+        ApplyScale(settingsService.Current.UiScale);
+
+        settingsService.SettingsChanged
+            .Select(s => s.UiScale)
+            .DistinctUntilChanged()
+            .Subscribe(ApplyScale)
+            .DisposeWith(Disposables);
+
         Observable.Start(LoadSongDetailViewModel, RxApp.TaskpoolScheduler);
 
         _songSelectViewModel.SongSelected.Subscribe(async (song) => await LoadSong(song))
@@ -58,6 +77,25 @@ public class MainWindowViewModel : ViewModelBase
             .Select(page => page is not SettingsViewModel);
 
         OpenSettingsCommand = ReactiveCommand.Create(OpenSettings, canOpenSettings);
+
+        var canZoomIn = this.WhenAnyValue(x => x.UiScale).Select(s => s < ZoomMax);
+        var canZoomOut = this.WhenAnyValue(x => x.UiScale).Select(s => s > ZoomMin);
+        var canReset = this.WhenAnyValue(x => x.UiScale).Select(s => Math.Abs(s - 1.0) > 0.001);
+
+        ZoomInCommand = ReactiveCommand.Create(() => AdjustZoom(+ZoomStep), canZoomIn);
+        ZoomOutCommand = ReactiveCommand.Create(() => AdjustZoom(-ZoomStep), canZoomOut);
+        ResetZoomCommand = ReactiveCommand.Create(() => _settingsService.Update(s => s.UiScale = 1.0), canReset);
+    }
+
+    private void AdjustZoom(double delta)
+    {
+        var next = Math.Clamp(Math.Round(UiScale + delta, 1), ZoomMin, ZoomMax);
+        _settingsService.Update(s => s.UiScale = next);
+    }
+
+    private void ApplyScale(double scale)
+    {
+        UiScale = scale;
     }
 
     private void OpenSettings()
