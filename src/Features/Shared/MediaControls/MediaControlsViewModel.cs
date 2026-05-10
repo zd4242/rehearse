@@ -503,13 +503,15 @@ public class MediaControlsViewModel : ViewModelBase
         _modalService.ShowModal(confirmationVm);
     }
 
+    private const double _minLoopDurationSeconds = 0.5;
+
     public async Task AdjustActiveLoopStartTime(double delta)
     {
         await AdjustActiveLoopTime(delta,
             section => section.StartTime,
             (section, time) => section.StartTime = time,
             (section, clampedTime) => section.EndTime.HasValue
-                ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds)
+                ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds - _minLoopDurationSeconds)
                 : clampedTime);
     }
 
@@ -519,8 +521,13 @@ public class MediaControlsViewModel : ViewModelBase
             section => section.EndTime,
             (section, time) => section.EndTime = time,
             (section, clampedTime) => section.StartTime.HasValue
-                ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds)
+                ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds + _minLoopDurationSeconds)
                 : clampedTime);
+    }
+
+    public async Task SaveLoopSectionTimeAsync()
+    {
+        await _onSaveRequired();
     }
 
     private async Task AdjustActiveLoopTime(

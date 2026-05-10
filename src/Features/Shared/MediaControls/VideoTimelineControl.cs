@@ -77,6 +77,11 @@ public class VideoTimelineControl : Control
     public event EventHandler<TimeSpan>? SeekRequested;
     public event EventHandler<LoopSection>? LoopSectionClicked;
     public event EventHandler<IReadOnlyList<LoopSection>?>? PreviewedSectionsChanged;
+    public event EventHandler<double>? StartTimeWheelRequested;
+    public event EventHandler<double>? EndTimeWheelRequested;
+    public event EventHandler<TimeSpan>? StartTimeDragMoved;
+    public event EventHandler<TimeSpan>? EndTimeDragMoved;
+    public event EventHandler? MarkerDragCompleted;
 
     // --- Layout constants ---
     private const double _trackHeight = 16.9;
@@ -100,6 +105,9 @@ public class VideoTimelineControl : Control
     private double? _previewFraction;
     private DispatcherTimer? _previewClearTimer;
     private readonly List<(Rect Bounds, LoopSection Section)> _sectionBodyHits = [];
+    private readonly List<(Rect Bounds, bool IsStart)> _timeLabelHits = [];
+    private bool _isDraggingMarker;
+    private bool _isDraggingStartMarker;
 
     // --- Collection subscriptions ---
     private INotifyCollectionChanged? _sectionsCollection;
@@ -272,6 +280,7 @@ public class VideoTimelineControl : Control
     public override void Render(DrawingContext ctx)
     {
         _sectionBodyHits.Clear();
+        _timeLabelHits.Clear();
 
         var w = Bounds.Width;
         var h = Bounds.Height;
@@ -325,6 +334,8 @@ public class VideoTimelineControl : Control
         DrawSectionMarkers(ctx, sections, selectedList, selectedSet, mergedSpan, hoveredSection, tw, dur, trackY, trackCY, tx);
 
         DrawPlayhead(ctx, tx, tw, trackY);
+
+        DrawLoopTimingLabels(ctx, selectedList, mergedSpan, tw, dur, trackY, tx);
 
         DrawTimeLabel(ctx, dur, w, h, tx, tw);
     }
@@ -419,7 +430,8 @@ public class VideoTimelineControl : Control
                 null,
                 new Rect(xMs, trackY - 3.1, xMe - xMs, _trackHeight + 6.3));
 
-            if (hoveredSection != null && dur > 0 && hoveredSection.StartTime.HasValue && hoveredSection.EndTime.HasValue)
+            if (hoveredSection != null && dur > 0 && hoveredSection.StartTime.HasValue && hoveredSection.EndTime.HasValue
+                && !IsEncapsulated(hoveredSection, mergedSpan))
                 DrawSectionFill(ctx, hoveredSection, tw, dur, trackY, alpha: 215, vertOverflow: 3.1, xOffset: tx);
         }
         else if (selectedList.Count == 1)
@@ -487,7 +499,8 @@ public class VideoTimelineControl : Control
             DrawMarker(ctx, tx + TimeToX(mergedSpan.Value.Start, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: true, widthOverride: 3.5);
             DrawMarker(ctx, tx + TimeToX(mergedSpan.Value.End, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: false, widthOverride: 3.5);
 
-            if (hoveredSection != null && hoveredSection.StartTime.HasValue && hoveredSection.EndTime.HasValue)
+            if (hoveredSection != null && hoveredSection.StartTime.HasValue && hoveredSection.EndTime.HasValue
+                && !IsEncapsulated(hoveredSection, mergedSpan))
             {
                 var baseColor = hoveredSection.SectionColor;
                 var xStart = tx + TimeToX(hoveredSection.StartTime.Value, tw, dur);
@@ -523,6 +536,103 @@ public class VideoTimelineControl : Control
             13,
             new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)));
         ctx.DrawText(ft, new Point(tx + tw - ft.Width - 8, (h - ft.Height) / 2));
+    }
+
+    private void DrawLoopTimingLabels(DrawingContext ctx,
+        List<LoopSection> selectedList, (TimeSpan Start, TimeSpan End)? mergedSpan,
+        double tw, double dur, double trackY, double tx)
+    {
+        if (selectedList.Count == 0 || dur <= 0) return;
+
+        bool isMultiSelect = selectedList.Count > 1;
+        TimeSpan? startTime, endTime;
+
+        if (isMultiSelect)
+        {
+            startTime = mergedSpan?.Start;
+            endTime   = mergedSpan?.End;
+        }
+        else
+        {
+            startTime = selectedList[0].StartTime;
+            endTime   = selectedList[0].EndTime;
+        }
+
+        if (!startTime.HasValue && !endTime.HasValue) return;
+
+        var labelBrush = new SolidColorBrush(isMultiSelect
+            ? Color.FromArgb(220, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B)
+            : Color.FromArgb(220, 255, 255, 255));
+        var typeface = new Typeface("Segoe UI", weight: FontWeight.SemiBold);
+        const double FontSize = 12;
+        const double LabelPadH = 3;
+        const double LabelPadV = 2;
+        const double CornerR = 3;
+        const double LabelGap = 4;
+
+        var activeMarkerTop    = trackY - (_markerOverhang + 5.0);
+        var activeMarkerBottom = trackY + _trackHeight + (_markerOverhang + 5.0);
+
+        FormattedText? startFt = null, endFt = null;
+        double xStartCenter = 0, xEndCenter = 0;
+
+        if (startTime.HasValue)
+        {
+            startFt = new FormattedText(
+                FormatTimeLabel(startTime.Value),
+                System.Globalization.CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, typeface, FontSize, labelBrush);
+            xStartCenter = tx + TimeToX(startTime.Value, tw, dur);
+        }
+
+        if (endTime.HasValue)
+        {
+            endFt = new FormattedText(
+                FormatTimeLabel(endTime.Value),
+                System.Globalization.CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, typeface, FontSize, labelBrush);
+            xEndCenter = tx + TimeToX(endTime.Value, tw, dur);
+        }
+
+        double defaultY = activeMarkerTop - (startFt?.Height ?? endFt?.Height ?? 0) - LabelGap;
+        double startY = defaultY;
+        double endY   = defaultY;
+
+        // Stagger start label below if both are present and would overlap
+        if (startFt != null && endFt != null)
+        {
+            double gap = xEndCenter - xStartCenter;
+            if (gap < startFt.Width / 2 + endFt.Width / 2 + 10)
+                startY = activeMarkerBottom + LabelGap;
+        }
+
+        var bgBrush = new SolidColorBrush(Color.FromArgb(140, 20, 20, 20));
+
+        if (startFt != null)
+        {
+            double lx = Math.Clamp(xStartCenter - startFt.Width / 2, tx, tx + tw - startFt.Width);
+            var bgRect = new Rect(lx - LabelPadH, startY - LabelPadV, startFt.Width + LabelPadH * 2, startFt.Height + LabelPadV * 2);
+            ctx.DrawRectangle(bgBrush, null, bgRect, CornerR, CornerR);
+            ctx.DrawText(startFt, new Point(lx, startY));
+            _timeLabelHits.Add((bgRect, true));
+        }
+
+        if (endFt != null)
+        {
+            double lx = Math.Clamp(xEndCenter - endFt.Width / 2, tx, tx + tw - endFt.Width);
+            var bgRect = new Rect(lx - LabelPadH, endY - LabelPadV, endFt.Width + LabelPadH * 2, endFt.Height + LabelPadV * 2);
+            ctx.DrawRectangle(bgBrush, null, bgRect, CornerR, CornerR);
+            ctx.DrawText(endFt, new Point(lx, endY));
+            _timeLabelHits.Add((bgRect, false));
+        }
+    }
+
+    private static string FormatTimeLabel(TimeSpan t)
+    {
+        var cs = t.Milliseconds / 10;
+        if (t.TotalSeconds >= 60)
+            return $"{(int)t.TotalMinutes}:{t.Seconds:D2}.{cs:D2}";
+        return $"{t.Seconds}.{cs:D2}";
     }
 
     private void DrawGlow(DrawingContext ctx, double w, double trackY, Color color)
@@ -636,9 +746,33 @@ public class VideoTimelineControl : Control
 
     // --- Pointer events ---
 
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        var pos = e.GetPosition(this);
+        var delta = e.Delta.Y > 0 ? 0.05 : -0.05;
+        foreach (var (hitRect, isStart) in _timeLabelHits)
+        {
+            if (!hitRect.Contains(pos)) continue;
+            if (isStart) StartTimeWheelRequested?.Invoke(this, delta);
+            else         EndTimeWheelRequested?.Invoke(this, delta);
+            e.Handled = true;
+            return;
+        }
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+
+        if (_isDraggingMarker)
+        {
+            var time = XToTime(e.GetPosition(this).X);
+            if (_isDraggingStartMarker) StartTimeDragMoved?.Invoke(this, time);
+            else                        EndTimeDragMoved?.Invoke(this, time);
+            return;
+        }
+
         var x = e.GetPosition(this).X;
         if (_isScrubbing)
         {
@@ -682,6 +816,20 @@ public class VideoTimelineControl : Control
 
         var pos = e.GetPosition(this);
 
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            foreach (var (hitRect, isStart) in _timeLabelHits)
+            {
+                if (hitRect.Contains(pos))
+                {
+                    _isDraggingMarker = true;
+                    _isDraggingStartMarker = isStart;
+                    e.Pointer.Capture(this);
+                    return;
+                }
+            }
+        }
+
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             for (int i = _sectionBodyHits.Count - 1; i >= 0; i--)
@@ -702,6 +850,15 @@ public class VideoTimelineControl : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+
+        if (_isDraggingMarker)
+        {
+            _isDraggingMarker = false;
+            e.Pointer.Capture(null);
+            MarkerDragCompleted?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         if (!_isScrubbing)
             return;
 

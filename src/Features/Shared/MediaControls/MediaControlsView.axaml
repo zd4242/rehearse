@@ -128,7 +128,7 @@
             TickFiredCount="{Binding TickFiredCount}"
             IsLastTickFired="{Binding IsLastTickFired}"
             IsEnabled="{Binding AreControlsEnabled}"
-            Height="95"
+            Height="110"
             Margin="8,0"/>
 
         <StackPanel Grid.Row="1"
@@ -442,68 +442,6 @@
                         </CheckBox.ContentTemplate>
                     </CheckBox>
 
-                    <!-- Loop Start / End Buttons (acts on ActiveLoopSection) -->
-                    <Grid HorizontalAlignment="Center" Margin="0,12,0,0" Grid.IsSharedSizeScope="True">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="StartEnd"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="StartEnd"/>
-                        </Grid.ColumnDefinitions>
-                        
-                        <StackPanel Grid.Column="0" Orientation="Vertical" HorizontalAlignment="Center" Spacing="9">
-                            <!-- StartTime Label -->
-                            <Border Classes="InteractiveBorder"
-                                    PointerWheelChanged="OnActiveLoopStartTimeWheelChanged"
-                                    ToolTip.Tip="Scroll to fine tune the loop section start time">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Classes="TimeDisplay">
-                                    <TextBlock Text="{Binding LoopingManager.LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
-                                    <TextBlock Text="{Binding LoopingManager.LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
-                                    <TextBlock Text="." Classes="Fractional">
-                                        <TextBlock.RenderTransform>
-                                            <TranslateTransform Y="1"/>
-                                        </TextBlock.RenderTransform>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding LoopingManager.LoopingStartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}"
-                                            Classes="Fractional" Margin="1,0,0,0">
-                                        <TextBlock.RenderTransform>
-                                            <TranslateTransform Y="1"/>
-                                        </TextBlock.RenderTransform>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Set StartTime Button -->
-                            <Button Command="{Binding SetLoopStartCommand}" Content="Start" Classes="SetLoopSectionTime"/>
-                        </StackPanel>
-                        
-                        <TextBlock Grid.Column="1" Text="—" Foreground="White" VerticalAlignment="Center" FontSize="16" Margin="15,0,15,25"/>
-                        
-                        <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Center" Spacing="9">
-                            <!-- EndTime Label -->
-                            <Border Classes="InteractiveBorder" 
-                                    PointerWheelChanged="OnActiveLoopEndTimeWheelChanged"
-                                    ToolTip.Tip="Scroll to fine tune the loop section end time">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Classes="TimeDisplay">
-                                    <TextBlock Text="{Binding LoopingManager.LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
-                                    <TextBlock Text="{Binding LoopingManager.LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
-                                    <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
-                                        <TextBlock.RenderTransform>
-                                            <TranslateTransform Y="1"/>
-                                        </TextBlock.RenderTransform>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding LoopingManager.LoopingEndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" 
-                                            Classes="Fractional" Margin="1,0,0,0">
-                                        <TextBlock.RenderTransform>
-                                            <TranslateTransform Y="1"/>
-                                        </TextBlock.RenderTransform>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Set EndTime Button -->
-                            <Button Command="{Binding SetLoopEndCommand}" Content="End" Classes="SetLoopSectionTime"/>
-                        </StackPanel>
-                    </Grid>
                 </StackPanel>
             </Grid>
 

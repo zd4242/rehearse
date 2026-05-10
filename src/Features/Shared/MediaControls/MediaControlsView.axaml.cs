@@ -29,6 +29,34 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
             if (ViewModel is { } vm)
                 vm.LoopingManager.PreviewedLoopSections = BuildPreviewList(vm, sections);
         };
+        timeline.StartTimeWheelRequested += async (_, delta) =>
+        {
+            if (ViewModel is { } vm) await vm.AdjustActiveLoopStartTime(delta);
+        };
+        timeline.EndTimeWheelRequested += async (_, delta) =>
+        {
+            if (ViewModel is { } vm) await vm.AdjustActiveLoopEndTime(delta);
+        };
+        timeline.StartTimeDragMoved += (_, time) =>
+        {
+            if (ViewModel?.LoopingManager.SelectedLoopSections.Count != 1) return;
+            var section = ViewModel.LoopingManager.SelectedLoopSections[0];
+            if (section.EndTime.HasValue)
+                time = TimeSpan.FromSeconds(Math.Min(time.TotalSeconds, section.EndTime.Value.TotalSeconds - 0.5));
+            section.StartTime = time;
+        };
+        timeline.EndTimeDragMoved += (_, time) =>
+        {
+            if (ViewModel?.LoopingManager.SelectedLoopSections.Count != 1) return;
+            var section = ViewModel.LoopingManager.SelectedLoopSections[0];
+            if (section.StartTime.HasValue)
+                time = TimeSpan.FromSeconds(Math.Max(time.TotalSeconds, section.StartTime.Value.TotalSeconds + 0.5));
+            section.EndTime = time;
+        };
+        timeline.MarkerDragCompleted += async (_, _) =>
+        {
+            if (ViewModel is { } vm) await vm.SaveLoopSectionTimeAsync();
+        };
 
         var listBox = this.FindControl<ListBox>("LoopSectionsListBox")!;
         listBox.ContainerPrepared += (_, e) =>
@@ -122,40 +150,6 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
 
             case < 0:
                 viewModel.LoopingManager.DecreaseNumLoopIntroTicks();
-                break;
-        }
-    }
-
-    private async void OnActiveLoopStartTimeWheelChanged(object? sender, PointerWheelEventArgs e)
-    {
-        if (DataContext is not MediaControlsViewModel viewModel)
-            return;
-
-        switch (e.Delta.Y)
-        {
-            case > 0:
-                await viewModel.AdjustActiveLoopStartTime(.05);
-                break;
-
-            case < 0:
-                await viewModel.AdjustActiveLoopStartTime(-.05);
-                break;
-        }
-    }
-
-    private async void OnActiveLoopEndTimeWheelChanged(object? sender, PointerWheelEventArgs e)
-    {
-        if (DataContext is not MediaControlsViewModel viewModel)
-            return;
-
-        switch (e.Delta.Y)
-        {
-            case > 0:
-                await viewModel.AdjustActiveLoopEndTime(.05);
-                break;
-
-            case < 0:
-                await viewModel.AdjustActiveLoopEndTime(-.05);
                 break;
         }
     }
