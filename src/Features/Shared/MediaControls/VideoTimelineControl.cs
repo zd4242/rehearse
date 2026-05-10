@@ -300,7 +300,18 @@ public class VideoTimelineControl : Control
             new Rect(tx, trackY, tw, _trackHeight),
             _trackHeight / 2, _trackHeight / 2);
 
-        DrawSectionFills(ctx, sections, selectedList, selectedSet, mergedSpan, tw, dur, trackY, tx);
+        LoopSection? hoveredSection = null;
+        if (_previewFraction.HasValue && selectedList.Count > 1 && dur > 0)
+        {
+            var hoverTime = TimeSpan.FromSeconds(_previewFraction.Value * dur);
+            hoveredSection = sections.FirstOrDefault(s =>
+                !selectedSet.Contains(s) &&
+                s.StartTime.HasValue && s.EndTime.HasValue &&
+                hoverTime >= s.StartTime.Value &&
+                hoverTime <= s.EndTime.Value);
+        }
+
+        DrawSectionFills(ctx, sections, selectedList, selectedSet, mergedSpan, hoveredSection, tw, dur, trackY, tx);
 
         if (_displayFraction > 0)
         {
@@ -311,7 +322,7 @@ public class VideoTimelineControl : Control
                 _trackHeight / 2, _trackHeight / 2);
         }
 
-        DrawSectionMarkers(ctx, sections, selectedList, selectedSet, mergedSpan, tw, dur, trackY, trackCY, tx);
+        DrawSectionMarkers(ctx, sections, selectedList, selectedSet, mergedSpan, hoveredSection, tw, dur, trackY, trackCY, tx);
 
         DrawPlayhead(ctx, tx, tw, trackY);
 
@@ -320,16 +331,21 @@ public class VideoTimelineControl : Control
 
     private List<LoopSection> BuildSelectedList(List<LoopSection> sections, double dur)
     {
+        var selectedSections = (SelectedLoopSections ?? []).ToList();
+
         if (_previewFraction.HasValue && dur > 0)
         {
-            var previewTime = TimeSpan.FromSeconds(_previewFraction.Value * dur);
+            if (selectedSections.Count > 1)
+                return selectedSections;
+
+            var hoverTime = TimeSpan.FromSeconds(_previewFraction.Value * dur);
             return [.. sections.Where(s => s.StartTime.HasValue && s.EndTime.HasValue
-                            && previewTime >= s.StartTime.Value
-                            && previewTime <= s.EndTime.Value)];
+                            && hoverTime >= s.StartTime.Value
+                            && hoverTime <= s.EndTime.Value)];
         }
         if (ExternalPreviewedLoopSections is { Count: > 0 })
             return [.. ExternalPreviewedLoopSections];
-        return [.. SelectedLoopSections ?? []];
+        return selectedSections;
     }
 
     private void NotifyPreviewedSections()
@@ -367,7 +383,8 @@ public class VideoTimelineControl : Control
 
     private static void DrawSectionFills(DrawingContext ctx, List<LoopSection> sections,
         List<LoopSection> selectedList, HashSet<LoopSection> selectedSet,
-        (TimeSpan Start, TimeSpan End)? mergedSpan, double tw, double dur, double trackY, double tx)
+        (TimeSpan Start, TimeSpan End)? mergedSpan, LoopSection? hoveredSection,
+        double tw, double dur, double trackY, double tx)
     {
         bool isMultiSelect = selectedList.Count > 1;
         bool anyActive = selectedList.Count > 0;
@@ -379,6 +396,7 @@ public class VideoTimelineControl : Control
             if (dur <= 0 || !section.StartTime.HasValue || !section.EndTime.HasValue) continue;
             if (selectedSet.Contains(section)) continue;
             if (IsEncapsulated(section, mergedSpan)) continue;
+            if (section == hoveredSection) continue;
 
             DrawSectionFill(ctx, section, tw, dur, trackY, alpha: inactiveFillAlpha, xOffset: tx);
         }
@@ -400,6 +418,9 @@ public class VideoTimelineControl : Control
                 new SolidColorBrush(Color.FromArgb(210, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B)),
                 null,
                 new Rect(xMs, trackY - 3.1, xMe - xMs, _trackHeight + 6.3));
+
+            if (hoveredSection != null && dur > 0 && hoveredSection.StartTime.HasValue && hoveredSection.EndTime.HasValue)
+                DrawSectionFill(ctx, hoveredSection, tw, dur, trackY, alpha: 215, vertOverflow: 3.1, xOffset: tx);
         }
         else if (selectedList.Count == 1)
         {
@@ -412,8 +433,8 @@ public class VideoTimelineControl : Control
 
     private void DrawSectionMarkers(DrawingContext ctx, List<LoopSection> sections,
         List<LoopSection> selectedList, HashSet<LoopSection> selectedSet,
-        (TimeSpan Start, TimeSpan End)? mergedSpan, double tw, double dur,
-        double trackY, double trackCY, double tx)
+        (TimeSpan Start, TimeSpan End)? mergedSpan, LoopSection? hoveredSection,
+        double tw, double dur, double trackY, double trackCY, double tx)
     {
         var markerTop = trackY - _markerOverhang;
         var markerHeight = _trackHeight + _markerOverhang * 2;
@@ -437,7 +458,7 @@ public class VideoTimelineControl : Control
             _sectionBodyHits.Add((hitRect, section));
 
             bool isSelected = selectedSet.Contains(section);
-            if (isSelected || IsEncapsulated(section, mergedSpan)) continue;
+            if (isSelected || IsEncapsulated(section, mergedSpan) || section == hoveredSection) continue;
 
             DrawMarker(ctx, xStart, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true);
             DrawMarker(ctx, xEnd, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false);
@@ -465,6 +486,17 @@ public class VideoTimelineControl : Control
             var multiSelectFull = Color.FromArgb(255, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B);
             DrawMarker(ctx, tx + TimeToX(mergedSpan.Value.Start, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: true, widthOverride: 3.5);
             DrawMarker(ctx, tx + TimeToX(mergedSpan.Value.End, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: false, widthOverride: 3.5);
+
+            if (hoveredSection != null && hoveredSection.StartTime.HasValue && hoveredSection.EndTime.HasValue)
+            {
+                var baseColor = hoveredSection.SectionColor;
+                var xStart = tx + TimeToX(hoveredSection.StartTime.Value, tw, dur);
+                var xEnd = tx + TimeToX(hoveredSection.EndTime.Value, tw, dur);
+                DrawMarker(ctx, xStart, activeMarkerTop, activeMarkerHeight, trackCY,
+                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true, widthOverride: 4.0);
+                DrawMarker(ctx, xEnd, activeMarkerTop, activeMarkerHeight, trackCY,
+                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: 4.0);
+            }
         }
     }
 
