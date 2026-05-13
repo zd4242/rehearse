@@ -127,6 +127,7 @@
             ExternalPreviewedLoopSections="{Binding LoopingManager.PreviewedLoopSections}"
             TickFiredCount="{Binding TickFiredCount}"
             IsLastTickFired="{Binding IsLastTickFired}"
+            IsLocked="{Binding IsLocked}"
             IsEnabled="{Binding AreControlsEnabled}"
             Height="110"
             Margin="8,0"/>
@@ -249,7 +250,7 @@
                 <DockPanel Grid.Column="0" LastChildFill="True" MinWidth="300" MaxWidth="350">
                     <!-- Header for ListBox: Title, Link Button, and Add Button -->
                     <Border DockPanel.Dock="Top" Padding="5,0,2,5">
-                        <Grid ColumnDefinitions="*,Auto,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                             <TextBlock Grid.Column="0" Text="Loop Sections" Foreground="White" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"/>
                             <Button Grid.Column="1" Command="{Binding ManageLinkCommand}"
                                     Classes="HoverButton" IsVisible="{Binding CanManageLink}"
@@ -267,7 +268,23 @@
                                               IsVisible="{Binding IsLinked}"/>
                                 </Panel>
                             </Button>
-                            <Button Grid.Column="2" Command="{Binding AddNewLoopSectionCommand}"
+                            <Button Grid.Column="2" Command="{Binding ToggleLockCommand}"
+                                    Classes="HoverButton" IsVisible="True"
+                                    Width="28" Height="28" Padding="5"
+                                    ToolTip.Tip="{Binding LockButtonTooltip}"
+                                    VerticalAlignment="Center">
+                                <Panel>
+                                    <PathIcon Data="M18,8H17V6A5,5 0 0,0 12,1A5,5 0 0,0 7,6H8.9C8.9,4.29 10.29,2.9 12,2.9C13.71,2.9 15.1,4.29 15.1,6V8H6A2,2 0 0,0 4,10V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V10A2,2 0 0,0 18,8M18,20H6V10H18V20Z"
+                                              Width="14" Height="14"
+                                              Foreground="White"
+                                              IsVisible="{Binding !IsLocked}"/>
+                                    <PathIcon Data="M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V10A2,2 0 0,0 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z"
+                                              Width="14" Height="14"
+                                              Foreground="#FFB300"
+                                              IsVisible="{Binding IsLocked}"/>
+                                </Panel>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding AddNewLoopSectionCommand}"
                                     Classes="HoverButton" IsVisible="True"
                                     Width="28" Height="28" Padding="5" ToolTip.Tip="Add New Loop Section"
                                     VerticalAlignment="Center">  <!-- Make add button always visible, override HoverButton style locally -->
@@ -433,6 +450,18 @@
                     <!-- Multi-section mode toggle -->
                     <CheckBox Content="Multi-section mode"
                             IsChecked="{Binding LoopingManager.MultiLoopSectionModeActive}"
+                            HorizontalAlignment="Left"
+                            Margin="17,0,0,0">
+                        <CheckBox.ContentTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Margin="6,0,0,0" />
+                            </DataTemplate>
+                        </CheckBox.ContentTemplate>
+                    </CheckBox>
+
+                    <!-- Audio preview toggle -->
+                    <CheckBox Content="Audio boundary preview"
+                            IsChecked="{Binding IsAudioPreviewEnabled}"
                             HorizontalAlignment="Left"
                             Margin="17,0,0,0">
                         <CheckBox.ContentTemplate>

@@ -39,23 +39,27 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         };
         timeline.StartTimeDragMoved += (_, time) =>
         {
+            if (ViewModel?.IsLocked == true) return;
             if (ViewModel?.LoopingManager.SelectedLoopSections.Count != 1) return;
             var section = ViewModel.LoopingManager.SelectedLoopSections[0];
             if (section.EndTime.HasValue)
                 time = TimeSpan.FromSeconds(Math.Min(time.TotalSeconds, section.EndTime.Value.TotalSeconds - 0.5));
             section.StartTime = time;
+            ViewModel.RequestBoundaryAudioPreview(section, BoundaryEdge.Start);
         };
         timeline.EndTimeDragMoved += (_, time) =>
         {
+            if (ViewModel?.IsLocked == true) return;
             if (ViewModel?.LoopingManager.SelectedLoopSections.Count != 1) return;
             var section = ViewModel.LoopingManager.SelectedLoopSections[0];
             if (section.StartTime.HasValue)
                 time = TimeSpan.FromSeconds(Math.Max(time.TotalSeconds, section.StartTime.Value.TotalSeconds + 0.5));
             section.EndTime = time;
+            ViewModel.RequestBoundaryAudioPreview(section, BoundaryEdge.End);
         };
         timeline.MarkerDragCompleted += async (_, _) =>
         {
-            if (ViewModel is { } vm) await vm.SaveLoopSectionTimeAsync();
+            if (ViewModel is { IsLocked: false } vm) await vm.SaveLoopSectionTimeAsync();
         };
 
         var listBox = this.FindControl<ListBox>("LoopSectionsListBox")!;

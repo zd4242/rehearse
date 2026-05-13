@@ -9,6 +9,8 @@ using Rehearse.Models;
 
 namespace Rehearse.Features.Shared;
 
+public enum BoundaryEdge { Start, End }
+
 public class LoopingManager : ReactiveObject
 {
     internal static readonly Color[] SectionPalette =
@@ -30,6 +32,13 @@ public class LoopingManager : ReactiveObject
     [Reactive] public bool PlayLoopIntroTicks { get; set; }
     [Reactive] public int NumLoopIntroTicks { get; set; } = 3;
     [Reactive] public bool MultiLoopSectionModeActive { get; set; }
+
+    // Boundary audio preview — used by LoopBoundaryAudioPreviewController to audition
+    // a short window at the start/end of a loop section while the user fine-tunes it.
+    [Reactive] public bool IsAudioPreviewingBoundary { get; set; }
+    [Reactive] public BoundaryEdge? AudioPreviewEdge { get; set; }
+    [Reactive] public TimeSpan? AudioPreviewWindowStart { get; set; }
+    [Reactive] public TimeSpan? AudioPreviewWindowEnd { get; set; }
 
     [ObservableAsProperty] public TimeSpan? LoopingStartTime { get; }
     [ObservableAsProperty] public TimeSpan? LoopingEndTime { get; }

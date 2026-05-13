@@ -110,7 +110,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         InternalStatusText = status;
     }
 
-    private void InitializeMedia(LocalVideoMedia media)
+    private async void InitializeMedia(LocalVideoMedia media)
     {
         if (MediaPlayer == null || _libVlc == null)
             return;
@@ -126,13 +126,21 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         using var vlcMedia = new Media(_libVlc, videoPath);
         MediaPlayer.Media = vlcMedia;
 
-        // Duration is populated via the LengthChanged event once playback starts.
-        // Synchronous ParseLocal was removed to keep the UI thread unblocked.
         InternalIsReady = true;
         InternalStatusText = "Ready";
 
         // Initial volume sync
         MediaPlayer.Volume = (int)InternalVolume;
+
+        // Parse asynchronously so Duration is known without starting playback,
+        // making loop section markers visible on the timeline immediately.
+        try
+        {
+            await vlcMedia.Parse(MediaParseOptions.ParseLocal);
+            if (vlcMedia.Duration >= 0)
+                InternalDuration = TimeSpan.FromMilliseconds(vlcMedia.Duration);
+        }
+        catch { }
     }
 
     // --- IMediaPlayerAdapter Methods ---

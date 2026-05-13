@@ -12,6 +12,7 @@ public class AppSettings
     public VideoPlayerType DefaultVideoPlayer { get; set; } = VideoPlayerType.YouTube;
     public bool AutoplayOnSongOpen { get; set; } = false;
     public double DefaultPlaybackSpeed { get; set; } = 1.0;
+    public double LoopBoundaryAudioPreviewSeconds { get; set; } = 0.3;
 
     // Data & Backup
     public bool AutoBackupEnabled { get; set; } = true;

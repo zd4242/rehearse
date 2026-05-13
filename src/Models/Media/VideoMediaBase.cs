@@ -6,6 +6,7 @@ namespace Rehearse.Models.Media;
 public abstract class VideoMediaBase : MediaBase
 {
     [Reactive] public ObservableCollection<LoopSection> LoopSections { get; set; } = [];
-    public Guid? LinkedMediaId { get; set; }
-    public bool IsLinkPrimary { get; set; }
+    [Reactive] public Guid? LinkedMediaId { get; set; }
+    [Reactive] public bool IsLinkPrimary { get; set; }
+    [Reactive] public bool IsLocked { get; set; }
 }

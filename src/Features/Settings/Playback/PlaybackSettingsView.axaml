@@ -70,5 +70,28 @@
                 </ComboBox.ItemTemplate>
             </ComboBox>
         </StackPanel>
+
+        <!-- Loop Boundary Audio Preview Window -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Loop Boundary Audio Preview"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Length of the audio window looped at a loop section's start or end while fine-tuning the boundary (scroll wheel or marker drag)."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0" VerticalAlignment="Center">
+                <Slider Minimum="0.05"
+                        Maximum="1.0"
+                        TickFrequency="0.05"
+                        IsSnapToTickEnabled="True"
+                        Value="{Binding LoopBoundaryAudioPreviewSeconds}"
+                        Width="220"
+                        VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding LoopBoundaryAudioPreviewSeconds, StringFormat='{}{0:0.00}s'}"
+                           VerticalAlignment="Center"
+                           MinWidth="48"/>
+            </StackPanel>
+        </StackPanel>
     </StackPanel>
 </UserControl>

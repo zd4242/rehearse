@@ -33,6 +33,7 @@ public class MediaControlsViewModel : ViewModelBase
 
     private readonly Func<Task> _onSaveRequired; // Injected from the parent so that it can save changes
     private double _previousVolume = YouTubeVideoPlayerViewModel._defaultVolume; // Default restore point
+    private readonly LoopBoundaryAudioPreviewController _audioPreviewController;
     public LoopingManager LoopingManager { get; }
 
     [Reactive] public Song? Song { get; set; }
@@ -40,6 +41,8 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsLinked { get; }
     [ObservableAsProperty] public bool CanManageLink { get; }
     [ObservableAsProperty] public string? LinkButtonTooltip { get; }
+    [ObservableAsProperty] public bool IsLocked { get; }
+    [ObservableAsProperty] public string? LockButtonTooltip { get; }
 
     // --- State observed from the Adapter ---
     [ObservableAsProperty] public TimeSpan CurrentTime { get; }
@@ -55,6 +58,8 @@ public class MediaControlsViewModel : ViewModelBase
     // --- Intro tick signals (bound to VideoTimelineControl for glow animation) ---
     [Reactive] public int TickFiredCount { get; private set; }
     [Reactive] public bool IsLastTickFired { get; private set; }
+
+    [Reactive] public bool IsAudioPreviewEnabled { get; set; }
 
     // --- Commands ---
     public ReactiveCommand<Unit, Unit> PlayPauseCommand { get; }
@@ -74,6 +79,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSection, Unit> CancelRenameLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
     public ReactiveCommand<Unit, Unit> ManageLinkCommand { get; }
+    public ReactiveCommand<Unit, Unit> ToggleLockCommand { get; }
 
     private bool _loopRestartInProgress;
     private bool _isProgrammaticSelectionChange;
@@ -97,6 +103,7 @@ public class MediaControlsViewModel : ViewModelBase
         ILoggingService loggingService,
         IHotkeyService hotkeyService,
         IMediaLinkService mediaLinkService,
+        ISettingsService settingsService,
         Func<Task> onSaveRequired)
     {
         _player = player;
@@ -107,6 +114,8 @@ public class MediaControlsViewModel : ViewModelBase
         _loggingService = loggingService;
         _mediaLinkService = mediaLinkService;
         _onSaveRequired = onSaveRequired;
+        _audioPreviewController = new LoopBoundaryAudioPreviewController(player, loopingManager, settingsService);
+        Disposables.Add(_audioPreviewController);
 
         this.WhenAnyValue(x => x.VideoMedia)
             .Select(m => m != null
@@ -119,6 +128,19 @@ public class MediaControlsViewModel : ViewModelBase
         this.WhenAnyValue(x => x.IsLinked)
             .Select(linked => linked ? "Manage Link" : "Link Loop Sections")
             .ToPropertyEx(this, x => x.LinkButtonTooltip)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.VideoMedia)
+            .Select(m => m != null
+                ? m.WhenAnyValue(x => x.IsLocked)
+                : Observable.Return(false))
+            .Switch()
+            .ToPropertyEx(this, x => x.IsLocked)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.IsLocked)
+            .Select(locked => locked ? "Unlock Loop Sections" : "Lock Loop Sections")
+            .ToPropertyEx(this, x => x.LockButtonTooltip)
             .DisposeWith(Disposables);
 
         // Show the link button only when already linked (unlink still needed) OR there is more
@@ -219,14 +241,23 @@ public class MediaControlsViewModel : ViewModelBase
         // Setup Playback Commands
         PlayPauseCommand = ReactiveCommand.Create(() =>
         {
+            _audioPreviewController.EndAudioPreviewIfActive();
             if (IsPlaying)
                 _player.Pause();
             else
                 _player.Play();
         });
 
-        SkipForwardCommand = ReactiveCommand.Create(() => _player.SeekTo(CurrentTime + TimeSpan.FromSeconds(5)));
-        SkipBackwardCommand = ReactiveCommand.Create(() => _player.SeekTo(CurrentTime - TimeSpan.FromSeconds(5)));
+        SkipForwardCommand = ReactiveCommand.Create(() =>
+        {
+            _audioPreviewController.EndAudioPreviewIfActive();
+            _player.SeekTo(CurrentTime + TimeSpan.FromSeconds(5));
+        });
+        SkipBackwardCommand = ReactiveCommand.Create(() =>
+        {
+            _audioPreviewController.EndAudioPreviewIfActive();
+            _player.SeekTo(CurrentTime - TimeSpan.FromSeconds(5));
+        });
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => AdjustPlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => AdjustPlaybackRate(-0.1));
         ToggleMuteCommand = ReactiveCommand.Create(ToggleMute);
@@ -245,11 +276,15 @@ public class MediaControlsViewModel : ViewModelBase
         CancelRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(CancelRename);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
         ManageLinkCommand = ReactiveCommand.Create(OpenLinkModal);
+        ToggleLockCommand = ReactiveCommand.CreateFromTask(ToggleLockAsync);
 
         // Looping time check - restart loop if looping active
+        // Suppressed while a boundary audio preview is active — the preview controller drives
+        // its own short-window loop and restores playback when the user settles.
         this.WhenAnyValue(x => x.CurrentTime)
             .Where(_ => LoopingManager.LoopingActive
                         && !_loopRestartInProgress
+                        && !LoopingManager.IsAudioPreviewingBoundary
                         && LoopingManager.LoopingStartTime != null)
             .Where(time => time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)
             .Subscribe(async _ => await RestartLoopAsync())
@@ -257,7 +292,9 @@ public class MediaControlsViewModel : ViewModelBase
 
         // Looping time check - Make selected loop section UI track the video's time (when looping not active)
         this.WhenAnyValue(x => x.CurrentTime)
-            .Where(_ => !LoopingManager.LoopingActive && !LoopingManager.MultiLoopSectionModeActive)
+            .Where(_ => !LoopingManager.LoopingActive
+                        && !LoopingManager.MultiLoopSectionModeActive
+                        && !LoopingManager.IsAudioPreviewingBoundary)
             .Where(time => LoopingManager.SelectedLoopSections.Count == 0
                            || (LoopingManager.LoopingEndTime != null
                                && (time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)))
@@ -369,6 +406,9 @@ public class MediaControlsViewModel : ViewModelBase
 
     private async Task SetLoopStartAsync()
     {
+        if (IsLocked)
+            return;
+
         if (LoopingManager.SelectedLoopSections.Count == 1)
         {
             LoopingManager.SelectedLoopSections[0].StartTime = CurrentTime;
@@ -380,6 +420,9 @@ public class MediaControlsViewModel : ViewModelBase
 
     private async Task SetLoopEndAsync()
     {
+        if (IsLocked)
+            return;
+
         if (LoopingManager.SelectedLoopSections.Count == 1)
         {
             LoopingManager.SelectedLoopSections[0].EndTime = CurrentTime;
@@ -391,12 +434,14 @@ public class MediaControlsViewModel : ViewModelBase
 
     public void SeekToLoopSection(LoopSection section)
     {
+        _audioPreviewController.EndAudioPreviewIfActive();
         if (section.StartTime.HasValue)
             _player.SeekTo(section.StartTime.Value);
     }
 
     private async Task RestartLoopAsync()
     {
+        _audioPreviewController.EndAudioPreviewIfActive();
         if (_loopRestartInProgress || LoopingManager.SelectedLoopSections.Count == 0)
             return;
 
@@ -507,22 +552,44 @@ public class MediaControlsViewModel : ViewModelBase
 
     public async Task AdjustActiveLoopStartTime(double delta)
     {
+        if (IsLocked)
+            return;
+
         await AdjustActiveLoopTime(delta,
             section => section.StartTime,
             (section, time) => section.StartTime = time,
             (section, clampedTime) => section.EndTime.HasValue
                 ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds - _minLoopDurationSeconds)
                 : clampedTime);
+        TryRequestActiveBoundaryAudioPreview(BoundaryEdge.Start);
     }
 
     public async Task AdjustActiveLoopEndTime(double delta)
     {
+        if (IsLocked)
+            return;
+
         await AdjustActiveLoopTime(delta,
             section => section.EndTime,
             (section, time) => section.EndTime = time,
             (section, clampedTime) => section.StartTime.HasValue
                 ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds + _minLoopDurationSeconds)
                 : clampedTime);
+        TryRequestActiveBoundaryAudioPreview(BoundaryEdge.End);
+    }
+
+    private void TryRequestActiveBoundaryAudioPreview(BoundaryEdge edge)
+    {
+        if (!IsAudioPreviewEnabled || LoopingManager.SelectedLoopSections.Count != 1)
+            return;
+        _audioPreviewController.RequestAudioPreview(LoopingManager.SelectedLoopSections[0], edge);
+    }
+
+    public void RequestBoundaryAudioPreview(LoopSection section, BoundaryEdge edge)
+    {
+        if (!IsAudioPreviewEnabled)
+            return;
+        _audioPreviewController.RequestAudioPreview(section, edge);
     }
 
     public async Task SaveLoopSectionTimeAsync()
@@ -571,6 +638,24 @@ public class MediaControlsViewModel : ViewModelBase
         }
     }
 
+    private async Task ToggleLockAsync()
+    {
+        if (VideoMedia == null)
+            return;
+
+        var newValue = !VideoMedia.IsLocked;
+        VideoMedia.IsLocked = newValue;
+
+        if (VideoMedia.LinkedMediaId.HasValue && Song != null)
+        {
+            var linked = _mediaLinkService.GetLinkedMedia(VideoMedia, Song);
+            if (linked != null)
+                linked.IsLocked = newValue;
+        }
+
+        await _onSaveRequired();
+    }
+
     private void OpenLinkModal()
     {
         if (Song == null || VideoMedia == null)
@@ -617,7 +702,11 @@ public class MediaControlsViewModel : ViewModelBase
         _modalService.ShowModal(modalVm);
     }
 
-    public void Seek(TimeSpan time) => _player.SeekTo(time);
+    public void Seek(TimeSpan time)
+    {
+        _audioPreviewController.EndAudioPreviewIfActive();
+        _player.SeekTo(time);
+    }
 
     public void AdjustPlaybackRate(double delta)
     {

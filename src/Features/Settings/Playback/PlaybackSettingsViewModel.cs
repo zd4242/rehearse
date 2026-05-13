@@ -15,6 +15,7 @@ public class PlaybackSettingsViewModel : ViewModelBase
     [Reactive] public VideoPlayerType DefaultVideoPlayer { get; set; }
     [Reactive] public bool AutoplayOnSongOpen { get; set; }
     [Reactive] public double DefaultPlaybackSpeed { get; set; }
+    [Reactive] public double LoopBoundaryAudioPreviewSeconds { get; set; }
 
     public IReadOnlyList<VideoPlayerType> VideoPlayerOptions { get; } =
         [VideoPlayerType.YouTube, VideoPlayerType.Local];
@@ -30,6 +31,7 @@ public class PlaybackSettingsViewModel : ViewModelBase
         DefaultVideoPlayer = current.DefaultVideoPlayer;
         AutoplayOnSongOpen = current.AutoplayOnSongOpen;
         DefaultPlaybackSpeed = current.DefaultPlaybackSpeed;
+        LoopBoundaryAudioPreviewSeconds = current.LoopBoundaryAudioPreviewSeconds;
 
         this.WhenAnyValue(x => x.DefaultVideoPlayer)
             .Skip(1)
@@ -44,6 +46,11 @@ public class PlaybackSettingsViewModel : ViewModelBase
         this.WhenAnyValue(x => x.DefaultPlaybackSpeed)
             .Skip(1)
             .Subscribe(v => _settingsService.Update(s => s.DefaultPlaybackSpeed = v))
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.LoopBoundaryAudioPreviewSeconds)
+            .Skip(1)
+            .Subscribe(v => _settingsService.Update(s => s.LoopBoundaryAudioPreviewSeconds = v))
             .DisposeWith(Disposables);
     }
 }

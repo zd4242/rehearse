@@ -43,6 +43,7 @@ public class MediaLinkService : IMediaLinkService
         secondary.LinkedMediaId = primary.Id;
         secondary.IsLinkPrimary = false;
         secondary.LoopSections = primary.LoopSections;
+        secondary.IsLocked = primary.IsLocked;
     }
 
     public void Unlink(VideoMediaBase media, Song song)

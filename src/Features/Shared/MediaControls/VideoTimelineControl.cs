@@ -31,6 +31,9 @@ public class VideoTimelineControl : Control
     public static readonly StyledProperty<IReadOnlyList<LoopSection>?> ExternalPreviewedLoopSectionsProperty =
         AvaloniaProperty.Register<VideoTimelineControl, IReadOnlyList<LoopSection>?>(nameof(ExternalPreviewedLoopSections));
 
+    public static readonly StyledProperty<bool> IsLockedProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, bool>(nameof(IsLocked));
+
     public TimeSpan CurrentTime
     {
         get => GetValue(CurrentTimeProperty);
@@ -71,6 +74,12 @@ public class VideoTimelineControl : Control
     {
         get => GetValue(ExternalPreviewedLoopSectionsProperty);
         set => SetValue(ExternalPreviewedLoopSectionsProperty, value);
+    }
+
+    public bool IsLocked
+    {
+        get => GetValue(IsLockedProperty);
+        set => SetValue(IsLockedProperty, value);
     }
 
     // --- Events ---
@@ -128,7 +137,8 @@ public class VideoTimelineControl : Control
         AffectsRender<VideoTimelineControl>(
             CurrentTimeProperty, DurationProperty,
             LoopSectionsProperty, SelectedLoopSectionsProperty,
-            ExternalPreviewedLoopSectionsProperty);
+            ExternalPreviewedLoopSectionsProperty,
+            IsLockedProperty);
 
         FocusableProperty.OverrideDefaultValue<VideoTimelineControl>(false);
         ClipToBoundsProperty.OverrideDefaultValue<VideoTimelineControl>(false);
@@ -560,9 +570,11 @@ public class VideoTimelineControl : Control
 
         if (!startTime.HasValue && !endTime.HasValue) return;
 
-        var labelBrush = new SolidColorBrush(isMultiSelect
-            ? Color.FromArgb(220, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B)
-            : Color.FromArgb(220, 255, 255, 255));
+        var labelBrush = new SolidColorBrush(IsLocked
+            ? Color.FromArgb(140, 200, 200, 200)
+            : isMultiSelect
+                ? Color.FromArgb(220, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B)
+                : Color.FromArgb(220, 255, 255, 255));
         var typeface = new Typeface("Segoe UI", weight: FontWeight.SemiBold);
         const double FontSize = 12;
         const double LabelPadH = 3;
@@ -816,7 +828,7 @@ public class VideoTimelineControl : Control
 
         var pos = e.GetPosition(this);
 
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        if (!IsLocked && !e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             foreach (var (hitRect, isStart) in _timeLabelHits)
             {
