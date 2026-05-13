@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Rehearse.Models;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
@@ -33,6 +34,12 @@ public class VideoTimelineControl : Control
 
     public static readonly StyledProperty<bool> IsLockedProperty =
         AvaloniaProperty.Register<VideoTimelineControl, bool>(nameof(IsLocked));
+
+    public static readonly StyledProperty<bool> IsPlayingProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, bool>(nameof(IsPlaying));
+
+    public static readonly StyledProperty<double> PlaybackRateProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, double>(nameof(PlaybackRate), 1.0);
 
     public TimeSpan CurrentTime
     {
@@ -82,6 +89,18 @@ public class VideoTimelineControl : Control
         set => SetValue(IsLockedProperty, value);
     }
 
+    public bool IsPlaying
+    {
+        get => GetValue(IsPlayingProperty);
+        set => SetValue(IsPlayingProperty, value);
+    }
+
+    public double PlaybackRate
+    {
+        get => GetValue(PlaybackRateProperty);
+        set => SetValue(PlaybackRateProperty, value);
+    }
+
     // --- Events ---
     public event EventHandler<TimeSpan>? SeekRequested;
     public event EventHandler<LoopSection>? LoopSectionClicked;
@@ -129,6 +148,14 @@ public class VideoTimelineControl : Control
     private DateTime _glowPulseStart;
     private const double _glowDurationMs = 150;
 
+    // --- Playhead interpolation state ---
+    // The audio engine reports CurrentTime ~every 250ms; between syncs we predict
+    // the playhead position forward using a stopwatch so motion stays smooth at ~60fps.
+    private DispatcherTimer? _interpTimer;
+    private readonly Stopwatch _interpStopwatch = new();
+    private TimeSpan _interpBaselineTime;
+    private const double _interpIntervalMs = 16;
+
     // --- Computed layout ---
     private double TrackWidth => Bounds.Width - _trackPadX * 2;
 
@@ -153,6 +180,28 @@ public class VideoTimelineControl : Control
         {
             var dur = Duration.TotalSeconds;
             _displayFraction = dur > 0 ? CurrentTime.TotalSeconds / dur : 0;
+
+            if (change.Property == CurrentTimeProperty)
+            {
+                _interpBaselineTime = CurrentTime;
+                _interpStopwatch.Restart();
+            }
+        }
+        else if (change.Property == IsPlayingProperty)
+        {
+            if (IsPlaying)
+                StartInterpolation();
+            else
+                StopInterpolation();
+        }
+        else if (change.Property == PlaybackRateProperty)
+        {
+            // Re-baseline so the new rate applies from "now" without a jump.
+            var dur = Duration.TotalSeconds;
+            _interpBaselineTime = dur > 0
+                ? TimeSpan.FromSeconds(Math.Clamp(_displayFraction * dur, 0, dur))
+                : CurrentTime;
+            _interpStopwatch.Restart();
         }
         else if (change.Property == LoopSectionsProperty)
         {
@@ -204,6 +253,49 @@ public class VideoTimelineControl : Control
         InvalidateVisual();
         if (_glowIntensity <= 0)
             _glowTimer!.Stop();
+    }
+
+    // --- Playhead interpolation ---
+
+    private void StartInterpolation()
+    {
+        _interpBaselineTime = CurrentTime;
+        _interpStopwatch.Restart();
+
+        _interpTimer ??= new DispatcherTimer(DispatcherPriority.Render)
+        {
+            Interval = TimeSpan.FromMilliseconds(_interpIntervalMs)
+        };
+        _interpTimer.Tick -= OnInterpTimerTick;
+        _interpTimer.Tick += OnInterpTimerTick;
+        _interpTimer.Start();
+    }
+
+    private void StopInterpolation()
+    {
+        _interpTimer?.Stop();
+        _interpStopwatch.Reset();
+
+        // Snap to the real synced position so we don't leave a stale prediction on screen.
+        var dur = Duration.TotalSeconds;
+        _displayFraction = dur > 0 ? CurrentTime.TotalSeconds / dur : 0;
+        InvalidateVisual();
+    }
+
+    private void OnInterpTimerTick(object? sender, EventArgs e)
+    {
+        if (_isScrubbing || _isDraggingMarker)
+            return;
+
+        var dur = Duration.TotalSeconds;
+        if (dur <= 0)
+            return;
+
+        var elapsedSec = _interpStopwatch.Elapsed.TotalSeconds * PlaybackRate;
+        var predicted = Math.Clamp(_interpBaselineTime.TotalSeconds + elapsedSec, 0, dur);
+
+        _displayFraction = predicted / dur;
+        InvalidateVisual();
     }
 
     // --- Collection subscription management ---
@@ -283,6 +375,7 @@ public class VideoTimelineControl : Control
             _selectedCollection.CollectionChanged -= OnInvalidatingCollectionChange;
         _glowTimer?.Stop();
         _previewClearTimer?.Stop();
+        _interpTimer?.Stop();
     }
 
     // --- Rendering ---

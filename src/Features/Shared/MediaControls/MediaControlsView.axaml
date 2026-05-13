@@ -128,6 +128,8 @@
             TickFiredCount="{Binding TickFiredCount}"
             IsLastTickFired="{Binding IsLastTickFired}"
             IsLocked="{Binding IsLocked}"
+            IsPlaying="{Binding IsPlaying}"
+            PlaybackRate="{Binding PlaybackRate}"
             IsEnabled="{Binding AreControlsEnabled}"
             Height="110"
             Margin="8,0"/>
@@ -300,6 +302,12 @@
                             </Button>
                         </Grid>
                     </Border>
+
+                    <!-- Transparent strip below the listbox to extend the drag auto-scroll hit zone -->
+                    <Border DockPanel.Dock="Bottom" Height="24" Background="Transparent"
+                            DragDrop.AllowDrop="True"
+                            DragDrop.DragOver="OnLoopListDragOver"
+                            DragDrop.Drop="OnLoopListDrop"/>
 
                     <!-- ListBox for Loop Sections -->
                     <ListBox x:Name="LoopSectionsListBox"
