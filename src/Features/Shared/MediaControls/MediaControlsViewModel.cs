@@ -597,6 +597,30 @@ public class MediaControlsViewModel : ViewModelBase
         await _onSaveRequired();
     }
 
+    public async Task ReorderLoopSectionAsync(LoopSection source, LoopSection target, bool insertBefore)
+    {
+        if (source == target)
+            return;
+
+        var sections = LoopingManager.LoopSections;
+        var sourceIdx = sections.IndexOf(source);
+        var targetIdx = sections.IndexOf(target);
+        if (sourceIdx < 0 || targetIdx < 0)
+            return;
+
+        // Move(fromIdx, toIdx) removes the item first, so toIdx is in the post-removal array.
+        // If source precedes target, removing source shifts target down by one.
+        var toIdx = insertBefore
+            ? (sourceIdx < targetIdx ? targetIdx - 1 : targetIdx)
+            : (sourceIdx < targetIdx ? targetIdx : targetIdx + 1);
+
+        if (sourceIdx == toIdx)
+            return;
+
+        sections.Move(sourceIdx, toIdx);
+        await _onSaveRequired();
+    }
+
     private async Task AdjustActiveLoopTime(
         double delta,
         Func<LoopSection, TimeSpan?> timeGetter,

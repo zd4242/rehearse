@@ -247,9 +247,16 @@
             <!-- Looping Display & Controls -->
             <Grid ColumnDefinitions="Auto,20,Auto" VerticalAlignment="Top" >
                 <!-- Column 0: ListBox for Loop Sections & Multi-Select Toggle -->
-                <DockPanel Grid.Column="0" LastChildFill="True" MinWidth="300" MaxWidth="350">
+                <!-- AllowDrop on the DockPanel extends the auto-scroll hit zone into the header
+                     area above the listbox while a drag is in progress. -->
+                <DockPanel Grid.Column="0" LastChildFill="True" MinWidth="300" MaxWidth="350"
+                           DragDrop.AllowDrop="True"
+                           DragDrop.DragOver="OnLoopListDragOver"
+                           DragDrop.Drop="OnLoopListDrop">
                     <!-- Header for ListBox: Title, Link Button, and Add Button -->
-                    <Border DockPanel.Dock="Top" Padding="5,0,2,5">
+                    <!-- Transparent background makes the empty gaps in the header strip
+                         hit-testable so they catch drag events for the auto-scroll zone. -->
+                    <Border DockPanel.Dock="Top" Padding="5,0,2,5" Background="Transparent">
                         <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                             <TextBlock Grid.Column="0" Text="Loop Sections" Foreground="White" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"/>
                             <Button Grid.Column="1" Command="{Binding ManageLinkCommand}"
@@ -303,14 +310,21 @@
                             BorderThickness="1" BorderBrush="{DynamicResource MediumGrayBrush}"
                             CornerRadius="6"
                             ScrollViewer.VerticalScrollBarVisibility="Auto"
-                            MinHeight="100" MaxHeight="160">
+                            MinHeight="100" MaxHeight="160"
+                            DragDrop.AllowDrop="True"
+                            DragDrop.DragOver="OnLoopListDragOver"
+                            DragDrop.Drop="OnLoopListDrop">
 
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="models:LoopSection">
                                 <Panel>
                                 <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="28"
                                       Background="Transparent"
-                                      PointerPressed="OnLoopSectionItemPointerPressed">
+                                      PointerPressed="OnLoopSectionItemPointerPressed"
+                                      PointerMoved="OnLoopSectionItemPointerMoved"
+                                      DragDrop.AllowDrop="True"
+                                      DragDrop.DragOver="OnLoopSectionDragOver"
+                                      DragDrop.Drop="OnLoopSectionDrop">
                                     <CheckBox Grid.Column="0"
                                             Margin="0,0,5,0"
                                             IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
@@ -413,6 +427,15 @@
                                 <Border IsVisible="{Binding IsPreviewHighlighted}"
                                         Background="#2040C4FF"
                                         CornerRadius="3"
+                                        IsHitTestVisible="False"/>
+                                <!-- Insert indicators for drag-and-drop reorder -->
+                                <Border Height="2" VerticalAlignment="Top" CornerRadius="1"
+                                        Background="{DynamicResource AccentBrush}"
+                                        IsVisible="{Binding IsDropBefore}"
+                                        IsHitTestVisible="False"/>
+                                <Border Height="2" VerticalAlignment="Bottom" CornerRadius="1"
+                                        Background="{DynamicResource AccentBrush}"
+                                        IsVisible="{Binding IsDropAfter}"
                                         IsHitTestVisible="False"/>
                                 </Panel>
                             </DataTemplate>

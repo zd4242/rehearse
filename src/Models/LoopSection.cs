@@ -26,4 +26,12 @@ public class LoopSection : ReactiveObject, IInlineRenamable
     [Reactive]
     [JsonIgnore]
     public string? EditingName { get; set; }
+
+    [Reactive]
+    [JsonIgnore]
+    public bool IsDropBefore { get; set; }
+
+    [Reactive]
+    [JsonIgnore]
+    public bool IsDropAfter { get; set; }
 }
