@@ -87,18 +87,19 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
             }
         );
 
-        // 2. Common Logic: Sync Loop Sections when Media changes or when the LoopSections
+        // 2. Common Logic: Sync the Items collection when Media changes or when the Items
         // collection reference on the media is replaced (e.g., when a link is established).
         this.WhenAnyValue(x => x.Media)
             .Select(m => m != null
-                ? m.WhenAnyValue(x => x.LoopSections)
-                : Observable.Return<ObservableCollection<LoopSection>>([]))
+                ? m.WhenAnyValue(x => x.Items)
+                : Observable.Return<ObservableCollection<ILoopItem>>([]))
             .Switch()
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(sections =>
+            .Subscribe(items =>
             {
-                LoopingManager.LoopSections = sections;
-                LoopingManager.SelectedLoopSections = sections.Count > 0 ? [sections.First()] : [];
+                LoopingManager.Items = items;
+                var firstSection = LoopingManager.AllLoopSections.FirstOrDefault();
+                LoopingManager.SelectedLoopSections = firstSection != null ? [firstSection] : [];
             })
             .DisposeWith(Disposables);
 

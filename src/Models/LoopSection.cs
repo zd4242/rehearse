@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace Rehearse.Models;
 
-public class LoopSection : ReactiveObject, IInlineRenamable
+public class LoopSection : ReactiveObject, ILoopItem, IInlineRenamable
 {
     [Reactive] public string? Name { get; set; }
     [Reactive] public TimeSpan? StartTime { get; set; }
@@ -18,6 +18,10 @@ public class LoopSection : ReactiveObject, IInlineRenamable
     [Reactive]
     [JsonIgnore]
     public IBrush? ColorBrush { get; set; }
+
+    [Reactive]
+    [JsonIgnore]
+    public LoopSectionGroup? Group { get; set; }
 
     [Reactive]
     [JsonIgnore]
@@ -34,4 +38,8 @@ public class LoopSection : ReactiveObject, IInlineRenamable
     [Reactive]
     [JsonIgnore]
     public bool IsDropAfter { get; set; }
+
+    [Reactive]
+    [JsonIgnore]
+    public bool IsSelected { get; set; }
 }

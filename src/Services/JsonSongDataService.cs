@@ -3,6 +3,7 @@ using System.IO;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Rehearse.Enums;
 using Rehearse.Models;
 using Rehearse.Models.Archived;
@@ -26,6 +27,7 @@ public class JsonSongDataService : ISongDataService
     private readonly IMediaLinkService _mediaLinkService;
     private List<Song> _cachedSongs = [];
     private readonly object _songCacheLock = new();
+    private readonly System.Threading.SemaphoreSlim _fileWriteLock = new(1, 1);
 
     public IObservable<IReadOnlyList<Song>> SongsUpdated => _songsUpdatedSubject.AsObservable();
 
@@ -103,9 +105,13 @@ public class JsonSongDataService : ISongDataService
         {
             case SongVersion.V1:
                 _cachedSongs = await LoadV1Format(stream, doc);
-                return (version, true);
+                return (SongVersion.V3, true);
 
             case SongVersion.V2:
+                _cachedSongs = await LoadV2FormatWithV3Migration(stream);
+                return (SongVersion.V3, true);
+
+            case SongVersion.V3:
                 var data = await JsonSerializer.DeserializeAsync<SongData>(stream, _jsonOptions);
                 _cachedSongs = data?.Songs ?? [];
                 return (version, false);
@@ -114,6 +120,86 @@ public class JsonSongDataService : ISongDataService
                 throw new NotSupportedException($"Unsupported data format version: {version}");
         }
     }
+
+    // V2 stored loop sections as `LoopSections: [...]` on each VideoMediaBase. V3 stores them as
+    // `Items: [...]` of polymorphic ILoopItem. We rewrite the JSON tree before deserialization
+    // so the polymorphic deserializer sees `Items` with a `$type` discriminator on each section.
+    private async Task<List<Song>> LoadV2FormatWithV3Migration(Stream stream)
+    {
+        var node = await JsonNode.ParseAsync(stream);
+        if (node is null)
+            return [];
+
+        RewriteV2LoopSectionsToV3Items(node);
+
+        var migratedJson = node.ToJsonString();
+        var data = JsonSerializer.Deserialize<SongData>(migratedJson, _jsonOptions);
+        return data?.Songs ?? [];
+    }
+
+    private static void RewriteV2LoopSectionsToV3Items(JsonNode root)
+    {
+        // Recursively find any "LoopSections" array and convert it to an "Items" array of
+        // discriminated sections. Case-insensitive lookup because _jsonOptions is too.
+        foreach (var match in FindPropertiesNamed(root, "LoopSections").ToList())
+        {
+            var (parent, value) = match;
+            if (value is not JsonArray legacy)
+                continue;
+
+            var items = new JsonArray();
+            foreach (var entry in legacy.ToList())
+            {
+                if (entry is null) continue;
+                entry.Parent?.AsArray().Remove(entry);
+                if (entry is JsonObject obj && !obj.ContainsKey("$type"))
+                {
+                    // Polymorphic discriminator must be first per STJ requirement.
+                    var rebuilt = new JsonObject { ["$type"] = "section" };
+                    foreach (var kvp in obj.ToList())
+                    {
+                        var v = kvp.Value;
+                        obj.Remove(kvp.Key);
+                        rebuilt[kvp.Key] = v;
+                    }
+                    items.Add(rebuilt);
+                }
+                else
+                {
+                    items.Add(entry);
+                }
+            }
+
+            parent.Remove("LoopSections");
+            parent["Items"] = items;
+        }
+    }
+
+    private static IEnumerable<(JsonObject Parent, JsonNode? Value)> FindPropertiesNamed(JsonNode node, string name)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (var kvp in obj.ToList())
+            {
+                if (string.Equals(kvp.Key, name, StringComparison.OrdinalIgnoreCase))
+                    yield return (obj, kvp.Value);
+
+                if (kvp.Value is not null)
+                    foreach (var inner in FindPropertiesNamed(kvp.Value, name))
+                        yield return inner;
+            }
+        }
+        else if (node is JsonArray arr)
+        {
+            foreach (var child in arr)
+            {
+                if (child is not null)
+                    foreach (var inner in FindPropertiesNamed(child, name))
+                        yield return inner;
+            }
+        }
+    }
+
 
     private static SongVersion DetermineVersion(JsonDocument doc)
     {
@@ -227,6 +313,7 @@ public class JsonSongDataService : ISongDataService
 
     private async Task SaveToFileAsync()
     {
+        await _fileWriteLock.WaitAsync();
         try
         {
             List<Song> songsToSave;
@@ -247,6 +334,10 @@ public class JsonSongDataService : ISongDataService
         {
             _loggingService.Error($"Error saving songs: {ex.Message}", ex);
             throw;
+        }
+        finally
+        {
+            _fileWriteLock.Release();
         }
     }
 
@@ -296,7 +387,7 @@ public class JsonSongDataService : ISongDataService
             {
                 Id = Guid.NewGuid(),
                 YouTubeUrl = oldSong.YouTubeUrl,
-                LoopSections = new ObservableCollection<LoopSection>(oldSong.LoopSections)
+                Items = new ObservableCollection<ILoopItem>(oldSong.LoopSections.Cast<ILoopItem>())
             });
         }
 

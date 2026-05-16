@@ -29,7 +29,7 @@ public class MediaLinkService : IMediaLinkService
 
             var primary = media.IsLinkPrimary ? media : linked;
             var secondary = media.IsLinkPrimary ? linked : media;
-            secondary.LoopSections = primary.LoopSections;
+            secondary.Items = primary.Items;
 
             processed.Add(media.Id);
             processed.Add(linked.Id);
@@ -42,7 +42,7 @@ public class MediaLinkService : IMediaLinkService
         primary.IsLinkPrimary = true;
         secondary.LinkedMediaId = primary.Id;
         secondary.IsLinkPrimary = false;
-        secondary.LoopSections = primary.LoopSections;
+        secondary.Items = primary.Items;
         secondary.IsLocked = primary.IsLocked;
     }
 
@@ -55,7 +55,7 @@ public class MediaLinkService : IMediaLinkService
             var secondary = media.IsLinkPrimary ? linkedMedia : media;
             var primary = media.IsLinkPrimary ? media : linkedMedia;
 
-            secondary.LoopSections = new ObservableCollection<LoopSection>(primary.LoopSections.ToList());
+            secondary.Items = new ObservableCollection<ILoopItem>(primary.Items.ToList());
 
             primary.LinkedMediaId = null;
             primary.IsLinkPrimary = false;

@@ -87,17 +87,41 @@
 
         <!-- Volume slider: thumb and track sizing controlled via local resource overrides on the Slider element -->
 
-        <!-- Loop sections listbox -->
-        <Style Selector="ListBoxItem">
+        <!-- Loop sections rows -->
+        <Style Selector="Border.section-row">
             <Setter Property="Padding" Value="2"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.section-row:pointerover">
+            <Setter Property="Background" Value="#15FFFFFF"/>
+        </Style>
+        <Style Selector="Border.section-row.selected">
+            <Setter Property="Background" Value="#30448CFF"/>
+        </Style>
+        <Style Selector="Border.section-row.drop-into">
+            <Setter Property="Background" Value="#2040C4FF"/>
         </Style>
 
-        <Style Selector="ListBoxItem CheckBox">
+        <!-- Group header -->
+        <Style Selector="Border.group-header">
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Background" Value="#10FFFFFF"/>
+        </Style>
+        <Style Selector="Border.group-header:pointerover">
+            <Setter Property="Background" Value="#25FFFFFF"/>
+        </Style>
+        <Style Selector="Border.group-header.drop-into">
+            <Setter Property="Background" Value="#2040C4FF"/>
+        </Style>
+
+        <!-- Multi-select checkboxes -->
+        <Style Selector="CheckBox.loop-check">
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Width" Value="20"/>
             <Setter Property="Height" Value="20"/>
-            <Setter Property="MinWidth" Value="0"/> 
+            <Setter Property="MinWidth" Value="0"/>
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
@@ -122,7 +146,8 @@
             x:Name="Timeline"
             CurrentTime="{Binding CurrentTime}"
             Duration="{Binding Duration}"
-            LoopSections="{Binding LoopingManager.LoopSections}"
+            LoopSections="{Binding LoopingManager.AllLoopSections}"
+            LoopGroups="{Binding LoopingManager.LoopGroups}"
             SelectedLoopSections="{Binding LoopingManager.SelectedLoopSections}"
             ExternalPreviewedLoopSections="{Binding LoopingManager.PreviewedLoopSections}"
             TickFiredCount="{Binding TickFiredCount}"
@@ -296,11 +321,30 @@
                             <Button Grid.Column="3" Command="{Binding AddNewLoopSectionCommand}"
                                     Classes="HoverButton" IsVisible="True"
                                     Width="28" Height="28" Padding="5" ToolTip.Tip="Add New Loop Section"
-                                    VerticalAlignment="Center">  <!-- Make add button always visible, override HoverButton style locally -->
-
+                                    VerticalAlignment="Center">
                                 <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" Width="12" Height="12"/>
                             </Button>
                         </Grid>
+                    </Border>
+
+                    <!-- Secondary header row: Add Group + Group Selected -->
+                    <Border DockPanel.Dock="Top" Padding="5,0,2,5" Background="Transparent">
+                        <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                            <Button Command="{Binding AddNewGroupCommand}"
+                                    Classes="HoverButton" IsVisible="True"
+                                    Width="28" Height="28" Padding="5"
+                                    ToolTip.Tip="Add New Group">
+                                <PathIcon Data="M20,6H12L10,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8A2,2 0 0,0 20,6M19,14H15V18H13V14H9V12H13V8H15V12H19V14Z"
+                                          Width="14" Height="14"/>
+                            </Button>
+                            <Button Command="{Binding GroupSelectedSectionsCommand}"
+                                    Classes="HoverButton" IsVisible="True"
+                                    Width="28" Height="28" Padding="5"
+                                    ToolTip.Tip="Group Selected Sections">
+                                <PathIcon Data="M3,3H11V11H3V3M3,13H11V21H3V13M13,3H21V11H13V3M13,13H21V21H13V13Z"
+                                          Width="14" Height="14"/>
+                            </Button>
+                        </StackPanel>
                     </Border>
 
                     <!-- Transparent strip below the listbox to extend the drag auto-scroll hit zone -->
@@ -309,146 +353,305 @@
                             DragDrop.DragOver="OnLoopListDragOver"
                             DragDrop.Drop="OnLoopListDrop"/>
 
-                    <!-- ListBox for Loop Sections -->
-                    <ListBox x:Name="LoopSectionsListBox"
-                            ItemsSource="{Binding LoopingManager.LoopSections}"
-                            SelectedItems="{Binding LoopingManager.SelectedLoopSections}"
-                            SelectionMode="{Binding LoopingManager.CurrentLoopSectionSelectionMode}"
-                            Background="{DynamicResource DeepBackground}"
+                    <!-- ItemsControl for Loop Sections + Groups (mixed) -->
+                    <Border Background="{DynamicResource DeepBackground}"
                             BorderThickness="1" BorderBrush="{DynamicResource MediumGrayBrush}"
-                            CornerRadius="6"
-                            ScrollViewer.VerticalScrollBarVisibility="Auto"
-                            MinHeight="100" MaxHeight="160"
-                            DragDrop.AllowDrop="True"
-                            DragDrop.DragOver="OnLoopListDragOver"
-                            DragDrop.Drop="OnLoopListDrop">
+                            CornerRadius="6">
+                        <ScrollViewer x:Name="LoopItemsScrollViewer"
+                                      VerticalScrollBarVisibility="Auto"
+                                      MinHeight="100" MaxHeight="240">
+                            <ItemsControl x:Name="LoopItemsControl"
+                                          ItemsSource="{Binding LoopingManager.Items}"
+                                          DragDrop.AllowDrop="True"
+                                          DragDrop.DragOver="OnLoopListDragOver"
+                                          DragDrop.Drop="OnLoopListDrop">
+                                <ItemsControl.DataTemplates>
+                                    <!-- Section template -->
+                                    <DataTemplate DataType="{x:Type models:LoopSection}">
+                                        <Panel>
+                                            <Border Classes="section-row"
+                                                    Classes.selected="{Binding IsSelected}"
+                                                    Tag="{Binding}"
+                                                    PointerPressed="OnLoopSectionItemPointerPressed"
+                                                    PointerMoved="OnLoopSectionItemPointerMoved"
+                                                    DragDrop.AllowDrop="True"
+                                                    DragDrop.DragOver="OnLoopSectionDragOver"
+                                                    DragDrop.Drop="OnLoopSectionDrop">
+                                                <Grid ColumnDefinitions="Auto,Auto,*,Auto" MinHeight="28">
+                                                    <CheckBox Grid.Column="0"
+                                                              Classes="loop-check"
+                                                              Margin="0,0,5,0"
+                                                              IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                              IsVisible="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).LoopingManager.MultiLoopSectionModeActive}"
+                                                              Click="OnSectionCheckBoxClick"
+                                                              Focusable="False"/>
 
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:LoopSection">
-                                <Panel>
-                                <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="28"
-                                      Background="Transparent"
-                                      PointerPressed="OnLoopSectionItemPointerPressed"
-                                      PointerMoved="OnLoopSectionItemPointerMoved"
-                                      DragDrop.AllowDrop="True"
-                                      DragDrop.DragOver="OnLoopSectionDragOver"
-                                      DragDrop.Drop="OnLoopSectionDrop">
-                                    <CheckBox Grid.Column="0"
-                                            Margin="0,0,5,0"
-                                            IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                            IsVisible="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).LoopingManager.MultiLoopSectionModeActive}"
-                                            VerticalAlignment="Center"
-                                            Focusable="False"/>
+                                                    <!-- Indent column (visible only when this section is inside a group) -->
+                                                    <Border Grid.Column="1" Width="14"
+                                                            IsVisible="{Binding Group, Converter={x:Static ObjectConverters.IsNotNull}}"/>
 
-                                    <!-- Col 1: Name with color dot -->
-                                    <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8"
-                                                 Fill="{Binding ColorBrush}"
-                                                 VerticalAlignment="Center"
-                                                 Margin="0,0,6,0"/>
-                                        <Grid>
-                                            <TextBlock Text="{Binding Name}"
-                                                       IsVisible="{Binding !IsRenaming}"
-                                                       Foreground="White"
-                                                       VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                            <TextBox x:CompileBindings="False"
-                                                     Text="{Binding EditingName, Mode=TwoWay}"
-                                                     IsVisible="{Binding IsRenaming}"
-                                                     VerticalAlignment="Center"
-                                                     Padding="2,1"
-                                                     behaviors:InlineRenameHelper.Enable="True"
-                                                     behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameLoopSectionCommand}"
-                                                     behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameLoopSectionCommand}"/>
-                                        </Grid>
-                                    </DockPanel>
+                                                    <!-- Name with color dot -->
+                                                    <DockPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8"
+                                                                 Fill="{Binding ColorBrush}"
+                                                                 VerticalAlignment="Center"
+                                                                 Margin="0,0,6,0"/>
+                                                        <Grid>
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       IsVisible="{Binding !IsRenaming}"
+                                                                       Foreground="White"
+                                                                       VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                            <TextBox x:CompileBindings="False"
+                                                                     Text="{Binding EditingName, Mode=TwoWay}"
+                                                                     IsVisible="{Binding IsRenaming}"
+                                                                     VerticalAlignment="Center"
+                                                                     Padding="2,1"
+                                                                     behaviors:InlineRenameHelper.Enable="True"
+                                                                     behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameLoopSectionCommand}"
+                                                                     behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameLoopSectionCommand}"/>
+                                                        </Grid>
+                                                    </DockPanel>
 
-                                    <!-- Col 2: Time and Buttons overlay -->
-                                    <Grid Grid.Column="2" VerticalAlignment="Center">
-                                        <!-- Time Display -->
-                                        <StackPanel Orientation="Horizontal" 
-                                                    Spacing="2" 
-                                                    VerticalAlignment="Center" 
-                                                    HorizontalAlignment="Right" 
-                                                    Classes="TimeDisplay TimeDisplay-Small"
-                                                    Margin="0,0,4,0">
-                                            <TextBlock Text="("/>
-                                            <!-- Start Time -->
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
-                                                <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
-                                                <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
-                                                    <TextBlock.RenderTransform>
-                                                        <TranslateTransform Y="1"/>
-                                                    </TextBlock.RenderTransform>
-                                                </TextBlock>
-                                                <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" 
-                                                            Classes="Fractional" Margin="0,0,0,0">
-                                                    <TextBlock.RenderTransform>
-                                                        <TranslateTransform Y="1"/>
-                                                    </TextBlock.RenderTransform>
-                                                </TextBlock>
+                                                    <!-- Time and Buttons overlay -->
+                                                    <Grid Grid.Column="3" VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    Spacing="2"
+                                                                    VerticalAlignment="Center"
+                                                                    HorizontalAlignment="Right"
+                                                                    Classes="TimeDisplay TimeDisplay-Small"
+                                                                    Margin="0,0,4,0">
+                                                            <TextBlock Text="("/>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
+                                                                <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
+                                                                <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
+                                                                    <TextBlock.RenderTransform>
+                                                                        <TranslateTransform Y="1"/>
+                                                                    </TextBlock.RenderTransform>
+                                                                </TextBlock>
+                                                                <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}"
+                                                                            Classes="Fractional" Margin="0,0,0,0">
+                                                                    <TextBlock.RenderTransform>
+                                                                        <TranslateTransform Y="1"/>
+                                                                    </TextBlock.RenderTransform>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                            <TextBlock Text="-" VerticalAlignment="Center"/>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
+                                                                <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
+                                                                <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
+                                                                    <TextBlock.RenderTransform>
+                                                                        <TranslateTransform Y="1"/>
+                                                                    </TextBlock.RenderTransform>
+                                                                </TextBlock>
+                                                                <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}"
+                                                                            Classes="Fractional" Margin="0,0,0,0">
+                                                                    <TextBlock.RenderTransform>
+                                                                        <TranslateTransform Y="1"/>
+                                                                    </TextBlock.RenderTransform>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                            <TextBlock Text=")"/>
+                                                        </StackPanel>
+
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <Button Classes="HoverButton"
+                                                                    Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameLoopSectionCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Height="24" Width="24"
+                                                                    Margin="0,0,2,0"
+                                                                    ToolTip.Tip="Edit Name">
+                                                                <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"
+                                                                        Width="12" Height="12"/>
+                                                            </Button>
+                                                            <Button Classes="HoverButton"
+                                                                    Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteLoopSectionCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Height="24" Width="24"
+                                                                    Margin="0,0,7,0"
+                                                                    ToolTip.Tip="Delete Loop">
+                                                                <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"
+                                                                        Width="12" Height="12"/>
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Grid>
+                                                <Border.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="Rename"
+                                                                  Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameLoopSectionCommand}"
+                                                                  CommandParameter="{Binding}"/>
+                                                        <MenuItem Header="Group selected sections"
+                                                                  Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).GroupSelectedSectionsCommand}"/>
+                                                        <MenuItem Header="Remove from group"
+                                                                  IsVisible="{Binding Group, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                                  Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).RemoveSectionFromGroupCommand}"
+                                                                  CommandParameter="{Binding}"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Delete"
+                                                                  Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteLoopSectionCommand}"
+                                                                  CommandParameter="{Binding}"/>
+                                                    </ContextMenu>
+                                                </Border.ContextMenu>
+                                            </Border>
+                                            <Border IsVisible="{Binding IsPreviewHighlighted}"
+                                                    Background="#2040C4FF"
+                                                    CornerRadius="3"
+                                                    IsHitTestVisible="False"/>
+                                            <Border Height="2" VerticalAlignment="Top" CornerRadius="1"
+                                                    Background="{DynamicResource AccentBrush}"
+                                                    IsVisible="{Binding IsDropBefore}"
+                                                    IsHitTestVisible="False"/>
+                                            <Border Height="2" VerticalAlignment="Bottom" CornerRadius="1"
+                                                    Background="{DynamicResource AccentBrush}"
+                                                    IsVisible="{Binding IsDropAfter}"
+                                                    IsHitTestVisible="False"/>
+                                        </Panel>
+                                    </DataTemplate>
+
+                                    <!-- Group template -->
+                                    <DataTemplate DataType="{x:Type models:LoopSectionGroup}">
+                                        <Panel>
+                                            <StackPanel Orientation="Vertical">
+                                                <!-- Group header row -->
+                                                <Border Classes="group-header"
+                                                        Classes.drop-into="{Binding IsDropInto}"
+                                                        Tag="{Binding}"
+                                                        PointerPressed="OnGroupHeaderPointerPressed"
+                                                        PointerMoved="OnGroupHeaderPointerMoved"
+                                                        DragDrop.AllowDrop="True"
+                                                        DragDrop.DragOver="OnGroupHeaderDragOver"
+                                                        DragDrop.Drop="OnGroupHeaderDrop">
+                                                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" MinHeight="28">
+                                                        <!-- Chevron -->
+                                                        <Button Grid.Column="0"
+                                                                Background="Transparent" BorderThickness="0"
+                                                                Padding="2"
+                                                                Width="20" Height="20"
+                                                                Margin="0,0,2,0"
+                                                                Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).ToggleGroupCollapsedCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <Panel>
+                                                                <PathIcon Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                                                          Width="10" Height="10"
+                                                                          Foreground="LightGray"
+                                                                          IsVisible="{Binding IsCollapsed}"/>
+                                                                <PathIcon Data="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"
+                                                                          Width="10" Height="10"
+                                                                          Foreground="LightGray"
+                                                                          IsVisible="{Binding !IsCollapsed}"/>
+                                                            </Panel>
+                                                        </Button>
+
+                                                        <!-- Tri-state check (multi-section mode) -->
+                                                        <CheckBox Grid.Column="1"
+                                                                  Classes="loop-check"
+                                                                  Margin="0,0,5,0"
+                                                                  IsThreeState="True"
+                                                                  IsChecked="{Binding SelectionState, Mode=OneWay}"
+                                                                  IsVisible="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).LoopingManager.MultiLoopSectionModeActive}"
+                                                                  Click="OnGroupCheckBoxClick"
+                                                                  Focusable="False"/>
+
+                                                        <!-- Color dot -->
+                                                        <Ellipse Grid.Column="2" Width="9" Height="9"
+                                                                 Fill="{Binding ColorBrush}"
+                                                                 VerticalAlignment="Center"
+                                                                 Margin="0,0,6,0"/>
+
+                                                        <!-- Group name + count -->
+                                                        <DockPanel Grid.Column="3" VerticalAlignment="Center">
+                                                            <TextBlock DockPanel.Dock="Right"
+                                                                       Text="{Binding Sections.Count, StringFormat=' ({0})'}"
+                                                                       Foreground="#A0A0A0"
+                                                                       FontWeight="SemiBold"
+                                                                       VerticalAlignment="Center"
+                                                                       Margin="4,0,8,0"/>
+                                                            <Grid>
+                                                                <TextBlock Text="{Binding Name}"
+                                                                           IsVisible="{Binding !IsRenaming}"
+                                                                           Foreground="White"
+                                                                           FontWeight="SemiBold"
+                                                                           VerticalAlignment="Center"
+                                                                           TextTrimming="CharacterEllipsis"/>
+                                                                <TextBox x:CompileBindings="False"
+                                                                         Text="{Binding EditingName, Mode=TwoWay}"
+                                                                         IsVisible="{Binding IsRenaming}"
+                                                                         VerticalAlignment="Center"
+                                                                         Padding="2,1"
+                                                                         behaviors:InlineRenameHelper.Enable="True"
+                                                                         behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameGroupCommand}"
+                                                                         behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameGroupCommand}"/>
+                                                            </Grid>
+                                                        </DockPanel>
+
+                                                        <!-- Hover buttons -->
+                                                        <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <Button Classes="HoverButton"
+                                                                    Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameGroupCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Height="24" Width="24"
+                                                                    Margin="0,0,2,0"
+                                                                    ToolTip.Tip="Rename Group">
+                                                                <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"
+                                                                        Width="12" Height="12"/>
+                                                            </Button>
+                                                            <Button Classes="HoverButton"
+                                                                    Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteGroupCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Height="24" Width="24"
+                                                                    Margin="0,0,7,0"
+                                                                    ToolTip.Tip="Delete Group">
+                                                                <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"
+                                                                        Width="12" Height="12"/>
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <Border.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Rename"
+                                                                      Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameGroupCommand}"
+                                                                      CommandParameter="{Binding}"/>
+                                                            <MenuItem Header="Ungroup"
+                                                                      Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).UngroupCommand}"
+                                                                      CommandParameter="{Binding}"/>
+                                                            <MenuItem Header="Toggle Collapsed"
+                                                                      Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).ToggleGroupCollapsedCommand}"
+                                                                      CommandParameter="{Binding}"/>
+                                                            <Separator/>
+                                                            <MenuItem Header="Delete group..."
+                                                                      Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteGroupCommand}"
+                                                                      CommandParameter="{Binding}"/>
+                                                        </ContextMenu>
+                                                    </Border.ContextMenu>
+                                                </Border>
+
+                                                <!-- Nested sections (hidden when collapsed) -->
+                                                <ItemsControl ItemsSource="{Binding Sections}"
+                                                              IsVisible="{Binding !IsCollapsed}"
+                                                              Margin="14,0,0,0"
+                                                              DragDrop.AllowDrop="True"
+                                                              DragDrop.DragOver="OnGroupBodyDragOver"
+                                                              DragDrop.Drop="OnGroupBodyDrop"
+                                                              Tag="{Binding}"/>
                                             </StackPanel>
-                                            <TextBlock Text="-" VerticalAlignment="Center"/>
-                                            <!-- End Time -->
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
-                                                <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
-                                                <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
-                                                    <TextBlock.RenderTransform>
-                                                        <TranslateTransform Y="1"/>
-                                                    </TextBlock.RenderTransform>
-                                                </TextBlock>
-                                                <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}" 
-                                                            Classes="Fractional" Margin="0,0,0,0">
-                                                    <TextBlock.RenderTransform>
-                                                        <TranslateTransform Y="1"/>
-                                                    </TextBlock.RenderTransform>
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <TextBlock Text=")"/>
-                                        </StackPanel>
-                    
-                                        <!-- Buttons -->
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Classes="HoverButton"
-                                                    Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameLoopSectionCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    Height="24" Width="24"
-                                                    Margin="0,0,2,0"
-                                                    ToolTip.Tip="Edit Name">
-                                                <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" 
-                                                        Width="12" Height="12"/>
-                                            </Button>
-                                            <Button Classes="HoverButton"
-                                                    Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteLoopSectionCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    Height="24" Width="24"
-                                                    Margin="0,0,7,0"
-                                                    ToolTip.Tip="Delete Loop">
-                                                <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
-                                                        Width="12" Height="12"/>
-                                            </Button>
-                                        </StackPanel>
-                                    </Grid>
-                                </Grid>
-                                <Border IsVisible="{Binding IsPreviewHighlighted}"
-                                        Background="#2040C4FF"
-                                        CornerRadius="3"
-                                        IsHitTestVisible="False"/>
-                                <!-- Insert indicators for drag-and-drop reorder -->
-                                <Border Height="2" VerticalAlignment="Top" CornerRadius="1"
-                                        Background="{DynamicResource AccentBrush}"
-                                        IsVisible="{Binding IsDropBefore}"
-                                        IsHitTestVisible="False"/>
-                                <Border Height="2" VerticalAlignment="Bottom" CornerRadius="1"
-                                        Background="{DynamicResource AccentBrush}"
-                                        IsVisible="{Binding IsDropAfter}"
-                                        IsHitTestVisible="False"/>
-                                </Panel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                                            <!-- Insert indicators for drag-and-drop reorder (top level) -->
+                                            <Border Height="2" VerticalAlignment="Top" CornerRadius="1"
+                                                    Background="{DynamicResource AccentBrush}"
+                                                    IsVisible="{Binding IsDropBefore}"
+                                                    IsHitTestVisible="False"/>
+                                            <Border Height="2" VerticalAlignment="Bottom" CornerRadius="1"
+                                                    Background="{DynamicResource AccentBrush}"
+                                                    IsVisible="{Binding IsDropAfter}"
+                                                    IsHitTestVisible="False"/>
+                                        </Panel>
+                                    </DataTemplate>
+                                </ItemsControl.DataTemplates>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
                 </DockPanel>
                 
                 <!-- Grid.Column="1" is for spacing -->

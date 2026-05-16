@@ -5,22 +5,30 @@
              x:Class="Rehearse.Features.Shared.Modals.Confirmation.ConfirmationModalView">
     <StackPanel Margin="20" Spacing="10">
         <StackPanel Spacing="5">
-            <TextBlock Text="{Binding Prompt}"/>
+            <TextBlock Text="{Binding Prompt}" TextWrapping="Wrap"/>
         </StackPanel>
-        
-        <StackPanel Orientation="Horizontal" 
+
+        <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="10"
                     Margin="0,20,0,0">
-            <Button Content="Yes" 
+            <Button Content="{Binding ConfirmText}"
                     Name="{x:Static confirmation:ConfirmationModalView.ConfirmButtonName}"
                     HorizontalContentAlignment="Center"
                     Command="{Binding ConfirmCommand}"
-                    Width="80"/>
-            <Button Content="No"
-                    HorizontalContentAlignment="Center" 
+                    MinWidth="80"
+                    Padding="10,6"/>
+            <Button Content="{Binding SecondaryConfirmText}"
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding SecondaryConfirmCommand}"
+                    IsVisible="{Binding SecondaryConfirmCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    MinWidth="80"
+                    Padding="10,6"/>
+            <Button Content="{Binding CancelText}"
+                    HorizontalContentAlignment="Center"
                     Command="{Binding CancelCommand}"
-                    Width="80"/>
+                    MinWidth="80"
+                    Padding="10,6"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

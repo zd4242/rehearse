@@ -77,7 +77,7 @@ public class LinkMediaModalViewModel : ViewModelBase
             return null;
 
         var receiver = Direction == LinkDirection.CurrentIsPrimary ? SelectedMedia : _currentMedia;
-        var count = receiver.LoopSections.Count;
+        var count = receiver.AllLoopSections.Count();
 
         return count > 0
             ? $"This will overwrite {count} existing section{(count == 1 ? "" : "s")} on \"{receiver.Title}\"."

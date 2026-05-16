@@ -1,4 +1,3 @@
-using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.ReactiveUI;
@@ -8,15 +7,17 @@ using ReactiveUI;
 using Rehearse.Models;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
-using System.Threading.Tasks;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
 public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewModel>
 {
-    private bool _listboxItemHovering = false;
-    private LoopSection? _draggedSection;
-    private LoopSection? _indicatedSection;
+    private const string _dragPayloadKey = "loopItem";
+
+    private bool _rowHovering = false;
+    private ILoopItem? _draggedItem;
+    private ILoopItem? _indicatedItem; // section/group whose IsDropBefore/After is set
+    private LoopSectionGroup? _indicatedDropIntoGroup; // group with IsDropInto highlight
     private Point _pressPoint;
     private const double _dragThreshold = 4.0;
 
@@ -36,7 +37,7 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         timeline.LoopSectionClicked += (_, section) => ViewModel?.SeekToLoopSection(section);
         timeline.PreviewedSectionsChanged += (_, sections) =>
         {
-            if (sections == null && _listboxItemHovering) return;
+            if (sections == null && _rowHovering) return;
             if (ViewModel is { } vm)
                 vm.LoopingManager.PreviewedLoopSections = BuildPreviewList(vm, sections);
         };
@@ -73,20 +74,6 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
             if (ViewModel is { IsLocked: false } vm) await vm.SaveLoopSectionTimeAsync();
         };
 
-        var listBox = this.FindControl<ListBox>("LoopSectionsListBox")!;
-        listBox.ContainerPrepared += (_, e) =>
-        {
-            if (e.Container is not ListBoxItem item) return;
-            item.PointerEntered += OnListboxItemPointerEntered;
-            item.PointerExited += OnListboxItemPointerExited;
-        };
-        listBox.ContainerClearing += (_, e) =>
-        {
-            if (e.Container is not ListBoxItem item) return;
-            item.PointerEntered -= OnListboxItemPointerEntered;
-            item.PointerExited -= OnListboxItemPointerExited;
-        };
-
         this.WhenActivated(d =>
         {
             bool initialized = false;
@@ -101,81 +88,30 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
 
                     vm.AutoTrackSelectionWrapper = action =>
                     {
-                        // Lazy-find the ItemsPresenter on first call (visual tree is ready by then).
-                        // Add a RequestBringIntoView handler that cancels the scroll while suppressed.
-                        // This intercepts the event before ScrollContentPresenter can act on it,
-                        // preventing any scroll or flicker — unlike offset-restoration which races
-                        // against Avalonia's layout pass.
+                        // On first call, find the ScrollViewer and intercept RequestBringIntoView so
+                        // programmatic selection during playback doesn't auto-scroll the list.
                         if (!svInitialized)
                         {
                             svInitialized = true;
-                            var listBox = this.FindControl<ListBox>("LoopSectionsListBox");
-                            var itemsPresenter = listBox?.GetVisualDescendants()
-                                .OfType<ItemsPresenter>().FirstOrDefault();
-
-                            itemsPresenter?.AddHandler(
+                            var sv = this.FindControl<ScrollViewer>("LoopItemsScrollViewer");
+                            sv?.AddHandler(
                                 RequestBringIntoViewEvent,
                                 (_, e) => { if (suppress) e.Handled = true; },
-                                RoutingStrategies.Bubble
-                            );
+                                RoutingStrategies.Bubble);
                         }
 
                         suppress = true;
                         action();
-                        // Safety net: clear flag if the item was already visible (event never fired).
                         Dispatcher.UIThread.Post(() => suppress = false, DispatcherPriority.Background);
                     };
 
                     d.Add(Disposable.Create(() => vm.AutoTrackSelectionWrapper = null));
-
                 })
                 .DisposeWith(d);
         });
     }
 
-    private void OnPlaybackRateWheelChanged(object? sender, PointerWheelEventArgs e)
-    {
-        if (DataContext is not MediaControlsViewModel viewModel)
-            return;
-
-        var delta = 0.05;
-
-        switch (e.Delta.Y)
-        {
-            case > 0:
-                viewModel?.AdjustPlaybackRate(delta);
-                break;
-
-            case < 0:
-                viewModel.AdjustPlaybackRate(-delta);
-                break;
-        }
-    }
-
-    private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
-    {
-        if (DataContext is not MediaControlsViewModel viewModel)
-            return;
-
-        switch (e.Delta.Y)
-        {
-            case > 0:
-                viewModel.LoopingManager.IncreaseNumLoopIntroTicks();
-                break;
-
-            case < 0:
-                viewModel.LoopingManager.DecreaseNumLoopIntroTicks();
-                break;
-        }
-    }
-
-    private void OnListboxItemPointerEntered(object? sender, PointerEventArgs e)
-    {
-        if (sender is not ListBoxItem item || item.DataContext is not LoopSection section || ViewModel is not { } vm)
-            return;
-        _listboxItemHovering = true;
-        vm.LoopingManager.PreviewedLoopSections = BuildPreviewList(vm, [section]);
-    }
+    // ---------- Hover preview (for timeline highlight) ----------
 
     private static IReadOnlyList<LoopSection>? BuildPreviewList(MediaControlsViewModel vm, IReadOnlyList<LoopSection>? incoming)
     {
@@ -184,41 +120,125 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         return [.. vm.LoopingManager.SelectedLoopSections.Concat(incoming).Distinct()];
     }
 
-    private void OnListboxItemPointerExited(object? sender, PointerEventArgs e)
-    {
-        _listboxItemHovering = false;
-        if (ViewModel is { } vm)
-            vm.LoopingManager.PreviewedLoopSections = null;
-    }
+    // ---------- Section row interactions ----------
 
     private void OnLoopSectionItemPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is not MediaControlsViewModel viewModel)
-            return;
-        if (sender is not Control { DataContext: LoopSection section } control)
-            return;
-        if (section.IsRenaming)
-            return;
-        if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        if (ViewModel is not { } viewModel) return;
+        if (sender is not Control { DataContext: LoopSection section } control) return;
+        if (section.IsRenaming) return;
+        var point = e.GetCurrentPoint(control);
+        if (!point.Properties.IsLeftButtonPressed) return;
+
+        // Don't intercept clicks on the checkbox or hover buttons — let those propagate.
+        if (e.Source is Visual src && IsClickOnInteractiveDescendant(src, control))
             return;
 
-        _draggedSection = section;
+        _draggedItem = section;
         _pressPoint = e.GetPosition(this);
 
-        if (!viewModel.LoopingManager.MultiLoopSectionModeActive
-            && viewModel.LoopingManager.SelectedLoopSections.Contains(section))
+        // Selection
+        var multi = viewModel.LoopingManager.MultiLoopSectionModeActive;
+        var selected = viewModel.LoopingManager.SelectedLoopSections;
+        if (multi)
         {
-            viewModel.SeekToLoopSection(section);
+            if (selected.Contains(section))
+                selected.Remove(section);
+            else
+                selected.Add(section);
+        }
+        else
+        {
+            var alreadyOnly = selected.Count == 1 && selected[0] == section;
+            if (alreadyOnly)
+            {
+                viewModel.SeekToLoopSection(section);
+            }
+            else
+            {
+                selected.Clear();
+                selected.Add(section);
+            }
         }
     }
 
-    private async void OnLoopSectionItemPointerMoved(object? sender, PointerEventArgs e)
+    private static bool IsClickOnInteractiveDescendant(Visual source, Control row)
     {
-        if (_draggedSection == null)
+        // Walk up from the source toward the row; if we hit a Button or CheckBox first, the
+        // click is targeted at that control and the row selection should not fire.
+        Visual? v = source;
+        while (v != null && v != row)
+        {
+            if (v is Button or CheckBox)
+                return true;
+            v = v.GetVisualParent();
+        }
+        return false;
+    }
+
+    private async void OnLoopSectionItemPointerMoved(object? sender, PointerEventArgs e)
+        => await TryStartDrag(e);
+
+    private void OnSectionCheckBoxClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: LoopSection section }) return;
+        if (ViewModel is not { } vm) return;
+
+        var selected = vm.LoopingManager.SelectedLoopSections;
+        if (selected.Contains(section))
+            selected.Remove(section);
+        else
+            selected.Add(section);
+    }
+
+    // ---------- Group row interactions ----------
+
+    private void OnGroupHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control { DataContext: LoopSectionGroup group } control) return;
+        if (group.IsRenaming) return;
+        var point = e.GetCurrentPoint(control);
+        if (!point.Properties.IsLeftButtonPressed) return;
+
+        if (e.Source is Visual src && IsClickOnInteractiveDescendant(src, control))
             return;
+
+        _draggedItem = group;
+        _pressPoint = e.GetPosition(this);
+    }
+
+    private async void OnGroupHeaderPointerMoved(object? sender, PointerEventArgs e)
+        => await TryStartDrag(e);
+
+    private void OnGroupCheckBoxClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: LoopSectionGroup group }) return;
+        if (ViewModel is not { } vm) return;
+
+        var selected = vm.LoopingManager.SelectedLoopSections;
+        // If currently any group sections are selected, deselect all; else select all.
+        bool anySelected = group.Sections.Any(s => selected.Contains(s));
+        if (anySelected)
+        {
+            foreach (var s in group.Sections.ToList())
+                selected.Remove(s);
+        }
+        else
+        {
+            foreach (var s in group.Sections)
+                if (!selected.Contains(s))
+                    selected.Add(s);
+        }
+    }
+
+    // ---------- Drag start ----------
+
+    private async Task TryStartDrag(PointerEventArgs e)
+    {
+        if (_draggedItem == null) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
-            _draggedSection = null;
+            _draggedItem = null;
             return;
         }
 
@@ -228,11 +248,11 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         if (dx * dx + dy * dy < _dragThreshold * _dragThreshold)
             return;
 
-        var section = _draggedSection;
-        _draggedSection = null;
+        var item = _draggedItem;
+        _draggedItem = null;
 
         var data = new DataObject();
-        data.Set("loopSection", section);
+        data.Set(_dragPayloadKey, item);
         StartDragAutoScroll();
         try
         {
@@ -245,10 +265,24 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         }
     }
 
+    // ---------- Drag over / drop handlers ----------
+
+    // Section row: before/after based on cursor Y within the row.
     private void OnLoopSectionDragOver(object? sender, DragEventArgs e)
     {
         if (sender is not Control { DataContext: LoopSection targetSection } control
-            || !e.Data.Contains("loopSection"))
+            || !e.Data.Contains(_dragPayloadKey)
+            || e.Data.Get(_dragPayloadKey) is not ILoopItem source
+            || ReferenceEquals(source, targetSection))
+        {
+            e.DragEffects = DragDropEffects.None;
+            ClearDropIndicators();
+            return;
+        }
+
+        // Groups can only land at the top level. If the target section is nested inside a
+        // group, refuse to indicate that location for a group source.
+        if (source is LoopSectionGroup && targetSection.Group != null)
         {
             e.DragEffects = DragDropEffects.None;
             ClearDropIndicators();
@@ -258,127 +292,259 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
         e.DragEffects = DragDropEffects.Move;
         UpdateDragCursorPosition(e);
 
-        if (e.Data.Get("loopSection") is not LoopSection sourceSection || sourceSection == targetSection)
-        {
-            ClearDropIndicators();
-            return;
-        }
-
         var insertBefore = e.GetPosition(control).Y < control.Bounds.Height / 2;
-        UpdateInsertIndicator(targetSection, insertBefore, sourceSection);
+        SetInsertIndicator(targetSection, insertBefore);
     }
 
     private async void OnLoopSectionDrop(object? sender, DragEventArgs e)
     {
         if (sender is not Control { DataContext: LoopSection targetSection } control
-            || !e.Data.Contains("loopSection")
-            || e.Data.Get("loopSection") is not LoopSection sourceSection
-            || sourceSection == targetSection
+            || !e.Data.Contains(_dragPayloadKey)
+            || e.Data.Get(_dragPayloadKey) is not ILoopItem source
+            || ReferenceEquals(source, targetSection)
             || ViewModel is not { } vm)
             return;
 
+        // Mark handled so the outer ItemsControl Drop doesn't fire a duplicate reorder/save.
+        e.Handled = true;
         var insertBefore = e.GetPosition(control).Y < control.Bounds.Height / 2;
-        await vm.ReorderLoopSectionAsync(sourceSection, targetSection, insertBefore);
+        var kind = insertBefore ? MediaControlsViewModel.DropKind.Before : MediaControlsViewModel.DropKind.After;
+        await vm.ReorderItemAsync(source, targetSection, kind);
     }
 
-    // ListBox-level handlers — catch the cursor in the empty space between/around items.
+    // Group header: top quarter = before group, bottom quarter = after group, middle = into-group-top.
+    private void OnGroupHeaderDragOver(object? sender, DragEventArgs e)
+    {
+        if (sender is not Control { DataContext: LoopSectionGroup targetGroup } control
+            || !e.Data.Contains(_dragPayloadKey)
+            || e.Data.Get(_dragPayloadKey) is not ILoopItem source
+            || ReferenceEquals(source, targetGroup))
+        {
+            e.DragEffects = DragDropEffects.None;
+            ClearDropIndicators();
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Move;
+        UpdateDragCursorPosition(e);
+
+        var y = e.GetPosition(control).Y;
+        var h = control.Bounds.Height;
+        var thirdTop = h * 0.30;
+        var thirdBottom = h * 0.70;
+
+        ClearDropIndicators();
+        if (source is LoopSectionGroup)
+        {
+            // Group → group: only before/after (no into).
+            var before = y < h / 2;
+            SetInsertIndicator(targetGroup, before);
+            return;
+        }
+
+        if (y < thirdTop)
+        {
+            SetInsertIndicator(targetGroup, insertBefore: true);
+        }
+        else if (y > thirdBottom)
+        {
+            // Drop after the group header still means: append into group (since header is
+            // followed visually by group body). Prefer into-bottom of group.
+            SetDropIntoGroup(targetGroup);
+        }
+        else
+        {
+            SetDropIntoGroup(targetGroup);
+        }
+    }
+
+    private async void OnGroupHeaderDrop(object? sender, DragEventArgs e)
+    {
+        if (sender is not Control { DataContext: LoopSectionGroup targetGroup } control
+            || !e.Data.Contains(_dragPayloadKey)
+            || e.Data.Get(_dragPayloadKey) is not ILoopItem source
+            || ReferenceEquals(source, targetGroup)
+            || ViewModel is not { } vm)
+            return;
+
+        e.Handled = true;
+        var y = e.GetPosition(control).Y;
+        var h = control.Bounds.Height;
+        var thirdTop = h * 0.30;
+
+        if (source is LoopSectionGroup)
+        {
+            var before = y < h / 2;
+            var kind = before ? MediaControlsViewModel.DropKind.Before : MediaControlsViewModel.DropKind.After;
+            await vm.ReorderItemAsync(source, targetGroup, kind);
+            return;
+        }
+
+        if (y < thirdTop)
+            await vm.ReorderItemAsync(source, targetGroup, MediaControlsViewModel.DropKind.Before);
+        else
+            await vm.ReorderItemAsync(source, targetGroup, MediaControlsViewModel.DropKind.IntoBottom);
+    }
+
+    // Group body (the inner ItemsControl): append-into-group (or no-op if a child section
+    // row already accepted the drop).
+    private void OnGroupBodyDragOver(object? sender, DragEventArgs e)
+    {
+        if (sender is not Control { Tag: LoopSectionGroup group }
+            || !e.Data.Contains(_dragPayloadKey)
+            || e.Data.Get(_dragPayloadKey) is not ILoopItem source
+            || ReferenceEquals(source, group))
+        {
+            e.DragEffects = DragDropEffects.None;
+            ClearDropIndicators();
+            return;
+        }
+
+        // Groups can't drop into groups.
+        if (source is LoopSectionGroup)
+        {
+            e.DragEffects = DragDropEffects.None;
+            ClearDropIndicators();
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Move;
+        UpdateDragCursorPosition(e);
+        SetDropIntoGroup(group);
+    }
+
+    private async void OnGroupBodyDrop(object? sender, DragEventArgs e)
+    {
+        if (sender is not Control { Tag: LoopSectionGroup group }
+            || !e.Data.Contains(_dragPayloadKey)
+            || e.Data.Get(_dragPayloadKey) is not ILoopItem source
+            || source is LoopSectionGroup
+            || ReferenceEquals(source, group)
+            || ViewModel is not { } vm)
+            return;
+
+        e.Handled = true;
+        await vm.ReorderItemAsync(source, group, MediaControlsViewModel.DropKind.IntoBottom);
+    }
+
+    // ListBox-level handlers — catch cursor in empty space; clears indicators.
     private void OnLoopListDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = e.Data.Contains("loopSection") ? DragDropEffects.Move : DragDropEffects.None;
+        e.DragEffects = e.Data.Contains(_dragPayloadKey) ? DragDropEffects.Move : DragDropEffects.None;
         if (e.DragEffects == DragDropEffects.Move)
             UpdateDragCursorPosition(e);
     }
 
     private async void OnLoopListDrop(object? sender, DragEventArgs e)
     {
-        if (_indicatedSection == null
-            || !e.Data.Contains("loopSection")
-            || e.Data.Get("loopSection") is not LoopSection sourceSection
-            || ViewModel is not { } vm)
-            return;
+        // Only handled if no inner row took the drop and we have an indicator.
+        if (ViewModel is not { } vm) return;
+        if (!e.Data.Contains(_dragPayloadKey)) return;
+        if (e.Data.Get(_dragPayloadKey) is not ILoopItem source) return;
 
-        var insertBefore = _indicatedSection.IsDropBefore;
-        await vm.ReorderLoopSectionAsync(sourceSection, _indicatedSection, insertBefore);
+        if (_indicatedDropIntoGroup is { } intoGroup && source is not LoopSectionGroup)
+        {
+            await vm.ReorderItemAsync(source, intoGroup, MediaControlsViewModel.DropKind.IntoBottom);
+            return;
+        }
+
+        if (_indicatedItem is LoopSection sec)
+        {
+            var kind = sec.IsDropBefore ? MediaControlsViewModel.DropKind.Before : MediaControlsViewModel.DropKind.After;
+            await vm.ReorderItemAsync(source, sec, kind);
+            return;
+        }
+        if (_indicatedItem is LoopSectionGroup grp)
+        {
+            var kind = grp.IsDropBefore ? MediaControlsViewModel.DropKind.Before : MediaControlsViewModel.DropKind.After;
+            await vm.ReorderItemAsync(source, grp, kind);
+            return;
+        }
     }
 
-    // Normalises the indicator to a canonical position so only one edge is shown at a time.
-    // The indicator always lives on the BOTTOM edge of the section immediately above the
-    // insertion point. The only exception is when inserting before the very first section,
-    // where there is no predecessor: the indicator falls on the TOP edge of the first section.
-    private void UpdateInsertIndicator(LoopSection targetSection, bool insertBefore, LoopSection sourceSection)
+    // ---------- Drop indicator management ----------
+
+    private void SetInsertIndicator(ILoopItem item, bool insertBefore)
     {
-        LoopSection indicatorSection;
-        bool showAfter;
-
-        if (insertBefore)
+        if (ReferenceEquals(_indicatedItem, item))
         {
-            var prevSection = GetPreviousSection(targetSection, sourceSection);
-            if (prevSection != null)
-            {
-                indicatorSection = prevSection;
-                showAfter = true;
-            }
-            else
-            {
-                indicatorSection = targetSection;
-                showAfter = false;
-            }
-        }
-        else
-        {
-            indicatorSection = targetSection;
-            showAfter = true;
-        }
-
-        if (_indicatedSection == indicatorSection
-            && indicatorSection.IsDropAfter == showAfter
-            && indicatorSection.IsDropBefore == !showAfter)
+            ApplyIndicatorFlags(item, insertBefore);
+            ClearDropIntoIndicator();
             return;
+        }
 
         ClearDropIndicators();
-        _indicatedSection = indicatorSection;
-        if (showAfter)
-            indicatorSection.IsDropAfter = true;
-        else
-            indicatorSection.IsDropBefore = true;
+        _indicatedItem = item;
+        ApplyIndicatorFlags(item, insertBefore);
     }
 
-    private LoopSection? GetPreviousSection(LoopSection section, LoopSection source)
+    private static void ApplyIndicatorFlags(ILoopItem item, bool insertBefore)
     {
-        var sections = ViewModel?.LoopingManager.LoopSections;
-        if (sections == null)
-            return null;
-        var idx = sections.IndexOf(section);
-        for (var i = idx - 1; i >= 0; i--)
+        if (item is LoopSection s)
         {
-            if (sections[i] != source)
-                return sections[i];
+            s.IsDropBefore = insertBefore;
+            s.IsDropAfter = !insertBefore;
         }
-        return null;
+        else if (item is LoopSectionGroup g)
+        {
+            g.IsDropBefore = insertBefore;
+            g.IsDropAfter = !insertBefore;
+        }
+    }
+
+    private void SetDropIntoGroup(LoopSectionGroup group)
+    {
+        if (ReferenceEquals(_indicatedDropIntoGroup, group))
+        {
+            ClearInsertIndicator();
+            return;
+        }
+        ClearDropIndicators();
+        _indicatedDropIntoGroup = group;
+        group.IsDropInto = true;
     }
 
     private void ClearDropIndicators()
     {
-        if (_indicatedSection == null)
-            return;
-        _indicatedSection.IsDropBefore = false;
-        _indicatedSection.IsDropAfter = false;
-        _indicatedSection = null;
+        ClearInsertIndicator();
+        ClearDropIntoIndicator();
     }
+
+    private void ClearInsertIndicator()
+    {
+        if (_indicatedItem is LoopSection s)
+        {
+            s.IsDropBefore = false;
+            s.IsDropAfter = false;
+        }
+        else if (_indicatedItem is LoopSectionGroup g)
+        {
+            g.IsDropBefore = false;
+            g.IsDropAfter = false;
+        }
+        _indicatedItem = null;
+    }
+
+    private void ClearDropIntoIndicator()
+    {
+        if (_indicatedDropIntoGroup != null)
+            _indicatedDropIntoGroup.IsDropInto = false;
+        _indicatedDropIntoGroup = null;
+    }
+
+    // ---------- Auto-scroll while dragging ----------
 
     private void UpdateDragCursorPosition(DragEventArgs e)
     {
-        var listBox = this.FindControl<ListBox>("LoopSectionsListBox");
-        if (listBox == null)
-            return;
-        _dragCursorY = e.GetPosition(listBox).Y;
+        var sv = this.FindControl<ScrollViewer>("LoopItemsScrollViewer");
+        if (sv == null) return;
+        _dragCursorY = e.GetPosition(sv).Y;
         _dragCursorUpdatedTick = Environment.TickCount;
     }
 
     private void StartDragAutoScroll()
     {
-        if (_dragAutoScrollTimer != null)
-            return;
+        if (_dragAutoScrollTimer != null) return;
         _dragCursorY = double.NaN;
         _dragAutoScrollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
@@ -387,8 +553,7 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
 
     private void StopDragAutoScroll()
     {
-        if (_dragAutoScrollTimer == null)
-            return;
+        if (_dragAutoScrollTimer == null) return;
         _dragAutoScrollTimer.Stop();
         _dragAutoScrollTimer.Tick -= OnDragAutoScrollTick;
         _dragAutoScrollTimer = null;
@@ -397,18 +562,13 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
 
     private void OnDragAutoScrollTick(object? sender, EventArgs e)
     {
-        if (double.IsNaN(_dragCursorY))
-            return;
-        // Stop scrolling if DragOver hasn't fired recently — cursor likely left the listbox.
-        if (Environment.TickCount - _dragCursorUpdatedTick > _autoScrollStaleMs)
-            return;
+        if (double.IsNaN(_dragCursorY)) return;
+        if (Environment.TickCount - _dragCursorUpdatedTick > _autoScrollStaleMs) return;
 
-        var listBox = this.FindControl<ListBox>("LoopSectionsListBox");
-        var scrollViewer = listBox?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (listBox == null || scrollViewer == null)
-            return;
+        var sv = this.FindControl<ScrollViewer>("LoopItemsScrollViewer");
+        if (sv == null) return;
 
-        var height = listBox.Bounds.Height;
+        var height = sv.Bounds.Height;
         var y = _dragCursorY;
         double step = 0;
 
@@ -423,29 +583,39 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
             step = intensity * _autoScrollMaxStep;
         }
 
-        if (step == 0)
-            return;
+        if (step == 0) return;
 
-        var maxOffset = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
-        var newOffsetY = Math.Clamp(scrollViewer.Offset.Y + step, 0, maxOffset);
-        if (newOffsetY != scrollViewer.Offset.Y)
-            scrollViewer.Offset = new Vector(scrollViewer.Offset.X, newOffsetY);
+        var maxOffset = Math.Max(0, sv.Extent.Height - sv.Viewport.Height);
+        var newOffsetY = Math.Clamp(sv.Offset.Y + step, 0, maxOffset);
+        if (newOffsetY != sv.Offset.Y)
+            sv.Offset = new Vector(sv.Offset.X, newOffsetY);
+    }
+
+    // ---------- Wheel handlers (kept from previous version) ----------
+
+    private void OnPlaybackRateWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not MediaControlsViewModel viewModel) return;
+        var delta = 0.05;
+        if (e.Delta.Y > 0) viewModel.AdjustPlaybackRate(delta);
+        else if (e.Delta.Y < 0) viewModel.AdjustPlaybackRate(-delta);
+    }
+
+    private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not MediaControlsViewModel viewModel) return;
+        if (e.Delta.Y > 0) viewModel.LoopingManager.IncreaseNumLoopIntroTicks();
+        else if (e.Delta.Y < 0) viewModel.LoopingManager.DecreaseNumLoopIntroTicks();
     }
 
     private void OnVolumeWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is not MediaControlsViewModel viewModel)
-            return;
-
+        if (DataContext is not MediaControlsViewModel viewModel) return;
         var changeAmnt = 3;
         var delta = e.Delta.Y > 0 ? changeAmnt : -changeAmnt;
-
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
             delta /= 5;
-
         viewModel.AdjustVolume(delta);
-
-        // Mark as handled to prevent page scrolling if applicable
         e.Handled = true;
     }
 }

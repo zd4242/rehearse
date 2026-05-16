@@ -20,6 +20,9 @@ public class VideoTimelineControl : Control
     public static readonly StyledProperty<IEnumerable<LoopSection>?> LoopSectionsProperty =
         AvaloniaProperty.Register<VideoTimelineControl, IEnumerable<LoopSection>?>(nameof(LoopSections));
 
+    public static readonly StyledProperty<IEnumerable<LoopSectionGroup>?> LoopGroupsProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, IEnumerable<LoopSectionGroup>?>(nameof(LoopGroups));
+
     public static readonly StyledProperty<IEnumerable<LoopSection>?> SelectedLoopSectionsProperty =
         AvaloniaProperty.Register<VideoTimelineControl, IEnumerable<LoopSection>?>(nameof(SelectedLoopSections));
 
@@ -57,6 +60,12 @@ public class VideoTimelineControl : Control
     {
         get => GetValue(LoopSectionsProperty);
         set => SetValue(LoopSectionsProperty, value);
+    }
+
+    public IEnumerable<LoopSectionGroup>? LoopGroups
+    {
+        get => GetValue(LoopGroupsProperty);
+        set => SetValue(LoopGroupsProperty, value);
     }
 
     public IEnumerable<LoopSection>? SelectedLoopSections
@@ -118,6 +127,10 @@ public class VideoTimelineControl : Control
     private const double _markerWidth = 3.1;
     private const double _trackPadX = 13.8; // Horizontal inset: track stays visually padded; glow fills the full control width
 
+    // Group bracket band sits below the track + markers, below the bottom time label.
+    private const double _groupBracketGap = 4.0;
+    private const double _groupBracketHeight = 5.0;
+
     private static readonly Color _multiSelectColor = Color.FromArgb(255, 64, 196, 255);
     private static readonly Color _playedFillColor = Color.FromArgb(90, 220, 210, 200);
     private static readonly Color _glowColor = Colors.White;
@@ -140,7 +153,9 @@ public class VideoTimelineControl : Control
     // --- Collection subscriptions ---
     private INotifyCollectionChanged? _sectionsCollection;
     private INotifyCollectionChanged? _selectedCollection;
+    private INotifyCollectionChanged? _groupsCollection;
     private readonly List<(LoopSection Section, PropertyChangedEventHandler Handler)> _sectionSubs = [];
+    private readonly Dictionary<LoopSectionGroup, (PropertyChangedEventHandler Prop, NotifyCollectionChangedEventHandler Sections)> _groupSubs = new();
 
     // --- Glow animation state ---
     private double _glowIntensity;
@@ -164,6 +179,7 @@ public class VideoTimelineControl : Control
         AffectsRender<VideoTimelineControl>(
             CurrentTimeProperty, DurationProperty,
             LoopSectionsProperty, SelectedLoopSectionsProperty,
+            LoopGroupsProperty,
             ExternalPreviewedLoopSectionsProperty,
             IsLockedProperty);
 
@@ -208,6 +224,12 @@ public class VideoTimelineControl : Control
             DetachSectionsCollection();
             _sectionsCollection = change.NewValue as INotifyCollectionChanged;
             AttachSectionsCollection(change.NewValue as IEnumerable<LoopSection>);
+        }
+        else if (change.Property == LoopGroupsProperty)
+        {
+            DetachGroupsCollection();
+            _groupsCollection = change.NewValue as INotifyCollectionChanged;
+            AttachGroupsCollection(change.NewValue as IEnumerable<LoopSectionGroup>);
         }
         else if (change.Property == SelectedLoopSectionsProperty)
         {
@@ -339,6 +361,51 @@ public class VideoTimelineControl : Control
         InvalidateVisual();
     }
 
+    private void AttachGroupsCollection(IEnumerable<LoopSectionGroup>? groups)
+    {
+        if (_groupsCollection != null)
+            _groupsCollection.CollectionChanged += OnGroupsCollectionChanged;
+        if (groups != null)
+            foreach (var g in groups) SubscribeGroup(g);
+    }
+
+    private void DetachGroupsCollection()
+    {
+        if (_groupsCollection != null)
+            _groupsCollection.CollectionChanged -= OnGroupsCollectionChanged;
+        foreach (var (group, (prop, secs)) in _groupSubs.ToList())
+        {
+            group.PropertyChanged -= prop;
+            group.Sections.CollectionChanged -= secs;
+        }
+        _groupSubs.Clear();
+    }
+
+    private void SubscribeGroup(LoopSectionGroup g)
+    {
+        if (_groupSubs.ContainsKey(g)) return;
+        PropertyChangedEventHandler prop = (_, _) => InvalidateVisual();
+        NotifyCollectionChangedEventHandler secs = (_, _) => InvalidateVisual();
+        g.PropertyChanged += prop;
+        g.Sections.CollectionChanged += secs;
+        _groupSubs[g] = (prop, secs);
+    }
+
+    private void UnsubscribeGroup(LoopSectionGroup g)
+    {
+        if (!_groupSubs.TryGetValue(g, out var handlers)) return;
+        g.PropertyChanged -= handlers.Prop;
+        g.Sections.CollectionChanged -= handlers.Sections;
+        _groupSubs.Remove(g);
+    }
+
+    private void OnGroupsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems != null) foreach (LoopSectionGroup g in e.OldItems) UnsubscribeGroup(g);
+        if (e.NewItems != null) foreach (LoopSectionGroup g in e.NewItems) SubscribeGroup(g);
+        InvalidateVisual();
+    }
+
     private void OnInvalidatingCollectionChange(object? sender, NotifyCollectionChangedEventArgs e)
     {
         _previewFraction = null;
@@ -371,6 +438,7 @@ public class VideoTimelineControl : Control
     {
         base.OnDetachedFromVisualTree(e);
         DetachSectionsCollection();
+        DetachGroupsCollection();
         if (_selectedCollection != null)
             _selectedCollection.CollectionChanged -= OnInvalidatingCollectionChange;
         _glowTimer?.Stop();
@@ -435,6 +503,8 @@ public class VideoTimelineControl : Control
         }
 
         DrawSectionMarkers(ctx, sections, selectedList, selectedSet, mergedSpan, hoveredSection, tw, dur, trackY, trackCY, tx);
+
+        DrawGroupBrackets(ctx, tw, dur, trackY, tx, selectedSet);
 
         DrawPlayhead(ctx, tx, tw, trackY);
 
@@ -613,6 +683,40 @@ public class VideoTimelineControl : Control
                 DrawMarker(ctx, xEnd, activeMarkerTop, activeMarkerHeight, trackCY,
                     Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: 4.0);
             }
+        }
+    }
+
+    private void DrawGroupBrackets(DrawingContext ctx, double tw, double dur, double trackY, double tx, HashSet<LoopSection> selectedSet)
+    {
+        if (dur <= 0) return;
+        var groups = LoopGroups?.ToList();
+        if (groups == null || groups.Count == 0) return;
+
+        var top = trackY + _trackHeight + _markerOverhang + _groupBracketGap;
+
+        foreach (var group in groups)
+        {
+            var members = group.Sections.Where(s => s.StartTime.HasValue && s.EndTime.HasValue).ToList();
+            if (members.Count == 0) continue;
+
+            var minStart = members.Min(s => s.StartTime!.Value);
+            var maxEnd = members.Max(s => s.EndTime!.Value);
+            if (maxEnd <= minStart) continue;
+
+            var xs = tx + TimeToX(minStart, tw, dur);
+            var xe = tx + TimeToX(maxEnd, tw, dur);
+            if (xe < xs + 1) xe = xs + 1;
+
+            // Bracket is "active" when every section in the group is in the current selection.
+            bool isActive = members.All(selectedSet.Contains);
+            byte alpha = isActive ? (byte)230 : (byte)140;
+
+            var baseColor = group.BaseColor;
+            var fill = new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B));
+
+            ctx.DrawRectangle(fill, null,
+                new Rect(xs, top, xe - xs, _groupBracketHeight),
+                _groupBracketHeight / 2, _groupBracketHeight / 2);
         }
     }
 

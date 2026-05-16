@@ -10,6 +10,7 @@ using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Reactive;
 using System.Reactive.Disposables;
@@ -80,6 +81,17 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
     public ReactiveCommand<Unit, Unit> ManageLinkCommand { get; }
     public ReactiveCommand<Unit, Unit> ToggleLockCommand { get; }
+
+    // Group Commands
+    public ReactiveCommand<Unit, Unit> AddNewGroupCommand { get; }
+    public ReactiveCommand<Unit, Unit> GroupSelectedSectionsCommand { get; }
+    public ReactiveCommand<LoopSectionGroup, Unit> UngroupCommand { get; }
+    public ReactiveCommand<LoopSectionGroup, Unit> DeleteGroupCommand { get; }
+    public ReactiveCommand<LoopSectionGroup, Unit> BeginRenameGroupCommand { get; }
+    public ReactiveCommand<LoopSectionGroup, Unit> CommitRenameGroupCommand { get; }
+    public ReactiveCommand<LoopSectionGroup, Unit> CancelRenameGroupCommand { get; }
+    public ReactiveCommand<LoopSectionGroup, Unit> ToggleGroupCollapsedCommand { get; }
+    public ReactiveCommand<LoopSection, Unit> RemoveSectionFromGroupCommand { get; }
 
     private bool _loopRestartInProgress;
     private bool _isProgrammaticSelectionChange;
@@ -278,6 +290,16 @@ public class MediaControlsViewModel : ViewModelBase
         ManageLinkCommand = ReactiveCommand.Create(OpenLinkModal);
         ToggleLockCommand = ReactiveCommand.CreateFromTask(ToggleLockAsync);
 
+        AddNewGroupCommand = ReactiveCommand.CreateFromTask(AddNewGroupAsync);
+        GroupSelectedSectionsCommand = ReactiveCommand.CreateFromTask(GroupSelectedSectionsAsync);
+        UngroupCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(UngroupAsync);
+        DeleteGroupCommand = ReactiveCommand.Create<LoopSectionGroup>(TryDeleteGroup);
+        BeginRenameGroupCommand = ReactiveCommand.Create<LoopSectionGroup>(BeginRenameGroup);
+        CommitRenameGroupCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(CommitRenameGroupAsync);
+        CancelRenameGroupCommand = ReactiveCommand.Create<LoopSectionGroup>(CancelRenameGroup);
+        ToggleGroupCollapsedCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(ToggleGroupCollapsedAsync);
+        RemoveSectionFromGroupCommand = ReactiveCommand.CreateFromTask<LoopSection>(RemoveSectionFromGroupAsync);
+
         // Looping time check - restart loop if looping active
         // Suppressed while a boundary audio preview is active — the preview controller drives
         // its own short-window loop and restores playback when the user settles.
@@ -301,7 +323,7 @@ public class MediaControlsViewModel : ViewModelBase
             .Throttle(TimeSpan.FromMilliseconds(50), RxApp.MainThreadScheduler)
             .Subscribe(time =>
             {
-                var sections = LoopingManager.LoopSections;
+                var sections = LoopingManager.AllLoopSections;
                 if (sections.Count == 0)
                     return;
 
@@ -479,12 +501,12 @@ public class MediaControlsViewModel : ViewModelBase
     {
         var newSection = new LoopSection
         {
-            Name = $"Section {LoopingManager.LoopSections.Count + 1}",
+            Name = $"Section {LoopingManager.AllLoopSections.Count + 1}",
             StartTime = CurrentTime,
             EndTime = CurrentTime.Add(TimeSpan.FromSeconds(3))
         };
 
-        LoopingManager.LoopSections.Add(newSection);
+        LoopingManager.Items.Add(newSection);
         SetSelectedLoopSection(newSection);
         await _onSaveRequired();
     }
@@ -531,7 +553,7 @@ public class MediaControlsViewModel : ViewModelBase
                 {
                     try
                     {
-                        LoopingManager.LoopSections.Remove(section);
+                        RemoveSectionFromCurrentParent(section);
                         LoopingManager.SelectedLoopSections.Remove(section);
 
                         await _onSaveRequired();
@@ -546,6 +568,16 @@ public class MediaControlsViewModel : ViewModelBase
         };
 
         _modalService.ShowModal(confirmationVm);
+    }
+
+    private void RemoveSectionFromCurrentParent(LoopSection section)
+    {
+        if (section.Group is { } parentGroup)
+        {
+            parentGroup.Sections.Remove(section);
+            return;
+        }
+        LoopingManager.Items.Remove(section);
     }
 
     private const double _minLoopDurationSeconds = 0.5;
@@ -597,28 +629,125 @@ public class MediaControlsViewModel : ViewModelBase
         await _onSaveRequired();
     }
 
-    public async Task ReorderLoopSectionAsync(LoopSection source, LoopSection target, bool insertBefore)
+    public enum DropKind { Before, After, IntoTop, IntoBottom }
+
+    // Generalized drop handler. Source and target can be either a section or a group.
+    // Cross-container moves are handled by removing from the current parent and inserting
+    // into the new parent. Groups can only land at the top level (no nesting).
+    public async Task ReorderItemAsync(ILoopItem source, ILoopItem target, DropKind kind)
     {
-        if (source == target)
+        if (ReferenceEquals(source, target))
             return;
 
-        var sections = LoopingManager.LoopSections;
-        var sourceIdx = sections.IndexOf(source);
-        var targetIdx = sections.IndexOf(target);
-        if (sourceIdx < 0 || targetIdx < 0)
+        // Groups can only be placed at the top level — IntoTop/IntoBottom are not valid
+        // when the source is a group and the target is also a group.
+        if (source is LoopSectionGroup && target is LoopSectionGroup && (kind == DropKind.IntoTop || kind == DropKind.IntoBottom))
             return;
 
-        // Move(fromIdx, toIdx) removes the item first, so toIdx is in the post-removal array.
-        // If source precedes target, removing source shifts target down by one.
-        var toIdx = insertBefore
-            ? (sourceIdx < targetIdx ? targetIdx - 1 : targetIdx)
-            : (sourceIdx < targetIdx ? targetIdx : targetIdx + 1);
-
-        if (sourceIdx == toIdx)
+        // Snapshot original parent so we can no-op if nothing actually moves.
+        var (origParent, origIndex) = LocateItem(source);
+        if (origIndex < 0)
             return;
 
-        sections.Move(sourceIdx, toIdx);
+        // Compute destination parent and index BEFORE removing source.
+        IList<ILoopItem>? destParentItems = null;
+        IList<LoopSection>? destParentSections = null;
+        int destIndex;
+
+        switch (kind)
+        {
+            case DropKind.IntoTop:
+            case DropKind.IntoBottom:
+                if (target is not LoopSectionGroup grp || source is LoopSectionGroup)
+                    return;
+                destParentSections = grp.Sections;
+                destIndex = kind == DropKind.IntoTop ? 0 : grp.Sections.Count;
+                break;
+
+            case DropKind.Before:
+            case DropKind.After:
+            default:
+                var (tParent, tIdx) = LocateItem(target);
+                if (tIdx < 0)
+                    return;
+                // The target's parent must be able to host the source.
+                // If source is a group, target's parent must be top-level Items.
+                if (source is LoopSectionGroup && tParent is not ObservableCollection<ILoopItem>)
+                    return;
+                if (tParent is ObservableCollection<ILoopItem> topLevel)
+                {
+                    destParentItems = topLevel;
+                    destIndex = kind == DropKind.Before ? tIdx : tIdx + 1;
+                }
+                else if (tParent is ObservableCollection<LoopSection> groupSections && source is LoopSection)
+                {
+                    destParentSections = groupSections;
+                    destIndex = kind == DropKind.Before ? tIdx : tIdx + 1;
+                }
+                else
+                {
+                    return;
+                }
+                break;
+        }
+
+        // Detect no-op moves (same parent, same effective index).
+        if (destParentItems != null && ReferenceEquals(destParentItems, origParent))
+        {
+            var adjusted = origIndex < destIndex ? destIndex - 1 : destIndex;
+            if (adjusted == origIndex)
+                return;
+        }
+        if (destParentSections != null && ReferenceEquals(destParentSections, origParent))
+        {
+            var adjusted = origIndex < destIndex ? destIndex - 1 : destIndex;
+            if (adjusted == origIndex)
+                return;
+        }
+
+        // Remove from origin.
+        if (origParent is ObservableCollection<ILoopItem> originItems)
+            originItems.RemoveAt(origIndex);
+        else if (origParent is ObservableCollection<LoopSection> originSections)
+            originSections.RemoveAt(origIndex);
+        else
+            return;
+
+        // Adjust destination index if removal shifted it.
+        if (destParentItems != null && ReferenceEquals(destParentItems, origParent) && destIndex > origIndex)
+            destIndex--;
+        if (destParentSections != null && ReferenceEquals(destParentSections, origParent) && destIndex > origIndex)
+            destIndex--;
+
+        // Insert at destination.
+        if (destParentItems != null)
+            destParentItems.Insert(Math.Clamp(destIndex, 0, destParentItems.Count), source);
+        else if (destParentSections != null && source is LoopSection ls)
+            destParentSections.Insert(Math.Clamp(destIndex, 0, destParentSections.Count), ls);
+
         await _onSaveRequired();
+    }
+
+    // Locates an item's parent collection (either Items or a group's Sections) and its index.
+    private (object? Parent, int Index) LocateItem(ILoopItem item)
+    {
+        var topIdx = LoopingManager.Items.IndexOf(item);
+        if (topIdx >= 0)
+            return (LoopingManager.Items, topIdx);
+
+        if (item is LoopSection section)
+        {
+            foreach (var i in LoopingManager.Items)
+            {
+                if (i is LoopSectionGroup g)
+                {
+                    var idx = g.Sections.IndexOf(section);
+                    if (idx >= 0)
+                        return (g.Sections, idx);
+                }
+            }
+        }
+        return (null, -1);
     }
 
     private async Task AdjustActiveLoopTime(
@@ -755,5 +884,221 @@ public class MediaControlsViewModel : ViewModelBase
             var target = _previousVolume > 0 ? _previousVolume : YouTubeVideoPlayerViewModel._defaultVolume;
             Volume = target;
         }
+    }
+
+    // ---------- Group commands ----------
+
+    private async Task AddNewGroupAsync()
+    {
+        if (IsLocked)
+            return;
+
+        var existingGroupCount = LoopingManager.Items.OfType<LoopSectionGroup>().Count();
+        var group = new LoopSectionGroup
+        {
+            Name = $"Group {existingGroupCount + 1}",
+        };
+        LoopingManager.Items.Add(group);
+        await _onSaveRequired();
+    }
+
+    private async Task GroupSelectedSectionsAsync()
+    {
+        if (IsLocked)
+            return;
+
+        var selected = LoopingManager.SelectedLoopSections.ToList();
+        if (selected.Count == 0)
+            return;
+
+        // Determine where the new group should land: at the position of the first selected
+        // section's top-level slot (if it's loose) or just before its current group.
+        var firstSection = selected[0];
+        var insertIdx = LoopingManager.Items.Count;
+        if (firstSection.Group is { } existingGroup)
+        {
+            insertIdx = LoopingManager.Items.IndexOf(existingGroup);
+        }
+        else
+        {
+            var idx = LoopingManager.Items.IndexOf(firstSection);
+            if (idx >= 0)
+                insertIdx = idx;
+        }
+
+        var groupCount = LoopingManager.Items.OfType<LoopSectionGroup>().Count();
+        var newGroup = new LoopSectionGroup
+        {
+            Name = $"Group {groupCount + 1}",
+        };
+
+        // Preserve relative order of selection across the existing flat layout.
+        var allSectionsInOrder = LoopingManager.AllLoopSections.ToList();
+        var ordered = selected.OrderBy(s => allSectionsInOrder.IndexOf(s)).ToList();
+
+        // Detach each section from its current parent, then add to new group.
+        foreach (var s in ordered)
+        {
+            if (s.Group is { } g)
+                g.Sections.Remove(s);
+            else
+                LoopingManager.Items.Remove(s);
+        }
+
+        foreach (var s in ordered)
+            newGroup.Sections.Add(s);
+
+        // Clamp insert index since removals may have shifted it.
+        insertIdx = Math.Clamp(insertIdx, 0, LoopingManager.Items.Count);
+        LoopingManager.Items.Insert(insertIdx, newGroup);
+
+        await _onSaveRequired();
+    }
+
+    private async Task UngroupAsync(LoopSectionGroup group)
+    {
+        if (IsLocked)
+            return;
+
+        var idx = LoopingManager.Items.IndexOf(group);
+        if (idx < 0)
+            return;
+
+        var sections = group.Sections.ToList();
+        // Empty the group first so back-refs clear cleanly via LoopingManager subscriptions.
+        for (int i = group.Sections.Count - 1; i >= 0; i--)
+            group.Sections.RemoveAt(i);
+
+        LoopingManager.Items.RemoveAt(idx);
+
+        // Insert sections at the group's former position, preserving their relative order.
+        for (int i = 0; i < sections.Count; i++)
+            LoopingManager.Items.Insert(idx + i, sections[i]);
+
+        await _onSaveRequired();
+    }
+
+    private void TryDeleteGroup(LoopSectionGroup group)
+    {
+        if (IsLocked)
+            return;
+
+        var sectionCount = group.Sections.Count;
+        var prompt = sectionCount == 0
+            ? $"Delete the empty group \"{group.Name}\"?"
+            : $"Delete the group \"{group.Name}\"? It contains {sectionCount} section{(sectionCount == 1 ? "" : "s")}.";
+
+        var confirmationVm = new ConfirmationModalViewModel
+        {
+            Prompt = prompt,
+            CancelText = "Cancel",
+        };
+
+        if (sectionCount == 0)
+        {
+            confirmationVm.ConfirmText = "Delete";
+            confirmationVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+            {
+                await DeleteGroupAsync(group, deleteSections: false);
+                _modalService.CloseModal();
+            });
+        }
+        else
+        {
+            confirmationVm.ConfirmText = "Delete group only";
+            confirmationVm.SecondaryConfirmText = "Delete group and sections";
+            confirmationVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+            {
+                await DeleteGroupAsync(group, deleteSections: false);
+                _modalService.CloseModal();
+            });
+            confirmationVm.SecondaryConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+            {
+                await DeleteGroupAsync(group, deleteSections: true);
+                _modalService.CloseModal();
+            });
+        }
+
+        confirmationVm.CancelCommand = ReactiveCommand.Create(_modalService.CloseModal);
+        _modalService.ShowModal(confirmationVm);
+    }
+
+    private async Task DeleteGroupAsync(LoopSectionGroup group, bool deleteSections)
+    {
+        try
+        {
+            if (deleteSections)
+            {
+                foreach (var s in group.Sections.ToList())
+                    LoopingManager.SelectedLoopSections.Remove(s);
+                LoopingManager.Items.Remove(group);
+            }
+            else
+            {
+                await UngroupAsync(group);
+                return; // UngroupAsync already saves
+            }
+
+            await _onSaveRequired();
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"Failed to delete group: {ex.Message}");
+            _loggingService.Error("Failed to delete group", ex);
+        }
+    }
+
+    private void BeginRenameGroup(LoopSectionGroup group)
+    {
+        group.EditingName = group.Name;
+        group.IsRenaming = true;
+    }
+
+    public async Task CommitRenameGroupAsync(LoopSectionGroup group)
+    {
+        var newName = group.EditingName?.Trim();
+        group.IsRenaming = false;
+
+        if (string.IsNullOrWhiteSpace(newName) || newName == group.Name)
+            return;
+
+        try
+        {
+            group.Name = newName;
+            await _onSaveRequired();
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"Failed to rename group: {ex.Message}");
+            _loggingService.Error("Failed to save group name", ex);
+        }
+    }
+
+    public void CancelRenameGroup(LoopSectionGroup group)
+    {
+        group.IsRenaming = false;
+        group.EditingName = group.Name;
+    }
+
+    private async Task ToggleGroupCollapsedAsync(LoopSectionGroup group)
+    {
+        group.IsCollapsed = !group.IsCollapsed;
+        await _onSaveRequired();
+    }
+
+    private async Task RemoveSectionFromGroupAsync(LoopSection section)
+    {
+        if (IsLocked || section.Group is not { } group)
+            return;
+
+        var groupIdx = LoopingManager.Items.IndexOf(group);
+        if (groupIdx < 0)
+            return;
+
+        group.Sections.Remove(section);
+        // Drop the section into the top-level just after its former group.
+        LoopingManager.Items.Insert(groupIdx + 1, section);
+
+        await _onSaveRequired();
     }
 }
