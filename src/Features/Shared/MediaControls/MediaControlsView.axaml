@@ -500,11 +500,17 @@
                                                     Background="#2040C4FF"
                                                     CornerRadius="3"
                                                     IsHitTestVisible="False"/>
+                                            <!-- Insertion lines are centered on the row boundary
+                                                 (negative margin = half the border height) so the same
+                                                 visual position is used whether the indicator lives on
+                                                 the item above (IsDropAfter) or below (IsDropBefore). -->
                                             <Border Height="2" VerticalAlignment="Top" CornerRadius="1"
+                                                    Margin="0,-1,0,0"
                                                     Background="{DynamicResource AccentBrush}"
                                                     IsVisible="{Binding IsDropBefore}"
                                                     IsHitTestVisible="False"/>
                                             <Border Height="2" VerticalAlignment="Bottom" CornerRadius="1"
+                                                    Margin="0,0,0,-1"
                                                     Background="{DynamicResource AccentBrush}"
                                                     IsVisible="{Binding IsDropAfter}"
                                                     IsHitTestVisible="False"/>
@@ -637,12 +643,15 @@
                                                               DragDrop.Drop="OnGroupBodyDrop"
                                                               Tag="{Binding}"/>
                                             </StackPanel>
-                                            <!-- Insert indicators for drag-and-drop reorder (top level) -->
+                                            <!-- Insert indicators for drag-and-drop reorder (top level).
+                                                 Centered on the group boundary; see section template above. -->
                                             <Border Height="2" VerticalAlignment="Top" CornerRadius="1"
+                                                    Margin="0,-1,0,0"
                                                     Background="{DynamicResource AccentBrush}"
                                                     IsVisible="{Binding IsDropBefore}"
                                                     IsHitTestVisible="False"/>
                                             <Border Height="2" VerticalAlignment="Bottom" CornerRadius="1"
+                                                    Margin="0,0,0,-1"
                                                     Background="{DynamicResource AccentBrush}"
                                                     IsVisible="{Binding IsDropAfter}"
                                                     IsHitTestVisible="False"/>

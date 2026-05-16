@@ -294,6 +294,10 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
 
         var insertBefore = e.GetPosition(control).Y < control.Bounds.Height / 2;
         SetInsertIndicator(targetSection, insertBefore);
+
+        // Stop the event from bubbling to the enclosing group's body handler, which would
+        // otherwise overwrite this section-level indicator with a drop-into-group indicator.
+        e.Handled = true;
     }
 
     private async void OnLoopSectionDrop(object? sender, DragEventArgs e)

@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.ReactiveUI;
@@ -91,7 +92,7 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
         }
 
         var insertBefore = e.GetPosition(control).X < control.Bounds.Width / 2;
-        UpdateInsertIndicator(targetTab, insertBefore, sourceTab);
+        UpdateInsertIndicator(targetTab, insertBefore, sourceTab, control);
     }
 
     // Per-tab handler — fires when the cursor drops onto a specific tab panel.
@@ -126,14 +127,16 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
         ViewModel?.ReorderTab(sourceTab, _indicatedTab, insertBefore);
     }
 
-    // Normalises the indicator to a canonical position so there is never more than one
-    // visible edge at a time. The indicator always lives on the RIGHT edge of the tab
-    // immediately to the LEFT of the insertion point. The only exception is when inserting
-    // before the very first media tab, where there is no left-side tab: the indicator
-    // falls on the LEFT edge of the first tab instead.
-    private void UpdateInsertIndicator(SongTabViewModel targetTab, bool insertBefore, SongTabViewModel sourceTab)
+    // Normalises the indicator to a canonical position so the same insertion point always
+    // resolves to one anchor: the RIGHT edge of the tab immediately to the LEFT of the
+    // insertion point. The only exception is inserting before the very first media tab,
+    // where there is no left-side tab and the indicator falls on the LEFT edge of the first
+    // tab instead. The visual line itself is a single overlay positioned in code so it can
+    // sit centred on the actual gap, not pinned inside any one tab's content bounds.
+    private void UpdateInsertIndicator(SongTabViewModel targetTab, bool insertBefore, SongTabViewModel sourceTab, Control targetControl)
     {
         SongTabViewModel indicatorTab;
+        Control indicatorControl;
         bool showAfter;
 
         if (insertBefore)
@@ -142,24 +145,31 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
             if (prevTab != null)
             {
                 indicatorTab = prevTab;
+                indicatorControl = FindTabContainer(prevTab) ?? targetControl;
                 showAfter = true;
             }
             else
             {
                 // No eligible predecessor — left edge of the first media tab.
                 indicatorTab = targetTab;
+                indicatorControl = targetControl;
                 showAfter = false;
             }
         }
         else
         {
             indicatorTab = targetTab;
+            indicatorControl = targetControl;
             showAfter = true;
         }
 
         // Skip redundant updates to avoid unnecessary reactive notifications.
         if (_indicatedTab == indicatorTab && indicatorTab.IsDropAfter == showAfter)
+        {
+            // Still reposition — the underlying tab may have moved if the list scrolled.
+            PositionTabDropIndicator(indicatorControl, showAfter);
             return;
+        }
 
         ClearDropIndicators();
         _indicatedTab = indicatorTab;
@@ -167,6 +177,8 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
             indicatorTab.IsDropAfter = true;
         else
             indicatorTab.IsDropBefore = true;
+
+        PositionTabDropIndicator(indicatorControl, showAfter);
     }
 
     // Returns the nearest media tab before `tab` that is not the tab being dragged.
@@ -186,10 +198,50 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
 
     private void ClearDropIndicators()
     {
-        if (_indicatedTab == null)
+        if (_indicatedTab != null)
+        {
+            _indicatedTab.IsDropBefore = false;
+            _indicatedTab.IsDropAfter = false;
+            _indicatedTab = null;
+        }
+        var indicator = this.FindControl<Border>("TabDropIndicator");
+        if (indicator != null)
+            indicator.IsVisible = false;
+    }
+
+    // Locates the TabStripItem (the realised container) for a tab view model.
+    private TabStripItem? FindTabContainer(SongTabViewModel tab)
+    {
+        var strip = this.FindControl<TabStrip>("SongTabsStrip");
+        if (strip == null)
+            return null;
+        return strip.GetVisualDescendants().OfType<TabStripItem>()
+            .FirstOrDefault(item => item.DataContext == tab);
+    }
+
+    // Positions the single overlay drop indicator so it visually straddles the gap between
+    // the indicator-carrying tab and its neighbour (or sits on the leading edge of the first
+    // tab when there is no predecessor). The indicator is 2px wide, so a left margin of
+    // (gap-centre - 1) centres it exactly on the boundary.
+    private void PositionTabDropIndicator(Control anchorControl, bool showAfter)
+    {
+        var indicator = this.FindControl<Border>("TabDropIndicator");
+        if (indicator?.Parent is not Control overlayHost)
             return;
-        _indicatedTab.IsDropBefore = false;
-        _indicatedTab.IsDropAfter = false;
-        _indicatedTab = null;
+
+        var topLeft = anchorControl.TranslatePoint(new Point(0, 0), overlayHost);
+        if (topLeft == null)
+            return;
+
+        // TabStripItem.Margin is "0,0,4,0", so the visible gap to the right of each tab
+        // is 4px. Half of that (2px) is the gap centre relative to the tab's right edge.
+        const double GapHalf = 2.0;
+        const double IndicatorHalfWidth = 1.0;
+
+        double centreX = showAfter
+            ? topLeft.Value.X + anchorControl.Bounds.Width + GapHalf
+            : topLeft.Value.X; // leading edge of the first tab
+        indicator.Margin = new Thickness(centreX - IndicatorHalfWidth, 0, 0, 0);
+        indicator.IsVisible = true;
     }
 }

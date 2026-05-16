@@ -151,48 +151,56 @@
                           DragDrop.AllowDrop="True"
                           DragDrop.DragOver="OnTabStripDragOver"
                           DragDrop.Drop="OnTabStripDrop">
-                <TabStrip ItemsSource="{Binding SongTabViewModels}"
-                          SelectedItem="{Binding SelectedTab}">
-                    <TabStrip.ItemTemplate>
-                        <DataTemplate x:DataType="tabs1:SongTabViewModel">
-                            <Panel Background="Transparent"
-                                   ToolTip.Tip="{Binding Title}"
-                                   DragDrop.AllowDrop="True"
-                                   PointerPressed="OnTabPointerPressed"
-                                   PointerMoved="OnTabPointerMoved"
-                                   DragDrop.Drop="OnTabDrop"
-                                   DragDrop.DragOver="OnTabDragOver">
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="4,0">
-                                    <Grid>
-                                        <TextBlock Text="{Binding Title}"
-                                                   IsVisible="{Binding !IsRenaming}"
-                                                   VerticalAlignment="Center"/>
-                                        <TextBox Text="{Binding EditingName, Mode=TwoWay}"
-                                                 IsVisible="{Binding IsRenaming}"
-                                                 VerticalAlignment="Center"
-                                                 Padding="2,1"
-                                                 MinWidth="60"
-                                                 behaviors:InlineRenameHelper.Enable="True"
-                                                 behaviors:InlineRenameHelper.CommitCommand="{Binding CommitRenameCommand}"
-                                                 behaviors:InlineRenameHelper.CancelCommand="{Binding CancelRenameCommand}"/>
-                                    </Grid>
-                                    <Button Command="{Binding CloseCommand}"
-                                            IsVisible="{Binding IsClosable}"
-                                            ToolTip.Tip="Close Tab">
-                                        <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-                                    </Button>
-                                </StackPanel>
-                                <!-- Insertion indicators: overlay borders at left/right edge, no layout impact -->
-                                <Border Width="2" HorizontalAlignment="Left" CornerRadius="1"
-                                        Background="{DynamicResource AccentBrush}"
-                                        IsVisible="{Binding IsDropBefore}"/>
-                                <Border Width="2" HorizontalAlignment="Right" CornerRadius="1"
-                                        Background="{DynamicResource AccentBrush}"
-                                        IsVisible="{Binding IsDropAfter}"/>
-                            </Panel>
-                        </DataTemplate>
-                    </TabStrip.ItemTemplate>
-                </TabStrip>
+                <!-- TabStrip plus a single overlay drop indicator. Rendering the indicator
+                     outside the per-tab DataTemplate avoids the TabStripItem template's
+                     content clipping and lets the line sit centered on the actual visual
+                     gap between two tabs, regardless of which tab "carries" the drop state. -->
+                <Grid>
+                    <TabStrip x:Name="SongTabsStrip"
+                              ItemsSource="{Binding SongTabViewModels}"
+                              SelectedItem="{Binding SelectedTab}">
+                        <TabStrip.ItemTemplate>
+                            <DataTemplate x:DataType="tabs1:SongTabViewModel">
+                                <Panel Background="Transparent"
+                                       ToolTip.Tip="{Binding Title}"
+                                       DragDrop.AllowDrop="True"
+                                       PointerPressed="OnTabPointerPressed"
+                                       PointerMoved="OnTabPointerMoved"
+                                       DragDrop.Drop="OnTabDrop"
+                                       DragDrop.DragOver="OnTabDragOver">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="4,0">
+                                        <Grid>
+                                            <TextBlock Text="{Binding Title}"
+                                                       IsVisible="{Binding !IsRenaming}"
+                                                       VerticalAlignment="Center"/>
+                                            <TextBox Text="{Binding EditingName, Mode=TwoWay}"
+                                                     IsVisible="{Binding IsRenaming}"
+                                                     VerticalAlignment="Center"
+                                                     Padding="2,1"
+                                                     MinWidth="60"
+                                                     behaviors:InlineRenameHelper.Enable="True"
+                                                     behaviors:InlineRenameHelper.CommitCommand="{Binding CommitRenameCommand}"
+                                                     behaviors:InlineRenameHelper.CancelCommand="{Binding CancelRenameCommand}"/>
+                                        </Grid>
+                                        <Button Command="{Binding CloseCommand}"
+                                                IsVisible="{Binding IsClosable}"
+                                                ToolTip.Tip="Close Tab">
+                                            <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
+                                        </Button>
+                                    </StackPanel>
+                                </Panel>
+                            </DataTemplate>
+                        </TabStrip.ItemTemplate>
+                    </TabStrip>
+                    <Border x:Name="TabDropIndicator"
+                            Width="2"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Stretch"
+                            CornerRadius="1"
+                            Background="{DynamicResource AccentBrush}"
+                            IsVisible="False"
+                            IsHitTestVisible="False"/>
+                </Grid>
             </ScrollViewer>
 
             <!-- Edit Song Button-->
