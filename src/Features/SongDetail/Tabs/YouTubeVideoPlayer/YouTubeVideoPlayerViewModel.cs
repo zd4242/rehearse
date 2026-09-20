@@ -100,13 +100,14 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     {
         this.WhenActivated(d =>
         {
-            // left arrow -> restart loop
+            // F10 -> open the embedded player's developer tools
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.F10),
                 ReactiveCommand.Create(() =>
                 {
                     YoutubePlayerController?.ShowDeveloperTools();
-                })
+                }),
+                scope: this
             ).DisposeWith(d);
         });
     }

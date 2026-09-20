@@ -6,7 +6,13 @@ namespace Rehearse.Services.Contracts;
 
 public interface IHotkeyService
 {
-    IDisposable RegisterKey(KeyGesture gesture, ICommand command);
-    IDisposable RegisterKeys(IEnumerable<KeyGesture> gestures, ICommand command);
-    IDisposable RegisterMouse(MouseGesture gesture, ICommand command);
+    /// <summary>
+    /// Identity token for the container currently in front — the selected song tab's view model.
+    /// A gesture registered against it beats any other registration of the same gesture.
+    /// </summary>
+    object? ActiveScope { get; set; }
+
+    IDisposable RegisterKey(KeyGesture gesture, ICommand command, object? scope = null);
+    IDisposable RegisterKeys(IEnumerable<KeyGesture> gestures, ICommand command, object? scope = null);
+    IDisposable RegisterMouse(MouseGesture gesture, ICommand command, object? scope = null);
 }

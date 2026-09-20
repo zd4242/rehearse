@@ -9,11 +9,15 @@ namespace Rehearse.Services;
 
 public class HotkeyService : IHotkeyService
 {
-    private readonly Dictionary<KeyGesture, List<ICommand>> _keyRegistrations = [];
-    private readonly Dictionary<MouseGesture, List<ICommand>> _mouseRegistrations = new();
+    private sealed record Registration(ICommand Command, object? Scope);
+
+    private readonly Dictionary<KeyGesture, List<Registration>> _keyRegistrations = [];
+    private readonly Dictionary<MouseGesture, List<Registration>> _mouseRegistrations = [];
     private readonly HashSet<Key> _heldKeys = [];
 
     private TopLevel? _topLevel;
+
+    public object? ActiveScope { get; set; }
 
     private HashSet<KeyGesture> ValidSingleKeyHotkeys { get; } = [
         new(Key.Escape)
@@ -37,57 +41,62 @@ public class HotkeyService : IHotkeyService
         _topLevel.AddHandler(InputElement.PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
     }
 
-    public IDisposable RegisterKey(KeyGesture gesture, ICommand command)
-    {
-        if (!_keyRegistrations.ContainsKey(gesture))
-        {
-            _keyRegistrations[gesture] = [];
-        }
+    public IDisposable RegisterKey(KeyGesture gesture, ICommand command, object? scope = null) =>
+        Register(_keyRegistrations, gesture, command, scope);
 
-        _keyRegistrations[gesture].Add(command);
-
-        return Disposable.Create(() =>
-        {
-            if (!_keyRegistrations.TryGetValue(gesture, out var commands))
-                return;
-            
-            commands.Remove(command);
-            if (commands.Count == 0)
-                _keyRegistrations.Remove(gesture);
-        });
-    }
-
-    public IDisposable RegisterKeys(IEnumerable<KeyGesture> gestures, ICommand command)
+    public IDisposable RegisterKeys(IEnumerable<KeyGesture> gestures, ICommand command, object? scope = null)
     {
         var disposables = new CompositeDisposable();
 
         foreach (var gesture in gestures)
         {
-            disposables.Add(RegisterKey(gesture, command));
+            disposables.Add(RegisterKey(gesture, command, scope));
         }
 
         return disposables;
     }
 
-    public IDisposable RegisterMouse(MouseGesture gesture, ICommand command)
+    public IDisposable RegisterMouse(MouseGesture gesture, ICommand command, object? scope = null) =>
+        Register(_mouseRegistrations, gesture, command, scope);
+
+    private static IDisposable Register<TGesture>(
+        Dictionary<TGesture, List<Registration>> registrations,
+        TGesture gesture,
+        ICommand command,
+        object? scope)
+        where TGesture : notnull
     {
-        if (!_mouseRegistrations.ContainsKey(gesture))
+        var registration = new Registration(command, scope);
+
+        if (!registrations.TryGetValue(gesture, out var forGesture))
         {
-            _mouseRegistrations[gesture] = [];
+            forGesture = [];
+            registrations[gesture] = forGesture;
         }
 
-        _mouseRegistrations[gesture].Add(command);
+        forGesture.Add(registration);
 
         return Disposable.Create(() =>
         {
-            if (!_mouseRegistrations.TryGetValue(gesture, out var list))
+            if (!registrations.TryGetValue(gesture, out var current))
                 return;
-            
-            list.Remove(command);
-            if (list.Count == 0)
-                _mouseRegistrations.Remove(gesture);
+
+            current.Remove(registration);
+            if (current.Count == 0)
+                registrations.Remove(gesture);
         });
     }
+
+    /// <summary>
+    /// Containers stay activated once shown — an unselected song tab is only hidden, never
+    /// unloaded — so its registrations outlive its visibility. Preferring the active scope is what
+    /// keeps a shared gesture with the tab the user is looking at. Falling back to the most recent
+    /// registration leaves gestures the front tab doesn't claim reaching whoever registered last,
+    /// so e.g. play/pause still works from the tablature tab.
+    /// </summary>
+    private ICommand? ResolveCommand(List<Registration> registrations) =>
+        (registrations.LastOrDefault(r => r.Scope != null && ReferenceEquals(r.Scope, ActiveScope))
+            ?? registrations.LastOrDefault())?.Command;
 
     private void OnPreviewKeyUp(object? sender, KeyEventArgs e)
     {
@@ -97,7 +106,7 @@ public class HotkeyService : IHotkeyService
         // registered hotkey so focused buttons don't fire a second time on release.
         foreach (var registration in _keyRegistrations)
         {
-            if (registration.Key.Matches(e))
+            if (registration.Key.Matches(e) && ResolveCommand(registration.Value) != null)
             {
                 e.Handled = true;
                 return;
@@ -121,14 +130,17 @@ public class HotkeyService : IHotkeyService
             if (!ValidSingleKeyHotkeys.Contains(registration.Key) && IsTypingInInputControl() && !IsModifierKeyPressed(e))
                 continue;
 
+            var cmd = ResolveCommand(registration.Value);
+            if (cmd == null)
+                continue;
+
             // Always mark handled — even on repeats — so focused buttons don't enter pressed state.
             e.Handled = true;
 
             if (isRepeat) // Prevent repeated triggering from holding keys
                 return;
 
-            var cmd = registration.Value.LastOrDefault();
-            if (cmd == null || !cmd.CanExecute(null))
+            if (!cmd.CanExecute(null))
                 return;
 
             cmd.Execute(null);
@@ -145,11 +157,11 @@ public class HotkeyService : IHotkeyService
         {
             if (!registration.Key.Matches(e))
                 continue;
-            
-            var cmd = registration.Value.LastOrDefault();
+
+            var cmd = ResolveCommand(registration.Value);
             if (cmd == null || !cmd.CanExecute(null))
                 continue;
-            
+
             cmd.Execute(null);
             e.Handled = true; // Prevents WebView/Controls from reacting
             return;

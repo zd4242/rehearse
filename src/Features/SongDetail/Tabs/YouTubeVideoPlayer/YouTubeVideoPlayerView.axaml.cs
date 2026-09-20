@@ -103,6 +103,7 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
         var scaling = topLevel!.RenderScaling;
         var pixelWidth  = (int)Math.Round(bounds.Width  * scaling);
         var pixelHeight = (int)Math.Round(bounds.Height * scaling);
+        var radiusPx    = CornerRadiusInPixels(scaling);
 
         // Probe a point well inside the webView to locate the companion HWND.
         // Only runs once; once found it is cached and reused for all subsequent region calls.
@@ -114,9 +115,18 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
 
         if (_companionHwnd != IntPtr.Zero)
         {
-            NativeWindowClipper.ApplyRoundedRegion(_companionHwnd, pixelWidth, pixelHeight,
-                                                   (int)Math.Round(10 * scaling));
+            NativeWindowClipper.ApplyRoundedRegion(_companionHwnd, pixelWidth, pixelHeight, radiusPx);
             _keyboardForwarder?.SetCompanionHwnd(_companionHwnd);
         }
+    }
+
+    // The card sits outside the counter-transform while the WebView sits inside it, so the
+    // card's radius must be converted into the WebView's coordinate space before scaling to
+    // device pixels — otherwise the native region's corners drift from the card's at any zoom
+    // level other than 100%.
+    private int CornerRadiusInPixels(double scaling)
+    {
+        var cardToWebView = playerCard.TransformToVisual(webView) ?? Matrix.Identity;
+        return (int)Math.Round(playerCard.CornerRadius.TopLeft * cardToWebView.M11 * scaling);
     }
 }

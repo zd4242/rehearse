@@ -49,6 +49,7 @@ public partial class LocalVideoPlayerView : ReactiveUserControl<LocalVideoPlayer
         var scaling = topLevel!.RenderScaling;
         var pixelWidth  = (int)Math.Round(bounds.Width  * scaling);
         var pixelHeight = (int)Math.Round(bounds.Height * scaling);
+        var radiusPx    = CornerRadiusInPixels(scaling);
 
         if (_companionHwnd == IntPtr.Zero)
         {
@@ -57,7 +58,16 @@ public partial class LocalVideoPlayerView : ReactiveUserControl<LocalVideoPlayer
         }
 
         if (_companionHwnd != IntPtr.Zero)
-            NativeWindowClipper.ApplyRoundedRegion(_companionHwnd, pixelWidth, pixelHeight,
-                                                   (int)Math.Round(10 * scaling));
+            NativeWindowClipper.ApplyRoundedRegion(_companionHwnd, pixelWidth, pixelHeight, radiusPx);
+    }
+
+    // The card sits outside the counter-transform while the VideoView sits inside it, so the
+    // card's radius must be converted into the VideoView's coordinate space before scaling to
+    // device pixels — otherwise the native region's corners drift from the card's at any zoom
+    // level other than 100%.
+    private int CornerRadiusInPixels(double scaling)
+    {
+        var cardToVideo = playerCard.TransformToVisual(videoView) ?? Matrix.Identity;
+        return (int)Math.Round(playerCard.CornerRadius.TopLeft * cardToVideo.M11 * scaling);
     }
 }

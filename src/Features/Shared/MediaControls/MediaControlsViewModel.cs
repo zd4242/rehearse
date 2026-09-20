@@ -70,6 +70,8 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> IncreasePlaybackRateCommand { get; }
     public ReactiveCommand<Unit, Unit> DecreasePlaybackRateCommand { get; }
     public ReactiveCommand<Unit, Unit> ToggleMuteCommand { get; }
+    public ReactiveCommand<Unit, Unit> IncreaseVolumeCommand { get; }
+    public ReactiveCommand<Unit, Unit> DecreaseVolumeCommand { get; }
 
     // Looping Commands
     public ReactiveCommand<Unit, Unit> SetLoopStartCommand { get; }
@@ -96,6 +98,10 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSection, Unit> RemoveSectionFromGroupCommand { get; }
 
     private static readonly TimeSpan _loopStartSeekTolerance = TimeSpan.FromMilliseconds(250);
+
+    // Volume points per keypress. The slider is square-law, so this is a fine ~2.5 points of slider
+    // travel near full volume and a coarser jump down in the quiet end where the curve is steep.
+    private const double _volumeHotkeyStep = 5.0;
 
     private CancellationTokenSource? _loopRestartCts;
     private bool IsLoopRestartInProgress => _loopRestartCts != null;
@@ -283,6 +289,8 @@ public class MediaControlsViewModel : ViewModelBase
         IncreasePlaybackRateCommand = ReactiveCommand.Create(() => AdjustPlaybackRate(0.1));
         DecreasePlaybackRateCommand = ReactiveCommand.Create(() => AdjustPlaybackRate(-0.1));
         ToggleMuteCommand = ReactiveCommand.Create(ToggleMute);
+        IncreaseVolumeCommand = ReactiveCommand.Create(() => AdjustVolume(_volumeHotkeyStep));
+        DecreaseVolumeCommand = ReactiveCommand.Create(() => AdjustVolume(-_volumeHotkeyStep));
 
         // Setup Looping Commands
         var singleSectionSelected = this.WhenAnyValue(
@@ -391,54 +399,80 @@ public class MediaControlsViewModel : ViewModelBase
 
     private void SetUpHotkeys(IHotkeyService hotkeyService)
     {
+        // The player these controls drive is the song tab's view model, which is what
+        // SongDetailViewModel publishes as the active scope — so it doubles as the scope token.
+        var scope = _player;
+
         this.WhenActivated(d =>
         {
-            // left arrow -> restart loop
+            // 'R' -> restart loop
             hotkeyService.RegisterKey(
-                new KeyGesture(Key.Left),
-                RestartLoopCommand
+                new KeyGesture(Key.R),
+                RestartLoopCommand,
+                scope
             ).DisposeWith(d);
 
             // '<' -> slow down playback rate
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.OemComma, KeyModifiers.Shift),
-                DecreasePlaybackRateCommand
+                DecreasePlaybackRateCommand,
+                scope
             ).DisposeWith(d);
 
             // '>' -> speed up playback rate
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.OemPeriod, KeyModifiers.Shift),
-                IncreasePlaybackRateCommand
+                IncreasePlaybackRateCommand,
+                scope
             ).DisposeWith(d);
 
-            // 'J' -> skip backwards
-            hotkeyService.RegisterKey(
-                new KeyGesture(Key.J),
-                SkipBackwardCommand
+            // 'J' or left arrow -> skip backwards
+            hotkeyService.RegisterKeys(
+                [new KeyGesture(Key.J), new KeyGesture(Key.Left)],
+                SkipBackwardCommand,
+                scope
             ).DisposeWith(d);
 
             // space or 'K' -> play/pause
             hotkeyService.RegisterKeys(
                 [new KeyGesture(Key.Space), new KeyGesture(Key.K)],
-                PlayPauseCommand
+                PlayPauseCommand,
+                scope
             ).DisposeWith(d);
 
-            // 'L' -> skip forward
+            // 'L' or right arrow -> skip forward
+            hotkeyService.RegisterKeys(
+                [new KeyGesture(Key.L), new KeyGesture(Key.Right)],
+                SkipForwardCommand,
+                scope
+            ).DisposeWith(d);
+
+            // up arrow -> raise volume
             hotkeyService.RegisterKey(
-                new KeyGesture(Key.L),
-                SkipForwardCommand
+                new KeyGesture(Key.Up),
+                IncreaseVolumeCommand,
+                scope
             ).DisposeWith(d);
 
-            // 'M' -> skip forward
+            // down arrow -> lower volume
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Down),
+                DecreaseVolumeCommand,
+                scope
+            ).DisposeWith(d);
+
+            // 'M' -> toggle mute
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.M),
-                ToggleMuteCommand
+                ToggleMuteCommand,
+                scope
             ).DisposeWith(d);
 
             // 'F2' -> rename the selected loop section
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.F2),
-                RenameSelectedLoopSectionCommand
+                RenameSelectedLoopSectionCommand,
+                scope
             ).DisposeWith(d);
         });
     }

@@ -173,19 +173,22 @@ public class TablatureDisplayViewModel : ViewModelBase
             // up or left arrow -> previous page
             hotkeyService.RegisterKeys(
                 [new KeyGesture(Key.Up), new KeyGesture(Key.Left)],
-                PreviousImageCommand
+                PreviousImageCommand,
+                scope: this
             ).DisposeWith(d);
 
             // down or right arrow -> next page
             hotkeyService.RegisterKeys(
                 [new KeyGesture(Key.Down), new KeyGesture(Key.Right)],
-                NextImageCommand
+                NextImageCommand,
+                scope: this
             ).DisposeWith(d);
 
             // ctrl + V -> paste image
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.V, KeyModifiers.Control),
-                HandleImagePasteCommand
+                HandleImagePasteCommand,
+                scope: this
             ).DisposeWith(d);
         });
     }

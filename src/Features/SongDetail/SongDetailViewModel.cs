@@ -169,6 +169,14 @@ public class SongDetailViewModel : ViewModelBase
     {
         this.WhenActivated(d =>
         {
+            // Tab containers are only hidden when deselected, so their hotkeys stay registered.
+            // Publishing the selection lets the service pick the registration the user can see.
+            this.WhenAnyValue(x => x.SelectedTab)
+                .Subscribe(selected => hotkeyService.ActiveScope = selected?.ViewModel)
+                .DisposeWith(d);
+
+            Disposable.Create(() => hotkeyService.ActiveScope = null).DisposeWith(d);
+
             // MB4 -> navigate back
             hotkeyService.RegisterMouse(
                 new MouseGesture(MouseButton.XButton1),

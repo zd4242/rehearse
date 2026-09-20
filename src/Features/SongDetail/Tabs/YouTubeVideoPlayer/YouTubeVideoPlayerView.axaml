@@ -39,48 +39,49 @@
 
     <Grid RowDefinitions="*, Auto" Background="{DynamicResource DeepBackground}">
         <!-- === Player Area (Row 0) === -->
-        <!-- Counter-transform: cancels the window-level LayoutTransformControl so the native
-             WebView HWND is placed at its correct physical bounds at any zoom level. -->
-        <LayoutTransformControl Grid.Row="0">
-            <LayoutTransformControl.LayoutTransform>
-                <ScaleTransform ScaleX="{Binding InverseUiScale}" ScaleY="{Binding InverseUiScale}"/>
-            </LayoutTransformControl.LayoutTransform>
-        <Border CornerRadius="10"
+        <Border Grid.Row="0"
+                x:Name="playerCard"
+                CornerRadius="10"
                 ClipToBounds="True"
                 Margin="10,10,10,0">
-        <Panel>
-            <!-- WebView player -->
-            <webView:WebView x:Name="webView" IsVisible="{Binding CanShowPlayer}" />
+            <Panel>
+                <!-- WebView player. Counter-transform: cancels the window-level LayoutTransformControl
+                     so the native WebView HWND is placed at its correct physical bounds at any zoom level. -->
+                <LayoutTransformControl>
+                    <LayoutTransformControl.LayoutTransform>
+                        <ScaleTransform ScaleX="{Binding InverseUiScale}" ScaleY="{Binding InverseUiScale}"/>
+                    </LayoutTransformControl.LayoutTransform>
+                    <webView:WebView x:Name="webView" IsVisible="{Binding CanShowPlayer}" />
+                </LayoutTransformControl>
 
-            <!-- Loading Indicator -->
-            <Border Background="{DynamicResource DeepBackground}" IsVisible="{Binding IsLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
-                    <ProgressBar IsIndeterminate="True" Width="150" />
-                    <TextBlock Text="Loading Player..." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
+                <!-- Loading Indicator -->
+                <Border Background="{DynamicResource DeepBackground}" IsVisible="{Binding IsLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                        <ProgressBar IsIndeterminate="True" Width="150" />
+                        <TextBlock Text="Loading Player..." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
 
-            <!-- Invalid youtube URL -->
-            <Border IsVisible="{Binding ShowInvalidUrlMessage}" Background="{DynamicResource ErrorBackground}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="500">
-                    <TextBlock Text="Invalid or missing YouTube URL" FontSize="16" FontWeight="Bold" Foreground="OrangeRed" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Enter a valid YouTube video URL below and click Save." Foreground="WhiteSmoke" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
-                    <TextBox Text="{Binding InputUrl, Mode=TwoWay}" Watermark="https://www.youtube.com/watch?v=..." Width="400" Margin="0,10,0,0"/>
-                    <Button Content="Save URL" Command="{Binding SaveUrlCommand}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                </StackPanel>
-            </Border>
+                <!-- Invalid youtube URL -->
+                <Border IsVisible="{Binding ShowInvalidUrlMessage}" Background="{DynamicResource ErrorBackground}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="500">
+                        <TextBlock Text="Invalid or missing YouTube URL" FontSize="16" FontWeight="Bold" Foreground="OrangeRed" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Enter a valid YouTube video URL below and click Save." Foreground="WhiteSmoke" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                        <TextBox Text="{Binding InputUrl, Mode=TwoWay}" Watermark="https://www.youtube.com/watch?v=..." Width="400" Margin="0,10,0,0"/>
+                        <Button Content="Save URL" Command="{Binding SaveUrlCommand}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
 
-            <!-- Error during load state -->
-            <Border IsVisible="{Binding ShowErrorMessage}" Background="{DynamicResource ErrorBackground}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
-                    <TextBlock Text="Error loading video player." Foreground="OrangeRed" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Please try again or check application logs." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
+                <!-- Error during load state -->
+                <Border IsVisible="{Binding ShowErrorMessage}" Background="{DynamicResource ErrorBackground}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                        <TextBlock Text="Error loading video player." Foreground="OrangeRed" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Please try again or check application logs." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
 
-        </Panel>
+            </Panel>
         </Border>
-        </LayoutTransformControl>
 
         <!-- === Controls Area (Row 1) === -->
         <Border Grid.Row="1"
