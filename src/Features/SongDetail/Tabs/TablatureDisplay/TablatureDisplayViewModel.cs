@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Reactive.Disposables;
+using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Windows.Input;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -14,47 +16,24 @@ namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 
 public class TablatureDisplayViewModel : ViewModelBase
 {
-    private readonly ObservableCollection<(Guid Id, Bitmap Image)> _images;
-    private ObservableCollection<Bitmap> Images => new(_images.Select(x => x.Image));
+    public ObservableCollection<TablatureImage> Images { get; } = [];
 
-    [Reactive] public bool HasImages { get; set; }
+    [Reactive] public int SelectedIndex { get; set; }
+    [Reactive] public bool IsManagingImages { get; set; }
 
-    private bool _isManagingImages;
-    public bool IsManagingImages
-    {
-        get => _isManagingImages;
-        set => this.RaiseAndSetIfChanged(ref _isManagingImages, value);
-    }
-
-    private int _currentImageIndex;
-    public int CurrentImageIndex
-    {
-        get => _currentImageIndex + 1;
-        private set => this.RaiseAndSetIfChanged(ref _currentImageIndex, value);
-    }
-
-    public int TotalImageCount => Images.Count;
-
-    private Bitmap? _currentImage;
-    public Bitmap? CurrentImage
-    {
-        get => _currentImage;
-        private set
-        {
-            this.RaiseAndSetIfChanged(ref _currentImage, value);
-            HasImages = value != null;
-        }
-    }
-    public bool CanGoToNext => _currentImageIndex < Images.Count - 1;
-    public bool CanGoToPrevious => _currentImageIndex > 0;
+    [ObservableAsProperty] public bool HasImages { get; }
+    [ObservableAsProperty] public int TotalImageCount { get; }
+    [ObservableAsProperty] public int CurrentPageNumber { get; }
+    [ObservableAsProperty] public bool CanGoToNext { get; }
+    [ObservableAsProperty] public bool CanGoToPrevious { get; }
 
     // Commands
     public ICommand HandleImagePasteCommand { get; }
     public ICommand NextImageCommand { get; }
     public ICommand PreviousImageCommand { get; }
     public ICommand ToggleImageManagementCommand { get; }
-    public ICommand MoveImageLeftCommand { get; }
-    public ICommand MoveImageRightCommand { get; }
+    public ICommand MoveImageUpCommand { get; }
+    public ICommand MoveImageDownCommand { get; }
     public ICommand DeleteCurrentImageCommand { get; }
 
     // Services
@@ -82,10 +61,34 @@ public class TablatureDisplayViewModel : ViewModelBase
         _notificationService = notificationService;
         _loggingService = loggingService;
 
-        _images = [];
         _imageReordered = new Subject<ImageReorderEventArgs>();
         _imageDeleted = new Subject<ImageDeleteEventArgs>();
         _imageAddRequested = new Subject<ImageAddRequestEventArgs>();
+
+        var imageCount = Observable
+            .FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                h => Images.CollectionChanged += h,
+                h => Images.CollectionChanged -= h)
+            .Select(_ => Images.Count)
+            .StartWith(Images.Count);
+
+        imageCount
+            .Select(count => count > 0)
+            .ToPropertyEx(this, x => x.HasImages);
+
+        imageCount.ToPropertyEx(this, x => x.TotalImageCount);
+
+        this.WhenAnyValue(x => x.SelectedIndex)
+            .CombineLatest(imageCount, (index, count) => count > 0 ? index + 1 : 0)
+            .ToPropertyEx(this, x => x.CurrentPageNumber);
+
+        this.WhenAnyValue(x => x.SelectedIndex)
+            .CombineLatest(imageCount, (index, count) => index < count - 1)
+            .ToPropertyEx(this, x => x.CanGoToNext);
+
+        this.WhenAnyValue(x => x.SelectedIndex)
+            .Select(index => index > 0)
+            .ToPropertyEx(this, x => x.CanGoToPrevious);
 
         NextImageCommand = ReactiveCommand.Create(
             () => ChangeImage(1),
@@ -98,8 +101,15 @@ public class TablatureDisplayViewModel : ViewModelBase
         ToggleImageManagementCommand = ReactiveCommand.Create(() => { IsManagingImages = !IsManagingImages; });
 
         HandleImagePasteCommand = ReactiveCommand.CreateFromTask(AddImageFromClipboard);
-        MoveImageLeftCommand = ReactiveCommand.Create(() => AdjustImageOrder(-1));
-        MoveImageRightCommand = ReactiveCommand.Create(() => AdjustImageOrder(1));
+
+        MoveImageUpCommand = ReactiveCommand.Create(
+            () => MoveImage(SelectedIndex, SelectedIndex - 1),
+            this.WhenAnyValue(x => x.CanGoToPrevious));
+
+        MoveImageDownCommand = ReactiveCommand.Create(
+            () => MoveImage(SelectedIndex, SelectedIndex + 1),
+            this.WhenAnyValue(x => x.CanGoToNext));
+
         DeleteCurrentImageCommand = ReactiveCommand.CreateFromTask(DeleteCurrentImage);
 
         SetUpHotkeys(hotkeyService);
@@ -107,60 +117,68 @@ public class TablatureDisplayViewModel : ViewModelBase
 
     public void LoadImages(IEnumerable<(Guid Id, Bitmap? Image)> images)
     {
-        foreach (var image in _images)
+        // Clear before disposing so the carousel stops drawing the old bitmaps first.
+        var previous = Images.ToList();
+        Images.Clear();
+
+        foreach (var stale in previous)
         {
-            image.Image.Dispose();
+            stale.Image.Dispose();
         }
-        _images.Clear();
 
         foreach (var (id, image) in images)
         {
             if (image != null)
             {
-                _images.Add((id, image));
+                Images.Add(new TablatureImage(id, image));
             }
         }
 
-        _currentImageIndex = 0;
-        UpdateCurrentImage();
-        UpdateNavigationState();
+        SelectedIndex = 0;
     }
 
     public void AddImage(Guid id, Bitmap image)
     {
-        _images.Add((id, image));
-        _currentImageIndex = _images.Count - 1;
-        UpdateCurrentImage();
-        UpdateNavigationState();
+        Images.Add(new TablatureImage(id, image));
+        SelectedIndex = Images.Count - 1;
     }
 
     public void ChangeImage(int direction)
     {
-        var newIndex = _currentImageIndex + direction;
+        var newIndex = SelectedIndex + direction;
         if (newIndex < 0 || newIndex >= Images.Count)
             return;
 
-        _currentImageIndex = newIndex;
-        UpdateCurrentImage();
+        SelectedIndex = newIndex;
+    }
 
-        this.RaisePropertyChanged(nameof(CurrentImageIndex));
-        this.RaisePropertyChanged(nameof(CanGoToNext));
-        this.RaisePropertyChanged(nameof(CanGoToPrevious));
+    public void MoveImage(int oldIndex, int newIndex)
+    {
+        if (oldIndex == newIndex)
+            return;
+
+        if (oldIndex < 0 || oldIndex >= Images.Count || newIndex < 0 || newIndex >= Images.Count)
+            return;
+
+        Images.Move(oldIndex, newIndex);
+        SelectedIndex = newIndex;
+
+        _imageReordered.OnNext(new ImageReorderEventArgs(oldIndex, newIndex));
     }
 
     private void SetUpHotkeys(IHotkeyService hotkeyService)
     {
         this.WhenActivated(d =>
         {
-            // left or down arrow -> previous image
+            // up or left arrow -> previous page
             hotkeyService.RegisterKeys(
-                [new KeyGesture(Key.Left), new KeyGesture(Key.Down)],
+                [new KeyGesture(Key.Up), new KeyGesture(Key.Left)],
                 PreviousImageCommand
             ).DisposeWith(d);
 
-            // right or up arrow -> next image
+            // down or right arrow -> next page
             hotkeyService.RegisterKeys(
-                [new KeyGesture(Key.Right), new KeyGesture(Key.Up)],
+                [new KeyGesture(Key.Down), new KeyGesture(Key.Right)],
                 NextImageCommand
             ).DisposeWith(d);
 
@@ -170,29 +188,6 @@ public class TablatureDisplayViewModel : ViewModelBase
                 HandleImagePasteCommand
             ).DisposeWith(d);
         });
-    }
-
-    private void AdjustImageOrder(int direction)
-    {
-        if ((_currentImageIndex == 0 && direction < 0) ||
-            (_currentImageIndex == _images.Count - 1 && direction > 0))
-        {
-            return;
-        }
-
-        var oldIndex = _currentImageIndex;
-        var newIndex = _currentImageIndex + direction;
-
-        // Swap images locally
-        (_images[oldIndex], _images[newIndex]) = (_images[newIndex], _images[oldIndex]);
-
-        // Update current index and UI
-        _currentImageIndex = newIndex;
-        UpdateCurrentImage();
-        UpdateNavigationState();
-
-        // Notify parent of the change
-        _imageReordered.OnNext(new ImageReorderEventArgs(oldIndex, newIndex));
     }
 
     private async Task AddImageFromClipboard()
@@ -227,44 +222,27 @@ public class TablatureDisplayViewModel : ViewModelBase
 
     private async Task DeleteCurrentImage()
     {
-        if (_images.Count == 0)
-        {
+        if (Images.Count == 0)
             return;
-        }
 
         var result = await ShowDeleteConfirmationDialog();
         if (!result)
             return;
 
-        var deletedImage = _images[_currentImageIndex];
+        var deletedIndex = SelectedIndex;
+        var deletedImage = Images[deletedIndex];
 
-        // Remove locally
-        _images.RemoveAt(_currentImageIndex);
+        // Remove before disposing so the carousel drops the bitmap from its snapshot first.
+        Images.RemoveAt(deletedIndex);
+        deletedImage.Image.Dispose();
 
-        // Update indices if necessary
-        if (_currentImageIndex >= _images.Count)
-        {
-            _currentImageIndex = Math.Max(0, _images.Count - 1);
-        }
+        SelectedIndex = Math.Clamp(SelectedIndex, 0, Math.Max(0, Images.Count - 1));
 
-        // Update UI
-        UpdateCurrentImage();
-        UpdateNavigationState();
+        // The index is the slot the page occupied, which is what the persistence layer removes.
+        _imageDeleted.OnNext(new ImageDeleteEventArgs(deletedImage.Id, deletedIndex));
 
-        // Notify parent
-        _imageDeleted.OnNext(new(deletedImage.Id, _currentImageIndex));
-
-        if (_images.Count == 0)
-        {
+        if (Images.Count == 0)
             IsManagingImages = false;
-        }
-    }
-
-    private void UpdateCurrentImage()
-    {
-        CurrentImage = _currentImageIndex >= 0 && _currentImageIndex < Images.Count
-            ? Images[_currentImageIndex]
-            : null;
     }
 
     private static Task<bool> ShowDeleteConfirmationDialog()
@@ -274,24 +252,22 @@ public class TablatureDisplayViewModel : ViewModelBase
         return Task.FromResult(true);
     }
 
-    private void UpdateNavigationState()
+    private void DisposeImages()
     {
-        this.RaisePropertyChanged(nameof(CurrentImageIndex));
-        this.RaisePropertyChanged(nameof(TotalImageCount));
-        this.RaisePropertyChanged(nameof(CanGoToNext));
-        this.RaisePropertyChanged(nameof(CanGoToPrevious));
+        foreach (var image in Images)
+        {
+            image.Image.Dispose();
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            foreach (var image in _images)
-            {
-                image.Image.Dispose();
-            }
+            DisposeImages();
             _imageReordered.Dispose();
             _imageDeleted.Dispose();
+            _imageAddRequested.Dispose();
         }
 
         base.Dispose(disposing);

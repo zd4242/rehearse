@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading;
 using NAudio.Wave;
 using Rehearse.Services.Contracts;
 
@@ -98,7 +99,11 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
         _highStream = null;
     }
 
-    public async Task PlayMetronomeTicksAsync(int tickCount, int msDelayAfterTick, Action<int, int>? onTickFired = null)
+    public async Task PlayMetronomeTicksAsync(
+        int tickCount,
+        int msDelayAfterTick,
+        Action<int, int>? onTickFired = null,
+        CancellationToken cancellationToken = default)
     {
         if (_waveOutNormal == null || _waveOutHigh == null)
         {
@@ -108,9 +113,10 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
 
         for (var i = 0; i < tickCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             onTickFired?.Invoke(i, tickCount);
             PlayTick(isHighPitch: i == tickCount - 1);
-            await Task.Delay(msDelayAfterTick);
+            await Task.Delay(msDelayAfterTick, cancellationToken);
         }
     }
 

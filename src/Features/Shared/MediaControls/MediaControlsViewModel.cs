@@ -15,6 +15,7 @@ using System.Collections.Specialized;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Threading;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
@@ -76,6 +77,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> RestartLoopCommand { get; }
     public ReactiveCommand<Unit, Unit> AddNewLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> BeginRenameLoopSectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> RenameSelectedLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> CommitRenameLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> CancelRenameLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
@@ -93,7 +95,10 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSectionGroup, Unit> ToggleGroupCollapsedCommand { get; }
     public ReactiveCommand<LoopSection, Unit> RemoveSectionFromGroupCommand { get; }
 
-    private bool _loopRestartInProgress;
+    private static readonly TimeSpan _loopStartSeekTolerance = TimeSpan.FromMilliseconds(250);
+
+    private CancellationTokenSource? _loopRestartCts;
+    private bool IsLoopRestartInProgress => _loopRestartCts != null;
     private bool _isProgrammaticSelectionChange;
     private bool _syncingVolume;
 
@@ -254,6 +259,11 @@ public class MediaControlsViewModel : ViewModelBase
         PlayPauseCommand = ReactiveCommand.Create(() =>
         {
             _audioPreviewController.EndAudioPreviewIfActive();
+
+            // A press during a count-in is spent cancelling it, leaving the player where it sits
+            if (CancelLoopRestart())
+                return;
+
             if (IsPlaying)
                 _player.Pause();
             else
@@ -275,15 +285,17 @@ public class MediaControlsViewModel : ViewModelBase
         ToggleMuteCommand = ReactiveCommand.Create(ToggleMute);
 
         // Setup Looping Commands
-        var canSetLoopTimes = this.WhenAnyValue(
+        var singleSectionSelected = this.WhenAnyValue(
              x => x.LoopingManager.SingleActiveLoopSection)
              .ObserveOn(RxApp.MainThreadScheduler);
 
-        SetLoopStartCommand = ReactiveCommand.CreateFromTask(SetLoopStartAsync, canSetLoopTimes);
-        SetLoopEndCommand = ReactiveCommand.CreateFromTask(SetLoopEndAsync, canSetLoopTimes);
+        SetLoopStartCommand = ReactiveCommand.CreateFromTask(SetLoopStartAsync, singleSectionSelected);
+        SetLoopEndCommand = ReactiveCommand.CreateFromTask(SetLoopEndAsync, singleSectionSelected);
         RestartLoopCommand = ReactiveCommand.CreateFromTask(RestartLoopAsync);
         AddNewLoopSectionCommand = ReactiveCommand.CreateFromTask(AddNewLoopSectionAsync);
         BeginRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(BeginRenameLoopSection);
+        RenameSelectedLoopSectionCommand = ReactiveCommand.CreateFromTask(
+            BeginRenameSelectedLoopSectionAsync, singleSectionSelected);
         CommitRenameLoopSectionCommand = ReactiveCommand.CreateFromTask<LoopSection>(CommitRenameAsync);
         CancelRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(CancelRename);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
@@ -305,10 +317,10 @@ public class MediaControlsViewModel : ViewModelBase
         // its own short-window loop and restores playback when the user settles.
         this.WhenAnyValue(x => x.CurrentTime)
             .Where(_ => LoopingManager.LoopingActive
-                        && !_loopRestartInProgress
+                        && !IsLoopRestartInProgress
                         && !LoopingManager.IsAudioPreviewingBoundary
                         && LoopingManager.LoopingStartTime != null)
-            .Where(time => time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)
+            .Where(IsOutsideLoop)
             .Subscribe(async _ => await RestartLoopAsync())
             .DisposeWith(Disposables);
 
@@ -318,8 +330,7 @@ public class MediaControlsViewModel : ViewModelBase
                         && !LoopingManager.MultiLoopSectionModeActive
                         && !LoopingManager.IsAudioPreviewingBoundary)
             .Where(time => LoopingManager.SelectedLoopSections.Count == 0
-                           || (LoopingManager.LoopingEndTime != null
-                               && (time > LoopingManager.LoopingEndTime || time < LoopingManager.LoopingStartTime)))
+                           || (LoopingManager.LoopingEndTime != null && IsOutsideLoop(time)))
             .Throttle(TimeSpan.FromMilliseconds(50), RxApp.MainThreadScheduler)
             .Subscribe(time =>
             {
@@ -423,6 +434,12 @@ public class MediaControlsViewModel : ViewModelBase
                 new KeyGesture(Key.M),
                 ToggleMuteCommand
             ).DisposeWith(d);
+
+            // 'F2' -> rename the selected loop section
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.F2),
+                RenameSelectedLoopSectionCommand
+            ).DisposeWith(d);
         });
     }
 
@@ -454,6 +471,15 @@ public class MediaControlsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Whether the playhead has left the selected loop. A seek lands on the nearest frame, which
+    /// can report back fractionally short of the requested time, so a position just before the
+    /// loop start is the restart's own seek settling rather than the user leaving the loop.
+    /// </summary>
+    private bool IsOutsideLoop(TimeSpan time) =>
+        time > LoopingManager.LoopingEndTime
+        || time < LoopingManager.LoopingStartTime - _loopStartSeekTolerance;
+
     public void SeekToLoopSection(LoopSection section)
     {
         _audioPreviewController.EndAudioPreviewIfActive();
@@ -464,37 +490,73 @@ public class MediaControlsViewModel : ViewModelBase
     private async Task RestartLoopAsync()
     {
         _audioPreviewController.EndAudioPreviewIfActive();
-        if (_loopRestartInProgress || LoopingManager.SelectedLoopSections.Count == 0)
+        if (IsLoopRestartInProgress || LoopingManager.SelectedLoopSections.Count == 0)
             return;
 
         var startTime = LoopingManager.SelectedLoopSections.Min(x => x.StartTime);
         if (startTime == null)
             return;
 
-        _loopRestartInProgress = true;
+        var cts = new CancellationTokenSource();
+        _loopRestartCts = cts;
+        var token = cts.Token;
 
-        _player.SeekTo(startTime.Value);
-
-        if (LoopingManager.PlayLoopIntroTicks && LoopingManager.NumLoopIntroTicks > 0)
+        try
         {
-            _player.Pause();
-            await _audioPlaybackService.PlayMetronomeTicksAsync(
-                LoopingManager.NumLoopIntroTicks, 700,
-                onTickFired: (i, total) => Dispatcher.UIThread.Post(() =>
-                {
-                    IsLastTickFired = i == total - 1;
-                    TickFiredCount++;
-                }));
-            // Downbeat flash — fires exactly when video resumes
-            Dispatcher.UIThread.Post(() =>
-            {
-                IsLastTickFired = true;
-                TickFiredCount++;
-            });
-            _player.Play();
-        }
+            _player.SeekTo(startTime.Value);
 
-        _loopRestartInProgress = false;
+            if (LoopingManager.PlayLoopIntroTicks && LoopingManager.NumLoopIntroTicks > 0)
+            {
+                _player.Pause();
+                await _audioPlaybackService.PlayMetronomeTicksAsync(
+                    LoopingManager.NumLoopIntroTicks, 700,
+                    onTickFired: (i, total) => Dispatcher.UIThread.Post(() =>
+                    {
+                        // The post may land after cancellation, which would leave the glow running
+                        if (token.IsCancellationRequested)
+                            return;
+
+                        IsLastTickFired = i == total - 1;
+                        TickFiredCount++;
+                    }),
+                    cancellationToken: token);
+
+                // Cancellation can land while the final delay's continuation is queued
+                token.ThrowIfCancellationRequested();
+
+                // Downbeat flash — fires exactly when video resumes
+                Dispatcher.UIThread.Post(() =>
+                {
+                    IsLastTickFired = true;
+                    TickFiredCount++;
+                });
+                _player.Play();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The user took over playback mid count-in; leave the player as they left it
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _loopRestartCts, null, cts);
+            cts.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Aborts an in-progress loop restart, dropping its remaining intro ticks and the resume
+    /// that would follow them. Safe to call at any time.
+    /// </summary>
+    /// <returns>True if a restart was in progress, so the caller can treat it as handled.</returns>
+    private bool CancelLoopRestart()
+    {
+        var cts = Interlocked.Exchange(ref _loopRestartCts, null);
+        if (cts == null)
+            return false;
+
+        cts.Cancel();
+        return true;
     }
 
     private async Task AddNewLoopSectionAsync()
@@ -515,6 +577,21 @@ public class MediaControlsViewModel : ViewModelBase
     {
         section.EditingName = section.Name;
         section.IsRenaming = true;
+    }
+
+    private async Task BeginRenameSelectedLoopSectionAsync()
+    {
+        if (LoopingManager.SelectedLoopSections.Count != 1)
+            return;
+
+        var section = LoopingManager.SelectedLoopSections[0];
+
+        // The inline editor lives in the section's row, which isn't rendered while its group
+        // is collapsed — expand first so the TextBox exists and can take focus.
+        if (section.Group is { IsCollapsed: true } group)
+            await ToggleGroupCollapsedAsync(group);
+
+        BeginRenameLoopSection(section);
     }
 
     public async Task CommitRenameAsync(LoopSection section)

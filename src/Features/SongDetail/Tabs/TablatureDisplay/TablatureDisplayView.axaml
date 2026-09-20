@@ -87,12 +87,14 @@
                 </Grid>
 
                 <!-- Image Display -->
-                <Image Source="{Binding CurrentImage}"
-                       IsVisible="{Binding HasImages}"
-                       Stretch="Uniform"
-                       MaxHeight="600"
-                       PointerWheelChanged="OnImageDisplayWheelChanged"/>
-                
+                <tablatureDisplay:TablatureCarouselControl x:Name="Carousel"
+                                                           ItemsSource="{Binding Images}"
+                                                           SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                                                           IsReorderEnabled="{Binding IsManagingImages}"
+                                                           IsVisible="{Binding HasImages}"
+                                                           PageBackground="{DynamicResource CardBackground}"
+                                                           PageBorderBrush="{DynamicResource MediumGrayBrush}"/>
+
                 <!-- Management Overlay -->
                 <Grid IsVisible="{Binding IsManagingImages}"
                       VerticalAlignment="Top"
@@ -101,17 +103,19 @@
                     <Border Background="{DynamicResource ManagementOverlayBackground}"
                             CornerRadius="4"
                             Padding="8">
-                        <StackPanel Orientation="Horizontal" 
+                        <StackPanel Orientation="Horizontal"
                                   Spacing="8">
-                            <Button Command="{Binding MoveImageLeftCommand}"
-                                    IsEnabled="{Binding CanGoToPrevious}"
-                                    ToolTip.Tip="Move Left">
-                                <PathIcon Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"/>
+                            <TextBlock Text="Drag a page to reorder"
+                                       VerticalAlignment="Center"
+                                       Opacity="0.7"
+                                       Margin="4,0"/>
+                            <Button Command="{Binding MoveImageUpCommand}"
+                                    ToolTip.Tip="Move Up">
+                                <PathIcon Data="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z"/>
                             </Button>
-                            <Button Command="{Binding MoveImageRightCommand}"
-                                    IsEnabled="{Binding CanGoToNext}"
-                                    ToolTip.Tip="Move Right">
-                                <PathIcon Data="M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z"/>
+                            <Button Command="{Binding MoveImageDownCommand}"
+                                    ToolTip.Tip="Move Down">
+                                <PathIcon Data="M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z"/>
                             </Button>
                             <Button Command="{Binding DeleteCurrentImageCommand}"
                                     Classes="danger"
@@ -152,13 +156,13 @@
                         Command="{Binding PreviousImageCommand}"
                         IsEnabled="{Binding CanGoToPrevious}"
                         ToolTip.Tip="Previous Image">
-                    <PathIcon Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"/>
+                    <PathIcon Data="M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z"/>
                 </Button>
 
                 <StackPanel Orientation="Horizontal" 
                            VerticalAlignment="Center"
                            Spacing="4">
-                    <TextBlock Text="{Binding CurrentImageIndex, StringFormat='{}Page {0}'}"
+                    <TextBlock Text="{Binding CurrentPageNumber, StringFormat='{}Page {0}'}"
                              VerticalAlignment="Center"/>
                     <TextBlock Text="of"
                              VerticalAlignment="Center"
@@ -171,7 +175,7 @@
                         Command="{Binding NextImageCommand}"
                         IsEnabled="{Binding CanGoToNext}"
                         ToolTip.Tip="Next Image">
-                    <PathIcon Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"/>
+                    <PathIcon Data="M7.41,8.59L12,13.17L16.59,8.59L18,10L12,16L6,10L7.41,8.59Z"/>
                 </Button>
             </StackPanel>
         </Border>

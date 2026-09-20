@@ -162,6 +162,11 @@ public class SongDetailViewModel : ViewModelBase
             }
         };
 
+        SetUpHotkeys(hotkeyService);
+    }
+
+    private void SetUpHotkeys(IHotkeyService hotkeyService)
+    {
         this.WhenActivated(d =>
         {
             // MB4 -> navigate back
@@ -169,7 +174,32 @@ public class SongDetailViewModel : ViewModelBase
                 new MouseGesture(MouseButton.XButton1),
                 NavigateBackCommand
             ).DisposeWith(d);
+
+            // ctrl + tab -> select the next tab
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Tab, KeyModifiers.Control),
+                ReactiveCommand.Create(() => CycleSelectedTab(1))
+            ).DisposeWith(d);
+
+            // ctrl + shift + tab -> select the previous tab
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift),
+                ReactiveCommand.Create(() => CycleSelectedTab(-1))
+            ).DisposeWith(d);
         });
+    }
+
+    private void CycleSelectedTab(int offset)
+    {
+        var tabCount = SongTabViewModels.Count;
+        if (tabCount < 2 || SelectedTab == null)
+            return;
+
+        var currentIndex = SongTabViewModels.IndexOf(SelectedTab);
+        if (currentIndex < 0)
+            return;
+
+        SelectedTab = SongTabViewModels[((currentIndex + offset) % tabCount + tabCount) % tabCount];
     }
 
     public void LoadSong(Song song)
