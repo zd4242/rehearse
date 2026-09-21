@@ -339,7 +339,7 @@ public class SongDetailViewModel : ViewModelBase
             {
                 tablatureMedia.ImageIds.RemoveAt(args.Index);
                 await _songDataService.SaveSongAsync(_currentSong);
-                _imageStorageService.DeleteImage(args.ImageId, "png");
+                _imageStorageService.DeleteImage(args.ImageId);
             }
         }).DisposeWith(Disposables);
 
@@ -350,7 +350,7 @@ public class SongDetailViewModel : ViewModelBase
 
         // Load images for this tab
         Observable.Start(() =>
-                tablatureMedia.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id, "png"))),
+                tablatureMedia.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id))),
                 RxApp.TaskpoolScheduler)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(tablatureVm.LoadImages)
@@ -519,7 +519,7 @@ public class SongDetailViewModel : ViewModelBase
         {
             // Create new image in storage
             var newImageId = Guid.NewGuid();
-            await _imageStorageService.SaveImageAsync(args.ImageData, newImageId, "png");
+            await _imageStorageService.SaveImageAsync(args.ImageData, newImageId);
 
             // Add to song
             tablatureMedia.ImageIds.Add(newImageId);

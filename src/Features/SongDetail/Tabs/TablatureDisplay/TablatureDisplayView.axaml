@@ -93,7 +93,36 @@
                                                            IsReorderEnabled="{Binding IsManagingImages}"
                                                            IsVisible="{Binding HasImages}"
                                                            PageBackground="{DynamicResource CardBackground}"
-                                                           PageBorderBrush="{DynamicResource MediumGrayBrush}"/>
+                                                           PageBorderBrush="{DynamicResource MediumGrayBrush}">
+                    <!-- The carousel is hidden while there are no images, so the menu cannot be
+                         reached from the empty state. -->
+                    <tablatureDisplay:TablatureCarouselControl.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Copy Image"
+                                      Command="{Binding CopyCurrentImageCommand}">
+                                <MenuItem.Icon>
+                                    <PathIcon Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"/>
+                                </MenuItem.Icon>
+                            </MenuItem>
+
+                            <Separator/>
+
+                            <MenuItem Header="Open File Location"
+                                      Command="{Binding RevealCurrentImageCommand}">
+                                <MenuItem.Icon>
+                                    <PathIcon Data="M20,18H4V8H20M20,6H12L10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6Z"/>
+                                </MenuItem.Icon>
+                            </MenuItem>
+
+                            <MenuItem Header="Open in Image Editor"
+                                      Command="{Binding OpenCurrentImageInEditorCommand}">
+                                <MenuItem.Icon>
+                                    <PathIcon Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z"/>
+                                </MenuItem.Icon>
+                            </MenuItem>
+                        </ContextMenu>
+                    </tablatureDisplay:TablatureCarouselControl.ContextMenu>
+                </tablatureDisplay:TablatureCarouselControl>
 
                 <!-- Management Overlay -->
                 <Grid IsVisible="{Binding IsManagingImages}"

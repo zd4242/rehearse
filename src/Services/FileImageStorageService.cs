@@ -11,6 +11,10 @@ public class FileImageStorageService : IImageStorageService
     private const string _appDataFolderName = "Rehearse";
     private const string _imageFolderName = "Images";
 
+    // Every stored image arrives as PNG: the clipboard paste path requests PNG bytes, and
+    // Avalonia's Bitmap.Save encodes PNG.
+    private const string _imageFileExtension = "png";
+
     public FileImageStorageService(INotificationService notificationService)
     {
         _notificationService = notificationService;
@@ -25,19 +29,19 @@ public class FileImageStorageService : IImageStorageService
         Directory.CreateDirectory(_imageStorageDirectoryPath);
     }
 
-    public async Task SaveImageAsync(Bitmap bitmap, Guid imageId, string fileTypeExtension)
+    public async Task SaveImageAsync(Bitmap bitmap, Guid imageId)
     {
         using var memoryStream = new MemoryStream();
         bitmap.Save(memoryStream);
 
-        await SaveImageAsync(memoryStream.ToArray(), imageId, fileTypeExtension);
+        await SaveImageAsync(memoryStream.ToArray(), imageId);
     }
 
-    public async Task SaveImageAsync(byte[] imageData, Guid imageId, string fileTypeExtension)
+    public async Task SaveImageAsync(byte[] imageData, Guid imageId)
     {
         try
         {
-            await File.WriteAllBytesAsync(GetImagePath(imageId, fileTypeExtension), imageData);
+            await File.WriteAllBytesAsync(GetImagePath(imageId), imageData);
         }
         catch (Exception ex)
         {
@@ -46,11 +50,11 @@ public class FileImageStorageService : IImageStorageService
         }
     }
 
-    public Bitmap? LoadImage(Guid imageId, string fileTypeExtension)
+    public Bitmap? LoadImage(Guid imageId)
     {
         try
         {
-            var imagePath = GetImagePath(imageId, fileTypeExtension);
+            var imagePath = GetImagePath(imageId);
 
             if (!File.Exists(imagePath))
                 return null;
@@ -65,13 +69,13 @@ public class FileImageStorageService : IImageStorageService
         }
     }
 
-    public void DeleteImage(Guid imageId, string fileTypeExtension = "png")
+    public void DeleteImage(Guid imageId)
     {
-        var imagePath = GetImagePath(imageId, fileTypeExtension);
+        var imagePath = GetImagePath(imageId);
 
-        if (!File.Exists(imagePath)) 
+        if (!File.Exists(imagePath))
             return;
-        
+
         try
         {
             File.Delete(imagePath);
@@ -83,8 +87,13 @@ public class FileImageStorageService : IImageStorageService
         }
     }
 
-    private string GetImagePath(Guid imageId, string fileTypeExtension)
+    public string GetImagePath(Guid imageId)
     {
-        return Path.Combine(_imageStorageDirectoryPath, $"{imageId}.{fileTypeExtension}");
+        return Path.Combine(_imageStorageDirectoryPath, $"{imageId}.{_imageFileExtension}");
+    }
+
+    public bool ImageExists(Guid imageId)
+    {
+        return File.Exists(GetImagePath(imageId));
     }
 }

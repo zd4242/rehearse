@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
@@ -10,6 +11,7 @@ using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
+using Rehearse.Platform;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
@@ -35,10 +37,14 @@ public class TablatureDisplayViewModel : ViewModelBase
     public ICommand MoveImageUpCommand { get; }
     public ICommand MoveImageDownCommand { get; }
     public ICommand DeleteCurrentImageCommand { get; }
+    public ICommand RevealCurrentImageCommand { get; }
+    public ICommand CopyCurrentImageCommand { get; }
+    public ICommand OpenCurrentImageInEditorCommand { get; }
 
     // Services
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
+    private readonly IImageStorageService _imageStorageService;
 
     public record ImageReorderEventArgs(int OldIndex, int NewIndex);
     public record ImageDeleteEventArgs(Guid ImageId, int Index);
@@ -56,10 +62,12 @@ public class TablatureDisplayViewModel : ViewModelBase
     public TablatureDisplayViewModel(
         INotificationService notificationService,
         ILoggingService loggingService,
-        IHotkeyService hotkeyService)
+        IHotkeyService hotkeyService,
+        IImageStorageService imageStorageService)
     {
         _notificationService = notificationService;
         _loggingService = loggingService;
+        _imageStorageService = imageStorageService;
 
         _imageReordered = new Subject<ImageReorderEventArgs>();
         _imageDeleted = new Subject<ImageDeleteEventArgs>();
@@ -111,6 +119,12 @@ public class TablatureDisplayViewModel : ViewModelBase
             this.WhenAnyValue(x => x.CanGoToNext));
 
         DeleteCurrentImageCommand = ReactiveCommand.CreateFromTask(DeleteCurrentImage);
+
+        var hasImages = this.WhenAnyValue(x => x.HasImages);
+
+        RevealCurrentImageCommand = ReactiveCommand.Create(RevealCurrentImage, hasImages);
+        CopyCurrentImageCommand = ReactiveCommand.Create(CopyCurrentImageToClipboard, hasImages);
+        OpenCurrentImageInEditorCommand = ReactiveCommand.Create(OpenCurrentImageInEditor, hasImages);
 
         SetUpHotkeys(hotkeyService);
     }
@@ -253,6 +267,87 @@ public class TablatureDisplayViewModel : ViewModelBase
         // You'll need to implement this using your preferred dialog approach
         // For now, returning true to simulate user confirmation
         return Task.FromResult(true);
+    }
+
+    private void RevealCurrentImage()
+    {
+        if (!TryGetCurrentImagePath(out var imagePath))
+            return;
+
+        try
+        {
+            ShellIntegration.RevealInFileBrowser(imagePath);
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Failed to reveal image at {imagePath}", ex);
+            _notificationService.ShowError("Could not open the file location.");
+        }
+    }
+
+    private void OpenCurrentImageInEditor()
+    {
+        if (!TryGetCurrentImagePath(out var imagePath))
+            return;
+
+        try
+        {
+            ShellIntegration.OpenWithDefaultApplication(imagePath);
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Failed to open image at {imagePath}", ex);
+            _notificationService.ShowError("Could not open the image. No application is associated with this file type.");
+        }
+    }
+
+    /// <summary>
+    /// Copies from the decoded bitmap rather than the stored file, so the page on screen is
+    /// always what lands on the clipboard even if its file has since gone missing.
+    /// </summary>
+    private void CopyCurrentImageToClipboard()
+    {
+        var current = CurrentImage;
+        if (current == null)
+            return;
+
+        try
+        {
+            if (!ClipboardImage.TrySetImage(current.Image))
+            {
+                _loggingService.Warning($"Clipboard refused the image for ID {current.Id}");
+                _notificationService.ShowWarning("Could not copy the image. Another application is using the clipboard.");
+                return;
+            }
+
+            _notificationService.ShowSuccess("Image copied to clipboard");
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Failed to copy image with ID {current.Id} to the clipboard", ex);
+            _notificationService.ShowError("Failed to copy the image. Please try again.");
+        }
+    }
+
+    private TablatureImage? CurrentImage => Images.ElementAtOrDefault(SelectedIndex);
+
+    private bool TryGetCurrentImagePath([NotNullWhen(true)] out string? imagePath)
+    {
+        imagePath = null;
+
+        var current = CurrentImage;
+        if (current == null)
+            return false;
+
+        if (!_imageStorageService.ImageExists(current.Id))
+        {
+            _loggingService.Warning($"Tablature image file is missing for ID {current.Id}");
+            _notificationService.ShowWarning("This image is no longer on disk.");
+            return false;
+        }
+
+        imagePath = _imageStorageService.GetImagePath(current.Id);
+        return true;
     }
 
     private void DisposeImages()
