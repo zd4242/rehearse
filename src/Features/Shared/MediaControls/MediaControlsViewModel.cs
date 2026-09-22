@@ -86,6 +86,12 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> ManageLinkCommand { get; }
     public ReactiveCommand<Unit, Unit> ToggleLockCommand { get; }
 
+    /// <summary>
+    /// A bare signal the timeline acts on; the viewport lives in the control, so there is nothing
+    /// for the view model to carry here.
+    /// </summary>
+    public ReactiveCommand<Unit, Unit> ZoomToSelectedLoopCommand { get; }
+
     // Group Commands
     public ReactiveCommand<Unit, Unit> AddNewGroupCommand { get; }
     public ReactiveCommand<Unit, Unit> GroupSelectedSectionsCommand { get; }
@@ -307,6 +313,9 @@ public class MediaControlsViewModel : ViewModelBase
         CommitRenameLoopSectionCommand = ReactiveCommand.CreateFromTask<LoopSection>(CommitRenameAsync);
         CancelRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(CancelRename);
         DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
+        // Deliberately ungated: HotkeyService marks the key handled before testing CanExecute, so a
+        // gate here would swallow the keystroke instead of letting it fall through.
+        ZoomToSelectedLoopCommand = ReactiveCommand.Create(() => { });
         ManageLinkCommand = ReactiveCommand.Create(OpenLinkModal);
         ToggleLockCommand = ReactiveCommand.CreateFromTask(ToggleLockAsync);
 
@@ -472,6 +481,13 @@ public class MediaControlsViewModel : ViewModelBase
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.F2),
                 RenameSelectedLoopSectionCommand,
+                scope
+            ).DisposeWith(d);
+
+            // 'Z' -> frame the selected loop on the timeline, or back out to the whole video
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Z),
+                ZoomToSelectedLoopCommand,
                 scope
             ).DisposeWith(d);
         });

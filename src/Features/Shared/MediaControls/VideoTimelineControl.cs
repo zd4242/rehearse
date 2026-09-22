@@ -131,6 +131,38 @@ public class VideoTimelineControl : Control
     private const double _groupBracketGap = 4.0;
     private const double _groupBracketHeight = 5.0;
 
+    // Overview strip: a full-duration miniature below the track, painted only while zoomed. Its
+    // band is carved off the control height before the track is centred. The gaps either side of
+    // the strip are both its breathing room and its grab margin — the whole band is clickable, so
+    // the bar can be caught a few pixels above or below what it actually paints.
+    private const double _overviewHeight = 10.0;
+    private const double _overviewGap = 5.0;
+    private const double _overviewBottomGap = 8.0;
+    private const double _overviewBandHeight = _overviewGap + _overviewHeight + _overviewBottomGap;
+
+    // Spans narrower than this would vanish entirely, so they are widened to stay visible.
+    private const double _minBarWidth = 1.0;
+
+    private const double _viewEpsilon = 1e-6;
+
+    // Half-width of a boundary marker's grab zone on the track.
+    private const double _markerGrabTolerance = 6.0;
+
+    // Matches the smallest loop MediaControlsViewModel will construct, so the tightest usable
+    // selection can always fill the track and zooming further would buy nothing.
+    private const double _minVisibleSeconds = 0.5;
+    private const double _zoomStep = 1.25;
+
+    // How far inside the new window a page-jump lands the playhead.
+    private const double _followLeadFraction = 0.1;
+
+    // Fraction of the track one wheel notch pans by.
+    private const double _wheelPanFraction = 0.15;
+
+    private const double _zoomToLoopPadFraction = 0.15;
+    private const double _zoomToLoopMinPadSeconds = 0.5;
+    private const double _framedEpsilon = 1e-3;
+
     private static readonly Color _multiSelectColor = Color.FromArgb(255, 64, 196, 255);
     private static readonly Color _playedFillColor = Color.FromArgb(90, 220, 210, 200);
     private static readonly Color _glowColor = Colors.White;
@@ -147,8 +179,22 @@ public class VideoTimelineControl : Control
     private DispatcherTimer? _previewClearTimer;
     private readonly List<(Rect Bounds, LoopSection Section)> _sectionBodyHits = [];
     private readonly List<(Rect Bounds, bool IsStart)> _timeLabelHits = [];
+    private readonly List<(Rect Bounds, bool IsStart)> _markerHits = [];
     private bool _isDraggingMarker;
     private bool _isDraggingStartMarker;
+
+    // --- Viewport state ---
+    // The visible window over the media, in seconds. A _viewSpan of 0 reads as "the whole
+    // duration"; every mutation goes through SetViewport so the clamping rules live in one place.
+    private double _viewStart;
+    private double _viewSpan;
+    private bool _followSuspended;
+    private bool _isPanning;
+    // Panning tracks the previous pointer x rather than the gesture origin, so dragging past a
+    // clamped edge and back resumes immediately instead of eating the overshoot first.
+    private double _panLastX;
+    private bool _isDraggingOverview;
+    private double _overviewGrabOffset;
 
     // --- Collection subscriptions ---
     private INotifyCollectionChanged? _sectionsCollection;
@@ -172,7 +218,200 @@ public class VideoTimelineControl : Control
     private const double _interpIntervalMs = 16;
 
     // --- Computed layout ---
-    private double TrackWidth => Bounds.Width - _trackPadX * 2;
+    // Floored at 1: the projection divides by width, and Bounds is empty during initial layout.
+    private double TrackWidth => Math.Max(1, Bounds.Width - _trackPadX * 2);
+
+    private TimelineProjection TrackProjection =>
+        new(_trackPadX, TrackWidth, _viewStart, VisibleSpanSeconds);
+
+    /// <summary>The full-duration projection the overview strip renders through.</summary>
+    private TimelineProjection OverviewProjection =>
+        new(_trackPadX, TrackWidth, 0, Math.Max(Duration.TotalSeconds, _viewEpsilon));
+
+    private double VisibleSpanSeconds
+    {
+        get
+        {
+            var dur = Duration.TotalSeconds;
+            if (dur <= 0)
+                return _viewEpsilon;
+            return _viewSpan > 0 ? Math.Min(_viewSpan, dur) : dur;
+        }
+    }
+
+    private bool IsZoomed =>
+        Duration.TotalSeconds > 0 && VisibleSpanSeconds < Duration.TotalSeconds - _viewEpsilon;
+
+    private bool IsGestureActive =>
+        _isScrubbing || _isDraggingMarker || _isPanning || _isDraggingOverview;
+
+    /// <summary>
+    /// Clamp order matters: the span is settled first, then the start against the room it leaves.
+    /// The other order lets a pan drift past the media at full zoom-out.
+    /// </summary>
+    private (double Start, double Span) ClampViewport(double start, double span)
+    {
+        var dur = Duration.TotalSeconds;
+        span = Math.Clamp(span, Math.Min(_minVisibleSeconds, dur), dur);
+        start = Math.Clamp(start, 0, dur - span);
+        return (start, span);
+    }
+
+    private void SetViewport(double start, double span)
+    {
+        var dur = Duration.TotalSeconds;
+        if (dur <= 0)
+        {
+            _viewStart = 0;
+            _viewSpan = 0;
+            return;
+        }
+
+        (start, span) = ClampViewport(start, span);
+
+        // Follow calls this every frame, so settling silently is what keeps it from repainting.
+        if (Math.Abs(start - _viewStart) < _viewEpsilon && Math.Abs(span - _viewSpan) < _viewEpsilon)
+            return;
+
+        _viewStart = start;
+        _viewSpan = span;
+        InvalidateVisual();
+    }
+
+    private void ResetViewport()
+    {
+        _followSuspended = false;
+        SetViewport(0, Duration.TotalSeconds);
+    }
+
+    // The band the strip owns for input, which is taller than the bar it paints.
+    private double OverviewBandTop => Bounds.Height - _overviewBandHeight;
+
+    private double OverviewTop => OverviewBandTop + _overviewGap;
+
+    /// <summary>
+    /// Pages the window along when the drawn playhead leaves it. Reads _displayFraction rather than
+    /// CurrentTime so the page turns as the playhead actually crosses rather than at the next engine
+    /// sync, and never writes it back, so the interpolation loop is left entirely alone.
+    /// </summary>
+    private void UpdateFollow()
+    {
+        // While the user is working the viewport by hand, following stays out of it entirely.
+        // Engine time keeps arriving mid-gesture, and without this the re-arm below would fire the
+        // moment a drag passed over the playhead and then immediately drag the view back.
+        if (IsGestureActive)
+            return;
+
+        var dur = Duration.TotalSeconds;
+        if (dur <= 0 || !IsZoomed)
+            return;
+
+        var head = _displayFraction * dur;
+        var span = VisibleSpanSeconds;
+        var inView = head >= _viewStart && head <= _viewStart + span;
+
+        if (_followSuspended)
+        {
+            // Playback catching back up to the window re-arms following on its own.
+            if (inView)
+                _followSuspended = false;
+            return;
+        }
+
+        if (inView)
+            return;
+
+        // Leaving to the right pages forward; a loop restart leaving to the left pages back. Both
+        // land the playhead one lead-in inside the new window, so one expression covers them.
+        SetViewport(head - span * _followLeadFraction, span);
+    }
+
+    /// <summary>
+    /// Scales the window about the time under the cursor. A factor above 1 widens it (zoom out).
+    /// </summary>
+    private void ZoomAt(double pointerX, double factor)
+    {
+        var dur = Duration.TotalSeconds;
+        if (dur <= 0)
+            return;
+
+        var p = TrackProjection;
+        var newSpan = ClampViewport(_viewStart, p.Span * factor).Span;
+
+        // Without this, scrolling on at the zoom limit keeps recomputing the start and quietly
+        // turns further notches into a pan toward the cursor.
+        if (Math.Abs(newSpan - p.Span) < _viewEpsilon)
+            return;
+
+        var anchorSeconds = Math.Clamp(p.SecondsFromX(pointerX), 0, dur);
+        var anchorFraction = Math.Clamp((pointerX - p.X) / p.Width, 0, 1);
+
+        _followSuspended = true;
+        SetViewport(anchorSeconds - anchorFraction * newSpan, newSpan);
+    }
+
+    /// <summary>
+    /// Frames the current selection with a little room either side, or returns to the full view if
+    /// it is already framed.
+    /// </summary>
+    public void ToggleZoomToSelection()
+    {
+        var dur = Duration.TotalSeconds;
+        if (dur <= 0)
+            return;
+
+        var selected = (SelectedLoopSections ?? [])
+            .Where(s => s.StartTime.HasValue && s.EndTime.HasValue)
+            .ToList();
+
+        if (selected.Count == 0)
+        {
+            ResetViewport();
+            return;
+        }
+
+        var start = selected.Min(s => s.StartTime!.Value).TotalSeconds;
+        var end = selected.Max(s => s.EndTime!.Value).TotalSeconds;
+        var pad = Math.Max((end - start) * _zoomToLoopPadFraction, _zoomToLoopMinPadSeconds);
+
+        // Compared against the clamped target, not the raw one: a loop near the start has its padded
+        // start clamped to zero, and comparing raw values would mean this never toggled back.
+        var (targetStart, targetSpan) = ClampViewport(start - pad, end - start + pad * 2);
+        if (Math.Abs(targetStart - _viewStart) < _framedEpsilon
+            && Math.Abs(targetSpan - VisibleSpanSeconds) < _framedEpsilon)
+        {
+            ResetViewport();
+            return;
+        }
+
+        _followSuspended = true;
+        SetViewport(targetStart, targetSpan);
+    }
+
+    private void PanByPixels(double dx)
+    {
+        var p = TrackProjection;
+        _followSuspended = true;
+        SetViewport(_viewStart - dx / p.Width * p.Span, p.Span);
+    }
+
+    /// <summary>
+    /// Grabbing inside the window drags it from where it was taken; grabbing outside recentres it
+    /// on the press first, so a click anywhere on the strip jumps there.
+    /// </summary>
+    private void BeginOverviewDrag(double x)
+    {
+        var span = VisibleSpanSeconds;
+        var t = OverviewProjection.SecondsFromX(x);
+
+        _overviewGrabOffset = t >= _viewStart && t <= _viewStart + span ? t - _viewStart : span / 2;
+        _isDraggingOverview = true;
+        _followSuspended = true;
+        UpdateOverviewDrag(x);
+    }
+
+    private void UpdateOverviewDrag(double x) =>
+        SetViewport(OverviewProjection.SecondsFromX(x) - _overviewGrabOffset, VisibleSpanSeconds);
 
     static VideoTimelineControl()
     {
@@ -201,6 +440,14 @@ public class VideoTimelineControl : Control
             {
                 _interpBaselineTime = CurrentTime;
                 _interpStopwatch.Restart();
+                UpdateFollow();
+            }
+            else
+            {
+                // A different video: the old window means nothing against the new duration.
+                _isPanning = false;
+                _isDraggingOverview = false;
+                ResetViewport();
             }
         }
         else if (change.Property == IsPlayingProperty)
@@ -301,12 +548,13 @@ public class VideoTimelineControl : Control
         // Snap to the real synced position so we don't leave a stale prediction on screen.
         var dur = Duration.TotalSeconds;
         _displayFraction = dur > 0 ? CurrentTime.TotalSeconds / dur : 0;
+        UpdateFollow();
         InvalidateVisual();
     }
 
     private void OnInterpTimerTick(object? sender, EventArgs e)
     {
-        if (_isScrubbing || _isDraggingMarker)
+        if (IsGestureActive)
             return;
 
         var dur = Duration.TotalSeconds;
@@ -317,6 +565,7 @@ public class VideoTimelineControl : Control
         var predicted = Math.Clamp(_interpBaselineTime.TotalSeconds + elapsedSec, 0, dur);
 
         _displayFraction = predicted / dur;
+        UpdateFollow();
         InvalidateVisual();
     }
 
@@ -434,6 +683,35 @@ public class VideoTimelineControl : Control
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// Detaching tears every subscription down, so re-attaching the same instance — a tab reorder
+    /// recycles containers rather than rebuilding them — has to put them back, or the timeline
+    /// silently stops repainting when sections are edited.
+    /// </summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+
+        // Detach first: the attach helpers append unconditionally, so a double attach would leave
+        // duplicate handlers behind.
+        DetachSectionsCollection();
+        _sectionsCollection = LoopSections as INotifyCollectionChanged;
+        AttachSectionsCollection(LoopSections);
+
+        DetachGroupsCollection();
+        _groupsCollection = LoopGroups as INotifyCollectionChanged;
+        AttachGroupsCollection(LoopGroups);
+
+        if (_selectedCollection != null)
+        {
+            _selectedCollection.CollectionChanged -= OnInvalidatingCollectionChange;
+            _selectedCollection.CollectionChanged += OnInvalidatingCollectionChange;
+        }
+
+        if (IsPlaying)
+            StartInterpolation();
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
@@ -452,16 +730,19 @@ public class VideoTimelineControl : Control
     {
         _sectionBodyHits.Clear();
         _timeLabelHits.Clear();
+        _markerHits.Clear();
 
         var w = Bounds.Width;
         var h = Bounds.Height;
         if (w <= 0 || h <= 0) return;
 
         var dur = Duration.TotalSeconds;
-        var tw = TrackWidth;
-        var tx = _trackPadX;
-        var trackY = (h - _trackHeight) / 2;
-        var trackCY = h / 2;
+        var p = TrackProjection;
+        var tw = p.Width;
+        var tx = p.X;
+        var trackAreaH = h - _overviewBandHeight;
+        var trackY = (trackAreaH - _trackHeight) / 2;
+        var trackCY = trackAreaH / 2;
 
         var sections = LoopSections?.ToList() ?? [];
         var selectedList = BuildSelectedList(sections, dur);
@@ -491,26 +772,40 @@ public class VideoTimelineControl : Control
                 hoverTime <= s.EndTime.Value);
         }
 
-        DrawSectionFills(ctx, sections, selectedList, selectedSet, mergedSpan, hoveredSection, tw, dur, trackY, tx);
-
-        if (_displayFraction > 0)
+        // Everything that is positioned by time is clipped to the track column, so content scrolled
+        // out of the window cannot escape sideways. The glow, the readout and the overview strip
+        // are positioned by the control instead, and stay outside.
+        using (ctx.PushClip(new Rect(tx, 0, tw, trackAreaH)))
         {
-            ctx.DrawRectangle(
-                new SolidColorBrush(_playedFillColor),
-                null,
-                new Rect(tx, trackY, Math.Min(tw * _displayFraction, tw), _trackHeight),
-                _trackHeight / 2, _trackHeight / 2);
+            DrawSectionFills(ctx, sections, selectedList, selectedSet, mergedSpan, hoveredSection, p, trackY);
+
+            var playedRight = p.ClampX(p.XFromSeconds(_displayFraction * dur));
+            if (playedRight > p.X)
+            {
+                ctx.DrawRectangle(
+                    new SolidColorBrush(_playedFillColor),
+                    null,
+                    new Rect(p.X, trackY, playedRight - p.X, _trackHeight),
+                    _trackHeight / 2, _trackHeight / 2);
+            }
+
+            DrawSectionMarkers(ctx, sections, selectedList, selectedSet, mergedSpan, hoveredSection, p, trackY, trackCY);
+
+            DrawGroupBrackets(ctx, p, trackY, selectedSet);
+
+            DrawPlayhead(ctx, p, trackY);
+
+            DrawLoopTimingLabels(ctx, selectedList, mergedSpan, p, trackY);
         }
 
-        DrawSectionMarkers(ctx, sections, selectedList, selectedSet, mergedSpan, hoveredSection, tw, dur, trackY, trackCY, tx);
+        DrawTimeLabel(ctx, dur, w, trackAreaH, tx, tw);
 
-        DrawGroupBrackets(ctx, tw, dur, trackY, tx, selectedSet);
+        // Hit testing follows what was drawn, not the control's bounds, so the strip's grab margin
+        // only exists if something occupies it. Same trick as the marker band above.
+        ctx.DrawRectangle(Brushes.Transparent, null,
+            new Rect(tx, OverviewBandTop, tw, _overviewBandHeight));
 
-        DrawPlayhead(ctx, tx, tw, trackY);
-
-        DrawLoopTimingLabels(ctx, selectedList, mergedSpan, tw, dur, trackY, tx);
-
-        DrawTimeLabel(ctx, dur, w, h, tx, tw);
+        DrawOverviewStrip(ctx, sections, dur);
     }
 
     private List<LoopSection> BuildSelectedList(List<LoopSection> sections, double dur)
@@ -568,7 +863,7 @@ public class VideoTimelineControl : Control
     private static void DrawSectionFills(DrawingContext ctx, List<LoopSection> sections,
         List<LoopSection> selectedList, HashSet<LoopSection> selectedSet,
         (TimeSpan Start, TimeSpan End)? mergedSpan, LoopSection? hoveredSection,
-        double tw, double dur, double trackY, double tx)
+        in TimelineProjection p, double trackY)
     {
         bool isMultiSelect = selectedList.Count > 1;
         bool anyActive = selectedList.Count > 0;
@@ -577,12 +872,13 @@ public class VideoTimelineControl : Control
         for (int i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
-            if (dur <= 0 || !section.StartTime.HasValue || !section.EndTime.HasValue) continue;
+            if (!IsDrawable(section, p))
+                continue;
             if (selectedSet.Contains(section)) continue;
             if (IsEncapsulated(section, mergedSpan)) continue;
             if (section == hoveredSection) continue;
 
-            DrawSectionFill(ctx, section, tw, dur, trackY, alpha: inactiveFillAlpha, xOffset: tx);
+            DrawSectionFill(ctx, section, p, trackY, _trackHeight, alpha: inactiveFillAlpha);
         }
 
         if (isMultiSelect && mergedSpan.HasValue)
@@ -591,35 +887,45 @@ public class VideoTimelineControl : Control
             {
                 var section = sections[i];
                 if (!selectedSet.Contains(section)) continue;
-                if (dur <= 0 || !section.StartTime.HasValue || !section.EndTime.HasValue) continue;
-                DrawSectionFill(ctx, section, tw, dur, trackY, alpha: 80, xOffset: tx);
+                if (!IsDrawable(section, p))
+                    continue;
+                DrawSectionFill(ctx, section, p, trackY, _trackHeight, alpha: 80);
             }
 
-            var xMs = tx + TimeToX(mergedSpan.Value.Start, tw, dur);
-            var xMe = tx + TimeToX(mergedSpan.Value.End, tw, dur);
-            if (xMe < xMs + 1) xMe = xMs + 1;
-            ctx.DrawRectangle(
-                new SolidColorBrush(Color.FromArgb(210, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B)),
-                null,
-                new Rect(xMs, trackY - 3.1, xMe - xMs, _trackHeight + 6.3));
+            if (p.Intersects(mergedSpan.Value.Start, mergedSpan.Value.End))
+            {
+                var (xMs, xMe) = BarExtent(p, mergedSpan.Value.Start, mergedSpan.Value.End);
+                ctx.DrawRectangle(
+                    new SolidColorBrush(Color.FromArgb(210, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B)),
+                    null,
+                    new Rect(xMs, trackY - 3.1, xMe - xMs, _trackHeight + 6.3));
+            }
 
-            if (hoveredSection != null && dur > 0 && hoveredSection.StartTime.HasValue && hoveredSection.EndTime.HasValue
+            if (hoveredSection != null && IsDrawable(hoveredSection, p)
                 && !IsEncapsulated(hoveredSection, mergedSpan))
-                DrawSectionFill(ctx, hoveredSection, tw, dur, trackY, alpha: 215, vertOverflow: 3.1, xOffset: tx);
+                DrawSectionFill(ctx, hoveredSection, p, trackY - 3.1, _trackHeight + 6.2, alpha: 215);
         }
         else if (selectedList.Count == 1)
         {
             var section = selectedList[0];
-            if (dur > 0 && section.StartTime.HasValue && section.EndTime.HasValue)
-                DrawSectionFill(ctx, section, tw, dur, trackY,
-                    alpha: 215, vertOverflow: 3.1, xOffset: tx);
+            if (IsDrawable(section, p))
+                DrawSectionFill(ctx, section, p, trackY - 3.1, _trackHeight + 6.2, alpha: 215);
         }
     }
+
+    /// <summary>
+    /// A section is drawable when it has both bounds and overlaps the visible band. A degenerate
+    /// span (no media loaded) collapses to the epsilon floor and draws nothing.
+    /// </summary>
+    private static bool IsDrawable(LoopSection section, in TimelineProjection p) =>
+        p.Span > _viewEpsilon
+        && section.StartTime.HasValue && section.EndTime.HasValue
+        && p.Intersects(section.StartTime.Value, section.EndTime.Value);
 
     private void DrawSectionMarkers(DrawingContext ctx, List<LoopSection> sections,
         List<LoopSection> selectedList, HashSet<LoopSection> selectedSet,
         (TimeSpan Start, TimeSpan End)? mergedSpan, LoopSection? hoveredSection,
-        double tw, double dur, double trackY, double trackCY, double tx)
+        in TimelineProjection p, double trackY, double trackCY)
     {
         var markerTop = trackY - _markerOverhang;
         var markerHeight = _trackHeight + _markerOverhang * 2;
@@ -633,11 +939,13 @@ public class VideoTimelineControl : Control
         for (int i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
-            if (dur <= 0 || !section.StartTime.HasValue || !section.EndTime.HasValue) continue;
+            if (!IsDrawable(section, p))
+                continue;
 
             var baseColor = section.SectionColor;
-            var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
-            var xEnd = tx + TimeToX(section.EndTime.Value, tw, dur);
+            // Bar extent, so the hit rect matches what is actually painted rather than extending
+            // off past the visible band.
+            var (xStart, xEnd) = BarExtent(p, section.StartTime!.Value, section.EndTime!.Value);
 
             var hitRect = new Rect(xStart, activeMarkerTop, xEnd - xStart, activeMarkerHeight);
             _sectionBodyHits.Add((hitRect, section));
@@ -645,8 +953,12 @@ public class VideoTimelineControl : Control
             bool isSelected = selectedSet.Contains(section);
             if (isSelected || IsEncapsulated(section, mergedSpan) || section == hoveredSection) continue;
 
-            DrawMarker(ctx, xStart, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true);
-            DrawMarker(ctx, xEnd, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false);
+            // Markers draw at their true position, not the clamped one, so an off-screen boundary
+            // is discarded by the clip instead of piling up on the track edge.
+            var mStart = p.XFromTime(section.StartTime.Value);
+            var mEnd = p.XFromTime(section.EndTime.Value);
+            DrawMarker(ctx, mStart, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true, clip: p);
+            DrawMarker(ctx, mEnd, markerTop, markerHeight, trackCY, Color.FromArgb(inactiveMarkerAlpha, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, clip: p);
         }
 
         // Second pass: active marker(s) drawn last at full opacity so nothing bleeds through
@@ -657,38 +969,72 @@ public class VideoTimelineControl : Control
             if (idx >= 0 && section.StartTime.HasValue && section.EndTime.HasValue)
             {
                 var baseColor = section.SectionColor;
-                var xStart = tx + TimeToX(section.StartTime.Value, tw, dur);
-                var xEnd = tx + TimeToX(section.EndTime.Value, tw, dur);
+                var xStart = p.XFromTime(section.StartTime.Value);
+                var xEnd = p.XFromTime(section.EndTime.Value);
+
+                // Only the genuinely selected section is draggable. This list can instead be holding
+                // a hover preview, and grabbing that would move whichever section really is
+                // selected — a different one.
+                if (IsSoleSelected(section))
+                {
+                    AddMarkerHit(xStart, activeMarkerTop, activeMarkerHeight, isStart: true, p);
+                    AddMarkerHit(xEnd, activeMarkerTop, activeMarkerHeight, isStart: false, p);
+                }
+
                 DrawMarker(ctx, xStart, activeMarkerTop, activeMarkerHeight, trackCY,
-                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true, widthOverride: 4.0);
+                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true, widthOverride: 4.0, clip: p);
                 DrawMarker(ctx, xEnd, activeMarkerTop, activeMarkerHeight, trackCY,
-                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: 4.0);
+                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: 4.0, clip: p);
             }
         }
 
         if (isMultiSelect && mergedSpan.HasValue)
         {
             var multiSelectFull = Color.FromArgb(255, _multiSelectColor.R, _multiSelectColor.G, _multiSelectColor.B);
-            DrawMarker(ctx, tx + TimeToX(mergedSpan.Value.Start, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: true, widthOverride: 3.5);
-            DrawMarker(ctx, tx + TimeToX(mergedSpan.Value.End, tw, dur), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: false, widthOverride: 3.5);
+            DrawMarker(ctx, p.XFromTime(mergedSpan.Value.Start), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: true, widthOverride: 3.5, clip: p);
+            DrawMarker(ctx, p.XFromTime(mergedSpan.Value.End), activeMarkerTop, activeMarkerHeight, trackCY, multiSelectFull, isStartMarker: false, widthOverride: 3.5, clip: p);
 
             if (hoveredSection != null && hoveredSection.StartTime.HasValue && hoveredSection.EndTime.HasValue
                 && !IsEncapsulated(hoveredSection, mergedSpan))
             {
                 var baseColor = hoveredSection.SectionColor;
-                var xStart = tx + TimeToX(hoveredSection.StartTime.Value, tw, dur);
-                var xEnd = tx + TimeToX(hoveredSection.EndTime.Value, tw, dur);
+                var xStart = p.XFromTime(hoveredSection.StartTime.Value);
+                var xEnd = p.XFromTime(hoveredSection.EndTime.Value);
                 DrawMarker(ctx, xStart, activeMarkerTop, activeMarkerHeight, trackCY,
-                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true, widthOverride: 4.0);
+                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: true, widthOverride: 4.0, clip: p);
                 DrawMarker(ctx, xEnd, activeMarkerTop, activeMarkerHeight, trackCY,
-                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: 4.0);
+                    Color.FromArgb(255, baseColor.R, baseColor.G, baseColor.B), isStartMarker: false, widthOverride: 4.0, clip: p);
             }
         }
     }
 
-    private void DrawGroupBrackets(DrawingContext ctx, double tw, double dur, double trackY, double tx, HashSet<LoopSection> selectedSet)
+    /// <summary>
+    /// Whether this section is the whole of the current selection, which is the condition the view
+    /// requires before it will apply a boundary drag.
+    /// </summary>
+    private bool IsSoleSelected(LoopSection section)
     {
-        if (dur <= 0) return;
+        if (SelectedLoopSections is not { } selected)
+            return false;
+        using var it = selected.GetEnumerator();
+        return it.MoveNext() && ReferenceEquals(it.Current, section) && !it.MoveNext();
+    }
+
+    /// <summary>
+    /// Records a grab rect for a draggable boundary, so it can be caught anywhere on the marker
+    /// band rather than only on its time-label pill. Skipped when the marker is off the band.
+    /// </summary>
+    private void AddMarkerHit(double x, double top, double height, bool isStart, in TimelineProjection p)
+    {
+        if (!p.ContainsX(x))
+            return;
+        _markerHits.Add((new Rect(x - _markerGrabTolerance, top, _markerGrabTolerance * 2, height), isStart));
+    }
+
+    private void DrawGroupBrackets(DrawingContext ctx, in TimelineProjection p, double trackY, HashSet<LoopSection> selectedSet)
+    {
+        if (p.Span <= _viewEpsilon)
+            return;
         var groups = LoopGroups?.ToList();
         if (groups == null || groups.Count == 0) return;
 
@@ -702,10 +1048,10 @@ public class VideoTimelineControl : Control
             var minStart = members.Min(s => s.StartTime!.Value);
             var maxEnd = members.Max(s => s.EndTime!.Value);
             if (maxEnd <= minStart) continue;
+            if (!p.Intersects(minStart, maxEnd))
+                continue;
 
-            var xs = tx + TimeToX(minStart, tw, dur);
-            var xe = tx + TimeToX(maxEnd, tw, dur);
-            if (xe < xs + 1) xe = xs + 1;
+            var (xs, xe) = BarExtent(p, minStart, maxEnd);
 
             // Bracket is "active" when every section in the group is in the current selection.
             bool isActive = members.All(selectedSet.Contains);
@@ -720,9 +1066,69 @@ public class VideoTimelineControl : Control
         }
     }
 
-    private void DrawPlayhead(DrawingContext ctx, double tx, double tw, double trackY)
+    /// <summary>
+    /// The full-duration miniature below the track. Its space is always reserved so zooming never
+    /// shifts the layout, but it only paints once there is a window worth showing.
+    /// </summary>
+    private void DrawOverviewStrip(DrawingContext ctx, List<LoopSection> sections, double dur)
     {
-        var headX = tx + tw * _displayFraction;
+        if (!IsZoomed)
+            return;
+
+        var o = OverviewProjection;
+        var top = OverviewTop;
+        var radius = _overviewHeight / 2;
+
+        ctx.DrawRectangle(
+            new SolidColorBrush(Color.FromArgb(110, 0x40, 0x3C, 0x3A)),
+            null,
+            new Rect(o.X, top, o.Width, _overviewHeight),
+            radius, radius);
+
+        for (int i = 0; i < sections.Count; i++)
+        {
+            if (!IsDrawable(sections[i], o))
+                continue;
+            DrawSectionFill(ctx, sections[i], o, top, _overviewHeight, alpha: 150);
+        }
+
+        var headX = o.XFromSeconds(_displayFraction * dur);
+        if (o.ContainsX(headX))
+        {
+            ctx.DrawRectangle(
+                new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)), null,
+                new Rect(headX - 0.5, top, 1, _overviewHeight));
+        }
+
+        var (wx0, wx1) = OverviewWindowExtent(o);
+        ctx.DrawRectangle(
+            new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)),
+            new Pen(new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)), 1),
+            new Rect(wx0 + 0.5, top + 0.5, Math.Max(0, wx1 - wx0 - 1), _overviewHeight - 1),
+            radius, radius);
+    }
+
+    /// <summary>
+    /// Pixel extent of the visible window on the overview strip, widened inward when the zoom is
+    /// deep enough that it would otherwise be too thin to grab.
+    /// </summary>
+    private (double X0, double X1) OverviewWindowExtent(in TimelineProjection o)
+    {
+        const double MinWindowWidth = 6.0;
+        var x0 = o.ClampX(o.XFromSeconds(_viewStart));
+        var x1 = o.ClampX(o.XFromSeconds(_viewStart + VisibleSpanSeconds));
+        if (x1 - x0 >= MinWindowWidth)
+            return (x0, x1);
+        if (x0 + MinWindowWidth <= o.Right)
+            return (x0, x0 + MinWindowWidth);
+        return (Math.Max(o.X, o.Right - MinWindowWidth), o.Right);
+    }
+
+    private void DrawPlayhead(DrawingContext ctx, in TimelineProjection p, double trackY)
+    {
+        var headX = p.XFromSeconds(_displayFraction * Duration.TotalSeconds);
+        if (!p.ContainsX(headX))
+            return;
         var top = trackY - _markerOverhang;
         var height = _trackHeight + _markerOverhang * 2;
         var stroke = new Pen(new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)), 0.5);
@@ -747,9 +1153,10 @@ public class VideoTimelineControl : Control
 
     private void DrawLoopTimingLabels(DrawingContext ctx,
         List<LoopSection> selectedList, (TimeSpan Start, TimeSpan End)? mergedSpan,
-        double tw, double dur, double trackY, double tx)
+        in TimelineProjection p, double trackY)
     {
-        if (selectedList.Count == 0 || dur <= 0) return;
+        if (selectedList.Count == 0 || p.Span <= _viewEpsilon)
+            return;
 
         bool isMultiSelect = selectedList.Count > 1;
         TimeSpan? startTime, endTime;
@@ -785,22 +1192,24 @@ public class VideoTimelineControl : Control
         FormattedText? startFt = null, endFt = null;
         double xStartCenter = 0, xEndCenter = 0;
 
-        if (startTime.HasValue)
+        // A label is skipped outright when its boundary is off the visible band: pinning it to the
+        // track edge would misreport where the boundary is, and the pill is also its drag target.
+        if (startTime.HasValue && p.ContainsX(p.XFromTime(startTime.Value)))
         {
             startFt = new FormattedText(
                 FormatTimeLabel(startTime.Value),
                 System.Globalization.CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight, typeface, FontSize, labelBrush);
-            xStartCenter = tx + TimeToX(startTime.Value, tw, dur);
+            xStartCenter = p.XFromTime(startTime.Value);
         }
 
-        if (endTime.HasValue)
+        if (endTime.HasValue && p.ContainsX(p.XFromTime(endTime.Value)))
         {
             endFt = new FormattedText(
                 FormatTimeLabel(endTime.Value),
                 System.Globalization.CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight, typeface, FontSize, labelBrush);
-            xEndCenter = tx + TimeToX(endTime.Value, tw, dur);
+            xEndCenter = p.XFromTime(endTime.Value);
         }
 
         double defaultY = activeMarkerTop - (startFt?.Height ?? endFt?.Height ?? 0) - LabelGap;
@@ -819,7 +1228,7 @@ public class VideoTimelineControl : Control
 
         if (startFt != null)
         {
-            double lx = Math.Clamp(xStartCenter - startFt.Width / 2, tx, tx + tw - startFt.Width);
+            double lx = Math.Clamp(xStartCenter - startFt.Width / 2, p.X, p.Right - startFt.Width);
             var bgRect = new Rect(lx - LabelPadH, startY - LabelPadV, startFt.Width + LabelPadH * 2, startFt.Height + LabelPadV * 2);
             ctx.DrawRectangle(bgBrush, null, bgRect, CornerR, CornerR);
             ctx.DrawText(startFt, new Point(lx, startY));
@@ -828,7 +1237,7 @@ public class VideoTimelineControl : Control
 
         if (endFt != null)
         {
-            double lx = Math.Clamp(xEndCenter - endFt.Width / 2, tx, tx + tw - endFt.Width);
+            double lx = Math.Clamp(xEndCenter - endFt.Width / 2, p.X, p.Right - endFt.Width);
             var bgRect = new Rect(lx - LabelPadH, endY - LabelPadV, endFt.Width + LabelPadH * 2, endFt.Height + LabelPadV * 2);
             ctx.DrawRectangle(bgBrush, null, bgRect, CornerR, CornerR);
             ctx.DrawText(endFt, new Point(lx, endY));
@@ -885,26 +1294,30 @@ public class VideoTimelineControl : Control
     }
 
     private static void DrawSectionFill(DrawingContext ctx, LoopSection section,
-        double w, double dur, double trackY, byte alpha, double vertOverflow = 0, double xOffset = 0)
+        in TimelineProjection p, double top, double height, byte alpha)
     {
         const double FillInset = 0.5;
         var baseColor = section.SectionColor;
-        var xStart = xOffset + TimeToX(section.StartTime!.Value, w, dur);
-        var xEnd = xOffset + TimeToX(section.EndTime!.Value, w, dur);
-        if (xEnd < xStart + 1) xEnd = xStart + 1;
+        var (xStart, xEnd) = BarExtent(p, section.StartTime!.Value, section.EndTime!.Value);
         ctx.DrawRectangle(
             new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B)),
             null,
-            new Rect(xStart + FillInset, trackY - vertOverflow, Math.Max(0, xEnd - xStart - FillInset * 2), _trackHeight + vertOverflow * 2));
+            new Rect(xStart + FillInset, top, Math.Max(0, xEnd - xStart - FillInset * 2), height));
     }
 
     private static void DrawMarker(DrawingContext ctx, double x, double top,
-        double height, double trackCY, Color color, bool isStartMarker, double widthOverride = _markerWidth)
+        double height, double trackCY, Color color, bool isStartMarker, double widthOverride = _markerWidth,
+        TimelineProjection? clip = null)
     {
-        var brush = new SolidColorBrush(color);
-        var halfW = widthOverride / 2;
-        var bottom = top + height;
         const double TipDepth = 3.8;
+        var halfW = widthOverride / 2;
+
+        // Reject before building geometry: at high zoom most markers are off the band.
+        if (clip is { } c && (x < c.X - halfW - TipDepth || x > c.Right + halfW + TipDepth))
+            return;
+
+        var brush = new SolidColorBrush(color);
+        var bottom = top + height;
 
         var geometry = new StreamGeometry();
         using (var sgc = geometry.Open())
@@ -935,11 +1348,52 @@ public class VideoTimelineControl : Control
     private static string FormatTime(TimeSpan t) =>
         t.Hours > 0 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
 
-    private static double TimeToX(TimeSpan t, double width, double dur) =>
-        Math.Clamp(t.TotalSeconds / dur, 0, 1) * width;
+    /// <summary>
+    /// Maps media time to pixels for one horizontal band of the control. The track and the overview
+    /// strip render the same sections through two different instances, which is why the draw helpers
+    /// take a projection rather than reading viewport state off the control.
+    /// </summary>
+    private readonly record struct TimelineProjection(double X, double Width, double Start, double Span)
+    {
+        public double Right => X + Width;
+        public double End => Start + Span;
 
-    private double PositionToFraction(double x) =>
-        Math.Clamp((x - _trackPadX) / TrackWidth, 0, 1);
+        public double XFromSeconds(double seconds) => X + (seconds - Start) / Span * Width;
+        public double XFromTime(TimeSpan t) => XFromSeconds(t.TotalSeconds);
+        public double SecondsFromX(double x) => Start + (x - X) / Width * Span;
+        public TimeSpan TimeFromX(double x) => TimeSpan.FromSeconds(SecondsFromX(x));
+        public double ClampX(double x) => Math.Clamp(x, X, Right);
+        public bool ContainsX(double x) => x >= X && x <= Right;
+        public bool Intersects(TimeSpan start, TimeSpan end) =>
+            end.TotalSeconds >= Start && start.TotalSeconds <= End;
+    }
+
+    /// <summary>
+    /// Pixel extent of a time span, clamped to the visible band. Spans that survive culling but land
+    /// sub-pixel are widened inward so they stay visible without escaping the band.
+    /// </summary>
+    private static (double X0, double X1) BarExtent(in TimelineProjection p, TimeSpan start, TimeSpan end)
+    {
+        var x0 = p.ClampX(p.XFromTime(start));
+        var x1 = p.ClampX(p.XFromTime(end));
+        if (x1 - x0 >= _minBarWidth)
+            return (x0, x1);
+        if (x0 + _minBarWidth <= p.Right)
+            return (x0, x0 + _minBarWidth);
+        return (Math.Max(p.X, p.Right - _minBarWidth), p.Right);
+    }
+
+    private double PositionToFraction(double x)
+    {
+        var dur = Duration.TotalSeconds;
+        if (dur <= 0)
+            return 0;
+
+        // Clamp inside the viewport before converting: a scrub dragged past the track edge should
+        // stop at the edge of what is on screen, not jump to whatever lies off it.
+        var p = TrackProjection;
+        return Math.Clamp(Math.Clamp(p.SecondsFromX(x), p.Start, p.End) / dur, 0, 1);
+    }
 
     private TimeSpan XToTime(double x) =>
         TimeSpan.FromSeconds(PositionToFraction(x) * Duration.TotalSeconds);
@@ -959,6 +1413,8 @@ public class VideoTimelineControl : Control
     {
         base.OnPointerWheelChanged(e);
         var pos = e.GetPosition(this);
+
+        // Nudging a boundary keeps the wheel while the pointer is over its label.
         var delta = e.Delta.Y > 0 ? 0.05 : -0.05;
         foreach (var (hitRect, isStart) in _timeLabelHits)
         {
@@ -968,11 +1424,42 @@ public class VideoTimelineControl : Control
             e.Handled = true;
             return;
         }
+
+        if (e.Delta.Y == 0 || Duration.TotalSeconds <= 0)
+            return;
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            if (!IsZoomed)
+                return;
+            PanByPixels(e.Delta.Y * TrackWidth * _wheelPanFraction);
+        }
+        else
+        {
+            // Continuous rather than per-notch, so precision trackpads zoom smoothly.
+            ZoomAt(pos.X, Math.Pow(_zoomStep, -Math.Clamp(e.Delta.Y, -3, 3)));
+        }
+
+        e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+
+        if (_isDraggingOverview)
+        {
+            UpdateOverviewDrag(e.GetPosition(this).X);
+            return;
+        }
+
+        if (_isPanning)
+        {
+            var px = e.GetPosition(this).X;
+            PanByPixels(px - _panLastX);
+            _panLastX = px;
+            return;
+        }
 
         if (_isDraggingMarker)
         {
@@ -991,7 +1478,9 @@ public class VideoTimelineControl : Control
 
         var fraction = PositionToFraction(x);
         var dur = Duration.TotalSeconds;
-        if (dur > 0)
+        // Over the padding there is no time under the cursor; without this the hover would preview
+        // whatever sits at the window edge.
+        if (dur > 0 && TrackProjection.ContainsX(x))
         {
             var hoverTime = TimeSpan.FromSeconds(fraction * dur);
             bool overSection = LoopSections?.Any(s =>
@@ -1011,7 +1500,8 @@ public class VideoTimelineControl : Control
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        if (_isScrubbing) return;
+        if (IsGestureActive)
+            return;
         _previewClearTimer?.Stop();
         _previewFraction = null;
         NotifyPreviewedSections();
@@ -1021,13 +1511,51 @@ public class VideoTimelineControl : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
 
         var pos = e.GetPosition(this);
+        var props = e.GetCurrentPoint(this).Properties;
+
+        // Checked ahead of the left-button gate below, which returns on any other button.
+        if (props.IsMiddleButtonPressed)
+        {
+            if (!IsZoomed)
+                return;
+            _isPanning = true;
+            _panLastX = pos.X;
+            _followSuspended = true;
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            return;
+        }
+
+        if (!props.IsLeftButtonPressed)
+            return;
+
+        // The strip owns its whole band, painted or not: that gives the bar a few pixels of grab
+        // margin above and below, and keeps the reserved space from scrubbing the playhead.
+        if (pos.Y >= OverviewBandTop)
+        {
+            if (!IsZoomed)
+                return;
+            BeginOverviewDrag(pos.X);
+            e.Pointer.Capture(this);
+            return;
+        }
 
         if (!IsLocked && !e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             foreach (var (hitRect, isStart) in _timeLabelHits)
+            {
+                if (hitRect.Contains(pos))
+                {
+                    _isDraggingMarker = true;
+                    _isDraggingStartMarker = isStart;
+                    e.Pointer.Capture(this);
+                    return;
+                }
+            }
+
+            foreach (var (hitRect, isStart) in _markerHits)
             {
                 if (hitRect.Contains(pos))
                 {
@@ -1060,6 +1588,16 @@ public class VideoTimelineControl : Control
     {
         base.OnPointerReleased(e);
 
+        // Releasing capture raises PointerCaptureLost synchronously, so each gesture is torn down
+        // before its Capture(null) call.
+        if (_isPanning || _isDraggingOverview)
+        {
+            _isPanning = false;
+            _isDraggingOverview = false;
+            e.Pointer.Capture(null);
+            return;
+        }
+
         if (_isDraggingMarker)
         {
             _isDraggingMarker = false;
@@ -1075,9 +1613,38 @@ public class VideoTimelineControl : Control
         _isScrubbing = false;
         var dur = Duration.TotalSeconds;
         _displayFraction = dur > 0 ? time.TotalSeconds / dur : 0;
+        // A deliberate seek is the user saying where they want to be, so following resumes.
+        _followSuspended = false;
         e.Pointer.Capture(null);
         SeekRequested?.Invoke(this, time);
         ResetPreviewClearTimer();
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+
+        // A normal release resolves in OnPointerReleased; this only catches capture being taken
+        // away mid-gesture, which abandons it without seeking.
+        if (!IsGestureActive)
+            return;
+
+        bool wasDraggingMarker = _isDraggingMarker;
+        _isScrubbing = false;
+        _isDraggingMarker = false;
+        _isPanning = false;
+        _isDraggingOverview = false;
+
+        var dur = Duration.TotalSeconds;
+        _displayFraction = dur > 0 ? Math.Clamp(CurrentTime.TotalSeconds / dur, 0, 1) : 0;
+        _previewFraction = null;
+        NotifyPreviewedSections();
+
+        // The drag has already written the new time onto the section, so it still needs saving.
+        if (wasDraggingMarker)
+            MarkerDragCompleted?.Invoke(this, EventArgs.Empty);
+
         InvalidateVisual();
     }
 }

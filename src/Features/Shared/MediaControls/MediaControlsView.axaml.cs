@@ -83,6 +83,10 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
                     if (vm is null || initialized) return;
                     initialized = true;
 
+                    vm.ZoomToSelectedLoopCommand
+                        .Subscribe(_ => timeline.ToggleZoomToSelection())
+                        .DisposeWith(d);
+
                     bool svInitialized = false;
                     bool suppress = false;
 

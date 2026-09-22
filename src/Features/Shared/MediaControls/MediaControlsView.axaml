@@ -156,7 +156,7 @@
             IsPlaying="{Binding IsPlaying}"
             PlaybackRate="{Binding PlaybackRate}"
             IsEnabled="{Binding AreControlsEnabled}"
-            Height="110"
+            Height="123"
             Margin="8,0"/>
 
         <StackPanel Grid.Row="1"
