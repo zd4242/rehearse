@@ -131,14 +131,29 @@ public class VideoTimelineControl : Control
     private const double _groupBracketGap = 4.0;
     private const double _groupBracketHeight = 5.0;
 
-    // Overview strip: a full-duration miniature below the track, painted only while zoomed. Its
-    // band is carved off the control height before the track is centred. The gaps either side of
-    // the strip are both its breathing room and its grab margin — the whole band is clickable, so
-    // the bar can be caught a few pixels above or below what it actually paints.
-    private const double _overviewHeight = 10.0;
+    // Overview strip: a full-duration miniature below the track. Its band is carved off the control
+    // height before the track is centred. The gaps either side of the strip are both its breathing
+    // room and its grab margin — the whole band is clickable, so the bar can be caught a few pixels
+    // above or below what it actually paints.
+    //
+    // The strip is an inset well, drawn whether or not there is a window to show in it, so zooming
+    // fills a container that was already on screen. Its height allows for the rim, leaving an
+    // interior the weight the bar had before it was given one.
+    private const double _overviewHeight = 12.0;
     private const double _overviewGap = 5.0;
     private const double _overviewBottomGap = 8.0;
     private const double _overviewBandHeight = _overviewGap + _overviewHeight + _overviewBottomGap;
+    private const double _overviewRimThickness = 1.0;
+
+    // Squarer than the track's pill, so the two never read as a pair of sibling tracks.
+    private const double _overviewRadius = 2.0;
+    private const double _overviewWindowEdgeWidth = 1.0;
+
+    // The strip's playhead overhangs the well the way the track's overhangs the track. The overhang
+    // is kept under the smaller of the two band gaps, so it neither reaches up toward the group
+    // brackets nor out of the band that makes the strip grabbable.
+    private const double _overviewPlayheadWidth = 3.0;
+    private const double _overviewPlayheadOverhang = 4.0;
 
     // Spans narrower than this would vanish entirely, so they are widened to stay visible.
     private const double _minBarWidth = 1.0;
@@ -167,10 +182,22 @@ public class VideoTimelineControl : Control
     private static readonly Color _playedFillColor = Color.FromArgb(90, 220, 210, 200);
     private static readonly Color _glowColor = Colors.White;
 
+    // The overview dims what falls outside the view window rather than lightening what falls inside,
+    // so the bright stretch of the strip is always the stretch the track above is showing.
+    private static readonly Color _overviewWellColor = Color.FromRgb(0x1D, 0x1A, 0x18);
+    private static readonly Color _overviewRimColor = Color.FromRgb(0x40, 0x3C, 0x3A);
+    private static readonly Color _overviewEmptyRimColor = Color.FromArgb(150, 0x40, 0x3C, 0x3A);
+    private static readonly Color _overviewScrimColor = Color.FromArgb(140, 0x1D, 0x1A, 0x18);
+    private static readonly Color _overviewWindowEdgeColor = Color.FromArgb(235, 255, 255, 255);
+
     private const byte _markerAlphaNoActiveSection = 180;
     private const byte _markerAlphaOtherActiveSection = 110;
     private const byte _barFillAlphaNoActiveSection = 160;
     private const byte _barFillAlphaOtherActiveSection = 90;
+
+    // A notch below the track's active fill: inside the window the sections still read as the
+    // quieter copy, and the scrim takes the ones outside it down from here.
+    private const byte _overviewSectionAlpha = 200;
 
     // --- State ---
     private bool _isScrubbing;
@@ -1067,45 +1094,94 @@ public class VideoTimelineControl : Control
     }
 
     /// <summary>
-    /// The full-duration miniature below the track. Its space is always reserved so zooming never
-    /// shifts the layout, but it only paints once there is a window worth showing.
+    /// The full-duration miniature below the track. The well keeps its place whether or not there
+    /// is a window to show in it, so zooming fills a container already on screen rather than
+    /// conjuring one.
     /// </summary>
     private void DrawOverviewStrip(DrawingContext ctx, List<LoopSection> sections, double dur)
     {
+        var o = OverviewProjection;
+        var well = new Rect(o.X, OverviewTop, o.Width, _overviewHeight);
+
+        // At full zoom-out the strip has nothing to say that the track is not already saying, so it
+        // waits as an empty outline rather than a slab of dead background.
         if (!IsZoomed)
+        {
+            DrawOverviewRim(ctx, well, _overviewEmptyRimColor);
+            return;
+        }
+
+        ctx.DrawRectangle(new SolidColorBrush(_overviewWellColor), null, well,
+            _overviewRadius, _overviewRadius);
+
+        DrawOverviewContents(ctx, sections, o, well.Deflate(_overviewRimThickness));
+
+        // Rim over the contents so they cannot ride over it, then the playhead over the rim so it
+        // can overhang the well.
+        DrawOverviewRim(ctx, well, _overviewRimColor);
+        DrawOverviewPlayhead(ctx, o, dur, well);
+    }
+
+    /// <summary>Inset by half the stroke, so the rim stays hairline-crisp on the well's edge.</summary>
+    private static void DrawOverviewRim(DrawingContext ctx, Rect well, Color color) =>
+        ctx.DrawRectangle(null,
+            new Pen(new SolidColorBrush(color), _overviewRimThickness),
+            well.Deflate(_overviewRimThickness / 2),
+            _overviewRadius, _overviewRadius);
+
+    /// <summary>
+    /// Everything positioned by time inside the overview well, clipped to its interior. Painted in
+    /// the order the eye should rank them: sections, the scrim that demotes the ones outside the
+    /// view window, then the window's own edges.
+    /// </summary>
+    private void DrawOverviewContents(DrawingContext ctx, List<LoopSection> sections,
+        in TimelineProjection o, Rect interior)
+    {
+        if (interior.Width <= 0 || interior.Height <= 0)
             return;
 
-        var o = OverviewProjection;
-        var top = OverviewTop;
-        var radius = _overviewHeight / 2;
-
-        ctx.DrawRectangle(
-            new SolidColorBrush(Color.FromArgb(110, 0x40, 0x3C, 0x3A)),
-            null,
-            new Rect(o.X, top, o.Width, _overviewHeight),
-            radius, radius);
+        using var _ = ctx.PushClip(new RoundedRect(interior, _overviewRadius));
 
         for (int i = 0; i < sections.Count; i++)
         {
             if (!IsDrawable(sections[i], o))
                 continue;
-            DrawSectionFill(ctx, sections[i], o, top, _overviewHeight, alpha: 150);
+            DrawSectionFill(ctx, sections[i], o, interior.Y, interior.Height, alpha: _overviewSectionAlpha);
         }
 
-        var headX = o.XFromSeconds(_displayFraction * dur);
-        if (o.ContainsX(headX))
-        {
-            ctx.DrawRectangle(
-                new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)), null,
-                new Rect(headX - 0.5, top, 1, _overviewHeight));
-        }
-
+        // The extent is clamped to the well, so a window flush against an end leaves no scrim on
+        // that side and its edge line lands under the rim.
         var (wx0, wx1) = OverviewWindowExtent(o);
-        ctx.DrawRectangle(
-            new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)),
-            new Pen(new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)), 1),
-            new Rect(wx0 + 0.5, top + 0.5, Math.Max(0, wx1 - wx0 - 1), _overviewHeight - 1),
-            radius, radius);
+        var scrim = new SolidColorBrush(_overviewScrimColor);
+        if (wx0 > interior.X)
+            ctx.DrawRectangle(scrim, null, new Rect(interior.X, interior.Y, wx0 - interior.X, interior.Height));
+        if (wx1 < interior.Right)
+            ctx.DrawRectangle(scrim, null, new Rect(wx1, interior.Y, interior.Right - wx1, interior.Height));
+
+        // Both edges turn inward, so the narrowest window the extent allows still shows some of
+        // what is inside it.
+        var edge = new SolidColorBrush(_overviewWindowEdgeColor);
+        ctx.DrawRectangle(edge, null, new Rect(wx0, interior.Y, _overviewWindowEdgeWidth, interior.Height));
+        ctx.DrawRectangle(edge, null,
+            new Rect(wx1 - _overviewWindowEdgeWidth, interior.Y, _overviewWindowEdgeWidth, interior.Height));
+    }
+
+    /// <summary>
+    /// The strip's playhead, drawn outside the well's clip so it can overhang top and bottom the way
+    /// the track's does. Clipped sideways only, so a playhead at either end of the media cannot
+    /// spill half its width past the well.
+    /// </summary>
+    private void DrawOverviewPlayhead(DrawingContext ctx, in TimelineProjection o, double dur, Rect well)
+    {
+        var headX = o.XFromSeconds(_displayFraction * dur);
+        if (!o.ContainsX(headX))
+            return;
+
+        var top = well.Y - _overviewPlayheadOverhang;
+        var height = well.Height + _overviewPlayheadOverhang * 2;
+
+        using var _ = ctx.PushClip(new Rect(well.X, top, well.Width, height));
+        DrawPlayheadBar(ctx, headX, top, height, _overviewPlayheadWidth);
     }
 
     /// <summary>
@@ -1129,11 +1205,19 @@ public class VideoTimelineControl : Control
         var headX = p.XFromSeconds(_displayFraction * Duration.TotalSeconds);
         if (!p.ContainsX(headX))
             return;
-        var top = trackY - _markerOverhang;
-        var height = _trackHeight + _markerOverhang * 2;
+        DrawPlayheadBar(ctx, headX, trackY - _markerOverhang,
+            _trackHeight + _markerOverhang * 2, _playheadWidth);
+    }
+
+    /// <summary>
+    /// The playhead's own geometry, centred on <paramref name="x"/>. The track and the overview
+    /// strip differ only in how much of the control they span.
+    /// </summary>
+    private static void DrawPlayheadBar(DrawingContext ctx, double x, double top, double height, double width)
+    {
         var stroke = new Pen(new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)), 0.5);
         ctx.DrawRectangle(new SolidColorBrush(Colors.White), stroke,
-            new Rect(headX - _playheadWidth / 2, top, _playheadWidth, height), 1.0, 1.0);
+            new Rect(x - width / 2, top, width, height), 1.0, 1.0);
     }
 
     private void DrawTimeLabel(DrawingContext ctx, double dur, double w, double h, double tx, double tw)
