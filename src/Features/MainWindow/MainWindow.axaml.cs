@@ -38,6 +38,24 @@ public partial class MainWindow : Window
         modalService.CloseModalObservable.Subscribe(_ => CloseModalWindow());
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        // With the client area extended over the chrome, the native window reports a larger client size
+        // while it's being shown, when Avalonia doesn't yet copy it to Width/Height. Layout then measures
+        // at Width but arranges at ClientSize, and once Width catches up Avalonia can skip re-arranging
+        // controls whose desired size changed (e.g. the song grid squeezed into its viewport).
+        if (change.Property == ClientSizeProperty)
+        {
+            var clientSize = change.GetNewValue<Size>();
+            if (Width != clientSize.Width)
+                SetCurrentValue(WidthProperty, clientSize.Width);
+            if (Height != clientSize.Height)
+                SetCurrentValue(HeightProperty, clientSize.Height);
+        }
+    }
+
     private void ShowModalWindow(ViewModelBase content)
     {
         var modalVm = new ModalViewModel();

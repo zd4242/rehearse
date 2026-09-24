@@ -17,7 +17,7 @@ using WebViewControl;
 
 namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 
-public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideoMedia>
+public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideoMedia>
 {
     private readonly ILoggingService _loggingService;
 
@@ -315,16 +315,15 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
         }
     }
 
-    private static readonly Regex s_youtubeVideoIdRegex = new(
-        @"(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})",
-        RegexOptions.Compiled);
+    [GeneratedRegex(@"(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})")]
+    private static partial Regex YoutubeVideoIdRegex();
 
     private static string? GetYoutubeVideoId(string? url)
     {
         if (url == null)
             return null;
 
-        var match = s_youtubeVideoIdRegex.Match(url);
+        var match = YoutubeVideoIdRegex().Match(url);
 
         if (match.Success && match.Groups.Count > 1)
             return match.Groups[1].Value;

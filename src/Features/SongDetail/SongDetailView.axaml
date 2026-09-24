@@ -54,8 +54,8 @@
             <Setter Property="Opacity" Value="0.7"/>
         </Style>
 
-        <!-- Sidebar icon rail -->
-        <Style Selector="Button.railButton">
+        <!-- Shared by the header, sidebar rail and transport strip so their icons line up -->
+        <Style Selector="Button.iconButton">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Width" Value="36"/>
@@ -63,16 +63,16 @@
             <Setter Property="Padding" Value="9"/>
             <Setter Property="CornerRadius" Value="6"/>
         </Style>
-        <Style Selector="Button.railButton:pointerover /template/ ContentPresenter">
+        <Style Selector="Button.iconButton:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SubtleHoverOverlayBrush}"/>
         </Style>
-        <Style Selector="Button.railButton PathIcon">
+        <Style Selector="Button.iconButton PathIcon">
             <Setter Property="Opacity" Value="0.6"/>
         </Style>
-        <Style Selector="Button.railButton.active /template/ ContentPresenter">
+        <Style Selector="Button.iconButton.active /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
         </Style>
-        <Style Selector="Button.railButton.active PathIcon">
+        <Style Selector="Button.iconButton.active PathIcon">
             <Setter Property="Opacity" Value="1"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         </Style>
@@ -134,28 +134,27 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid Margin="12" RowDefinitions="Auto,*,Auto">
+    <Grid Margin="12,4,12,12" RowDefinitions="Auto,*,Auto">
         <!-- Header Section -->
         <Border Grid.Row="0"
                 BorderBrush="{DynamicResource MediumGrayBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="0,0,0,4">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
-            
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+
             <!-- Back Button -->
             <Button Grid.Column="0"
-                    Background="Transparent"
+                    Classes="iconButton"
                     Command="{Binding NavigateBackCommand}"
-                    Padding="10,6"
-                    ToolTip.Tip="Navigate Back">
+                    ToolTip.Tip="Navigate Back (Mouse Back)">
                 <PathIcon Data="M16.2426 6.34317L14.8284 4.92896L7.75739 12L14.8285 19.0711L16.2427 17.6569L10.5858 12L16.2426 6.34317Z"
-                         Width="10" 
-                         Height="10"/>
+                          Width="12"
+                          Height="12"/>
             </Button>
 
             <!-- Title and Artist -->
-            <StackPanel Grid.Column="1" 
-                       Margin="12,0"
+            <StackPanel Grid.Column="1"
+                       Margin="8,0,12,0"
                        VerticalAlignment="Center">
                 
                 <StackPanel Orientation="Horizontal" 
@@ -266,28 +265,25 @@
                 </Grid>
             </ScrollViewer>
 
-            <!-- Split View Toggle -->
-            <Button Grid.Column="3"
-                    Classes="railButton"
-                    Classes.active="{Binding IsSplitActive}"
-                    Command="{Binding ToggleSplitCommand}"
-                    IsVisible="{Binding HasDockableTabs}"
-                    ToolTip.Tip="Show Tablature Beside (Ctrl+\)">
-                <PathIcon Data="M3,3H21V21H3V3M5,5V19H11V5H5M13,5V19H19V5H13Z"/>
-            </Button>
+            <!-- Header actions. The edit button is last so it sits directly above the sidebar rail. -->
+            <StackPanel Grid.Column="3"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        Margin="8,0,0,0">
+                <Button Classes="iconButton"
+                        Classes.active="{Binding IsSplitActive}"
+                        Command="{Binding ToggleSplitCommand}"
+                        IsVisible="{Binding HasDockableTabs}"
+                        ToolTip.Tip="Show Tablature Beside (Ctrl+\)">
+                    <PathIcon Data="M3,3H21V21H3V3M5,5V19H11V5H5M13,5V19H19V5H13Z"/>
+                </Button>
 
-            <!-- Edit Song Button-->
-            <Button Grid.Column="4"
-                    Command="{Binding EditSongCommand}"
-                    Padding="10,10"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    ToolTip.Tip="Edit Song">
-                <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"
-                        Width="12"
-                        Height="12"
-                        Opacity="0.6"/>
-            </Button>
+                <Button Classes="iconButton"
+                        Command="{Binding EditSongCommand}"
+                        ToolTip.Tip="Edit Song">
+                    <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/>
+                </Button>
+            </StackPanel>
         </Grid>
         </Border>
 
@@ -419,14 +415,14 @@
             <StackPanel Grid.Column="3"
                         Spacing="4"
                         Margin="6,0,0,0">
-                <Button Classes="railButton"
+                <Button Classes="iconButton"
                         Classes.active="{Binding IsLoopsPanelVisible}"
                         Command="{Binding SelectSidebarPanelCommand}"
                         CommandParameter="{x:Static enums:SidebarPanel.Loops}"
                         ToolTip.Tip="Loop Sections">
                     <PathIcon Data="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"/>
                 </Button>
-                <Button Classes="railButton"
+                <Button Classes="iconButton"
                         Classes.active="{Binding IsNotesPanelVisible}"
                         Command="{Binding SelectSidebarPanelCommand}"
                         CommandParameter="{x:Static enums:SidebarPanel.Notes}"
@@ -466,7 +462,7 @@
                             <mediaControls:MediaTransportView Grid.Column="0"
                                                               DataContext="{Binding MediaControlsViewModel}"/>
                             <Button Grid.Column="1"
-                                    Classes="railButton"
+                                    Classes="iconButton"
                                     Margin="8,0,0,0"
                                     VerticalAlignment="Center"
                                     Command="{Binding RequestDownloadCommand}"
