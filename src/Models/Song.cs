@@ -19,6 +19,9 @@ public class Song : ReactiveObject
 
     [Reactive] public ObservableCollection<string> Tags { get; set; } = [];
 
+    // The tablature media shown in the split pane beside the main tab, if any.
+    public Guid? DockedTablatureMediaId { get; set; }
+
     public Song()
     {
         Id = Guid.NewGuid(); // will get overwritten by value from json deserialization

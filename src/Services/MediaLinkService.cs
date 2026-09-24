@@ -55,7 +55,8 @@ public class MediaLinkService : IMediaLinkService
             var secondary = media.IsLinkPrimary ? linkedMedia : media;
             var primary = media.IsLinkPrimary ? media : linkedMedia;
 
-            secondary.Items = new ObservableCollection<ILoopItem>(primary.Items.ToList());
+            // Deep copy: sharing section instances would keep edits in one video mirrored in the other.
+            secondary.Items = new ObservableCollection<ILoopItem>(primary.Items.Select(item => item.Clone()));
 
             primary.LinkedMediaId = null;
             primary.IsLinkPrimary = false;

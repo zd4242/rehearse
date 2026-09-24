@@ -72,7 +72,6 @@ public class EditSongModalViewModel : ViewModelBase
     {
         _song.Title = Title;
         _song.Artist = Artist;
-        // _song.YouTubeUrl = YoutubeUrl;
         _song.Tags = [.. CurrentTags]; // Save tags
 
         if (ShowNotes)

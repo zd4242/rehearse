@@ -25,11 +25,6 @@ public class FileVideoStorageService : IVideoStorageService
         return Path.Combine(_videoStorageDirectoryPath, $"{videoId}.mp4");
     }
 
-    public bool VideoExists(Guid videoId)
-    {
-        return File.Exists(GetVideoPath(videoId));
-    }
-
     public void DeleteVideo(Guid videoId)
     {
         var path = GetVideoPath(videoId);

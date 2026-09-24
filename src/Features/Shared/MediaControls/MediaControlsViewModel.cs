@@ -1,12 +1,10 @@
 using Avalonia.Input;
-using Avalonia.Threading;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Features.Shared.Modals.LinkMedia;
-using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
@@ -30,11 +28,10 @@ public class MediaControlsViewModel : ViewModelBase
     private readonly IAudioPlaybackService _audioPlaybackService;
     private readonly IModalService _modalService;
     private readonly INotificationService _notificationService;
-    private readonly ILoggingService _loggingService;
     private readonly IMediaLinkService _mediaLinkService;
 
-    private readonly Func<Task> _onSaveRequired; // Injected from the parent so that it can save changes
-    private double _previousVolume = YouTubeVideoPlayerViewModel._defaultVolume; // Default restore point
+    private readonly Func<Task> _saveSong; // Injected from the parent so that it can save changes
+    private double _previousVolume = PlaybackDefaults.Volume; // Default restore point
     private readonly LoopBoundaryAudioPreviewController _audioPreviewController;
     public LoopingManager LoopingManager { get; }
 
@@ -51,7 +48,7 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public TimeSpan Duration { get; }
     [ObservableAsProperty] public bool IsPlaying { get; }
     [ObservableAsProperty] public double PlaybackRate { get; }
-    [Reactive] public double Volume { get; set; } = YouTubeVideoPlayerViewModel._defaultVolume;
+    [Reactive] public double Volume { get; set; } = PlaybackDefaults.Volume;
     [Reactive] public double SliderPosition { get; set; }
     [ObservableAsProperty] public bool IsMuted { get; }
     [ObservableAsProperty] public string? StatusText { get; }
@@ -129,7 +126,6 @@ public class MediaControlsViewModel : ViewModelBase
         IAudioPlaybackService audioPlaybackService,
         IModalService modalService,
         INotificationService notificationService,
-        ILoggingService loggingService,
         IHotkeyService hotkeyService,
         IMediaLinkService mediaLinkService,
         ISettingsService settingsService,
@@ -140,9 +136,8 @@ public class MediaControlsViewModel : ViewModelBase
         _audioPlaybackService = audioPlaybackService;
         _modalService = modalService;
         _notificationService = notificationService;
-        _loggingService = loggingService;
         _mediaLinkService = mediaLinkService;
-        _onSaveRequired = onSaveRequired;
+        _saveSong = onSaveRequired;
         _audioPreviewController = new LoopBoundaryAudioPreviewController(player, loopingManager, settingsService);
         Disposables.Add(_audioPreviewController);
 
@@ -215,7 +210,6 @@ public class MediaControlsViewModel : ViewModelBase
 
         _player.Volume
             .DistinctUntilChanged()
-            .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(vol => Volume = vol)
             .DisposeWith(Disposables);
 
@@ -253,10 +247,6 @@ public class MediaControlsViewModel : ViewModelBase
         this.WhenAnyValue(x => x.Volume)
             .Select(vol => vol <= 0)
             .ToPropertyEx(this, x => x.IsMuted)
-            .DisposeWith(Disposables);
-
-        _player.IsReady
-            .ToPropertyEx(this, x => x.AreControlsEnabled)
             .DisposeWith(Disposables);
 
         _player.PlaybackStatusText
@@ -331,14 +321,16 @@ public class MediaControlsViewModel : ViewModelBase
 
         // Looping time check - restart loop if looping active
         // Suppressed while a boundary audio preview is active — the preview controller drives
-        // its own short-window loop and restores playback when the user settles.
+        // its own short-window loop and restores playback when the user settles. An inverted
+        // selection would read as "outside the loop" on every tick, so it never triggers a restart.
         this.WhenAnyValue(x => x.CurrentTime)
             .Where(_ => LoopingManager.LoopingActive
+                        && LoopingManager.LoopSectionTimesValid
                         && !IsLoopRestartInProgress
-                        && !LoopingManager.IsAudioPreviewingBoundary
-                        && LoopingManager.LoopingStartTime != null)
+                        && !LoopingManager.IsAudioPreviewingBoundary)
             .Where(IsOutsideLoop)
-            .Subscribe(async _ => await RestartLoopAsync())
+            .Select(_ => Unit.Default)
+            .InvokeCommand(RestartLoopCommand)
             .DisposeWith(Disposables);
 
         // Looping time check - Make selected loop section UI track the video's time (when looping not active)
@@ -493,31 +485,54 @@ public class MediaControlsViewModel : ViewModelBase
         });
     }
 
-    private async Task SetLoopStartAsync()
+    private Task SetLoopStartAsync() => SetActiveLoopBoundaryToCurrentTimeAsync(BoundaryEdge.Start);
+
+    private Task SetLoopEndAsync() => SetActiveLoopBoundaryToCurrentTimeAsync(BoundaryEdge.End);
+
+    /// <summary>
+    /// Moves one boundary of the selected section to the playhead. If that would cross the other
+    /// boundary, the other one follows at the section's previous length so the loop stays playable.
+    /// </summary>
+    private async Task SetActiveLoopBoundaryToCurrentTimeAsync(BoundaryEdge edge)
     {
-        if (IsLocked)
+        if (IsLocked || LoopingManager.SelectedLoopSections.Count != 1)
             return;
 
-        if (LoopingManager.SelectedLoopSections.Count == 1)
-        {
-            LoopingManager.SelectedLoopSections[0].StartTime = CurrentTime;
+        var section = LoopingManager.SelectedLoopSections[0];
+        var time = CurrentTime;
+        var length = section is { StartTime: { } oldStart, EndTime: { } oldEnd } && oldEnd - oldStart > LoopSection.MinDuration
+            ? oldEnd - oldStart
+            : LoopSection.MinDuration;
 
-            // Notify parent to save
-            await _onSaveRequired();
+        if (edge == BoundaryEdge.Start)
+        {
+            section.StartTime = time;
+            if (section.EndTime is not { } end || end - time < LoopSection.MinDuration)
+                section.EndTime = time + length;
         }
+        else
+        {
+            section.EndTime = time;
+            if (section.StartTime is not { } start || time - start < LoopSection.MinDuration)
+                section.StartTime = time - length > TimeSpan.Zero ? time - length : TimeSpan.Zero;
+        }
+
+        await SaveChangesAsync();
     }
 
-    private async Task SetLoopEndAsync()
+    /// <summary>
+    /// Every edit here is already applied in memory, so a failed save is reported rather than
+    /// rethrown; the next successful save writes the whole song again.
+    /// </summary>
+    private async Task SaveChangesAsync()
     {
-        if (IsLocked)
-            return;
-
-        if (LoopingManager.SelectedLoopSections.Count == 1)
+        try
         {
-            LoopingManager.SelectedLoopSections[0].EndTime = CurrentTime;
-
-            // Notify parent to save
-            await _onSaveRequired();
+            await _saveSong();
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError("Failed to save your loop section changes.", ex);
         }
     }
 
@@ -560,26 +575,19 @@ public class MediaControlsViewModel : ViewModelBase
                 _player.Pause();
                 await _audioPlaybackService.PlayMetronomeTicksAsync(
                     LoopingManager.NumLoopIntroTicks, 700,
-                    onTickFired: (i, total) => Dispatcher.UIThread.Post(() =>
+                    onTickFired: (i, total) =>
                     {
-                        // The post may land after cancellation, which would leave the glow running
-                        if (token.IsCancellationRequested)
-                            return;
-
                         IsLastTickFired = i == total - 1;
                         TickFiredCount++;
-                    }),
+                    },
                     cancellationToken: token);
 
                 // Cancellation can land while the final delay's continuation is queued
                 token.ThrowIfCancellationRequested();
 
                 // Downbeat flash — fires exactly when video resumes
-                Dispatcher.UIThread.Post(() =>
-                {
-                    IsLastTickFired = true;
-                    TickFiredCount++;
-                });
+                IsLastTickFired = true;
+                TickFiredCount++;
                 _player.Play();
             }
         }
@@ -589,7 +597,8 @@ public class MediaControlsViewModel : ViewModelBase
         }
         finally
         {
-            Interlocked.CompareExchange(ref _loopRestartCts, null, cts);
+            if (_loopRestartCts == cts)
+                _loopRestartCts = null;
             cts.Dispose();
         }
     }
@@ -601,10 +610,11 @@ public class MediaControlsViewModel : ViewModelBase
     /// <returns>True if a restart was in progress, so the caller can treat it as handled.</returns>
     private bool CancelLoopRestart()
     {
-        var cts = Interlocked.Exchange(ref _loopRestartCts, null);
+        var cts = _loopRestartCts;
         if (cts == null)
             return false;
 
+        _loopRestartCts = null;
         cts.Cancel();
         return true;
     }
@@ -620,7 +630,7 @@ public class MediaControlsViewModel : ViewModelBase
 
         LoopingManager.Items.Add(newSection);
         SetSelectedLoopSection(newSection);
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 
     private void BeginRenameLoopSection(LoopSection section)
@@ -652,16 +662,8 @@ public class MediaControlsViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(newName) || newName == section.Name)
             return;
 
-        try
-        {
-            section.Name = newName;
-            await _onSaveRequired();
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowError($"Failed to rename loop section: {ex.Message}");
-            _loggingService.Error("Failed to save loop section name", ex);
-        }
+        section.Name = newName;
+        await SaveChangesAsync();
     }
 
     public void CancelRename(LoopSection section)
@@ -678,19 +680,11 @@ public class MediaControlsViewModel : ViewModelBase
             CancelCommand = ReactiveCommand.Create(_modalService.CloseModal),
             ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
                 {
-                    try
-                    {
-                        RemoveSectionFromCurrentParent(section);
-                        LoopingManager.SelectedLoopSections.Remove(section);
+                    RemoveSectionFromCurrentParent(section);
+                    LoopingManager.SelectedLoopSections.Remove(section);
 
-                        await _onSaveRequired();
-                        _modalService.CloseModal();
-                    }
-                    catch (Exception ex)
-                    {
-                        _notificationService.ShowError($"Failed to delete: {ex.Message}");
-                        _loggingService.Error("Failed to delete loop section", ex);
-                    }
+                    await SaveChangesAsync();
+                    _modalService.CloseModal();
                 })
         };
 
@@ -707,8 +701,6 @@ public class MediaControlsViewModel : ViewModelBase
         LoopingManager.Items.Remove(section);
     }
 
-    private const double _minLoopDurationSeconds = 0.5;
-
     public async Task AdjustActiveLoopStartTime(double delta)
     {
         if (IsLocked)
@@ -718,7 +710,7 @@ public class MediaControlsViewModel : ViewModelBase
             section => section.StartTime,
             (section, time) => section.StartTime = time,
             (section, clampedTime) => section.EndTime.HasValue
-                ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds - _minLoopDurationSeconds)
+                ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds - LoopSection.MinDuration.TotalSeconds)
                 : clampedTime);
         TryRequestActiveBoundaryAudioPreview(BoundaryEdge.Start);
     }
@@ -732,7 +724,7 @@ public class MediaControlsViewModel : ViewModelBase
             section => section.EndTime,
             (section, time) => section.EndTime = time,
             (section, clampedTime) => section.StartTime.HasValue
-                ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds + _minLoopDurationSeconds)
+                ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds + LoopSection.MinDuration.TotalSeconds)
                 : clampedTime);
         TryRequestActiveBoundaryAudioPreview(BoundaryEdge.End);
     }
@@ -753,7 +745,7 @@ public class MediaControlsViewModel : ViewModelBase
 
     public async Task SaveLoopSectionTimeAsync()
     {
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 
     public enum DropKind { Before, After, IntoTop, IntoBottom }
@@ -852,7 +844,7 @@ public class MediaControlsViewModel : ViewModelBase
         else if (destParentSections != null && source is LoopSection ls)
             destParentSections.Insert(Math.Clamp(destIndex, 0, destParentSections.Count), ls);
 
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 
     // Locates an item's parent collection (either Items or a group's Sections) and its index.
@@ -901,7 +893,7 @@ public class MediaControlsViewModel : ViewModelBase
         if (clampedTimeSeconds != currentTime.Value.TotalSeconds)
         {
             timeSetter(loopSection, TimeSpan.FromSeconds(clampedTimeSeconds));
-            await _onSaveRequired();
+            await SaveChangesAsync();
         }
     }
 
@@ -933,7 +925,7 @@ public class MediaControlsViewModel : ViewModelBase
                 linked.IsLocked = newValue;
         }
 
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 
     private void OpenLinkModal()
@@ -967,7 +959,7 @@ public class MediaControlsViewModel : ViewModelBase
                     : (modalVm.SelectedMedia, currentMedia);
 
                 _mediaLinkService.Link(primary, secondary);
-                await _onSaveRequired();
+                await SaveChangesAsync();
                 _modalService.CloseModal();
             },
             modalVm.WhenAnyValue(x => x.CanConfirmLink));
@@ -975,7 +967,7 @@ public class MediaControlsViewModel : ViewModelBase
         modalVm.UnlinkCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             _mediaLinkService.Unlink(currentMedia, currentSong);
-            await _onSaveRequired();
+            await SaveChangesAsync();
             _modalService.CloseModal();
         });
 
@@ -990,8 +982,7 @@ public class MediaControlsViewModel : ViewModelBase
 
     public void AdjustPlaybackRate(double delta)
     {
-        // Minimum 0.1, maximum 2.0
-        _player.SetPlaybackRate(Math.Min(Math.Max(0.1, PlaybackRate + delta), 2.0));
+        _player.SetPlaybackRate(Math.Clamp(PlaybackRate + delta, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate));
     }
 
     public void AdjustVolume(double delta)
@@ -1008,7 +999,7 @@ public class MediaControlsViewModel : ViewModelBase
         }
         else
         {
-            var target = _previousVolume > 0 ? _previousVolume : YouTubeVideoPlayerViewModel._defaultVolume;
+            var target = _previousVolume > 0 ? _previousVolume : PlaybackDefaults.Volume;
             Volume = target;
         }
     }
@@ -1026,7 +1017,7 @@ public class MediaControlsViewModel : ViewModelBase
             Name = $"Group {existingGroupCount + 1}",
         };
         LoopingManager.Items.Add(group);
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 
     private async Task GroupSelectedSectionsAsync()
@@ -1079,7 +1070,7 @@ public class MediaControlsViewModel : ViewModelBase
         insertIdx = Math.Clamp(insertIdx, 0, LoopingManager.Items.Count);
         LoopingManager.Items.Insert(insertIdx, newGroup);
 
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 
     private async Task UngroupAsync(LoopSectionGroup group)
@@ -1102,7 +1093,7 @@ public class MediaControlsViewModel : ViewModelBase
         for (int i = 0; i < sections.Count; i++)
             LoopingManager.Items.Insert(idx + i, sections[i]);
 
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 
     private void TryDeleteGroup(LoopSectionGroup group)
@@ -1152,27 +1143,17 @@ public class MediaControlsViewModel : ViewModelBase
 
     private async Task DeleteGroupAsync(LoopSectionGroup group, bool deleteSections)
     {
-        try
+        if (!deleteSections)
         {
-            if (deleteSections)
-            {
-                foreach (var s in group.Sections.ToList())
-                    LoopingManager.SelectedLoopSections.Remove(s);
-                LoopingManager.Items.Remove(group);
-            }
-            else
-            {
-                await UngroupAsync(group);
-                return; // UngroupAsync already saves
-            }
+            await UngroupAsync(group); // UngroupAsync already saves
+            return;
+        }
 
-            await _onSaveRequired();
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowError($"Failed to delete group: {ex.Message}");
-            _loggingService.Error("Failed to delete group", ex);
-        }
+        foreach (var s in group.Sections.ToList())
+            LoopingManager.SelectedLoopSections.Remove(s);
+        LoopingManager.Items.Remove(group);
+
+        await SaveChangesAsync();
     }
 
     private void BeginRenameGroup(LoopSectionGroup group)
@@ -1189,16 +1170,8 @@ public class MediaControlsViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(newName) || newName == group.Name)
             return;
 
-        try
-        {
-            group.Name = newName;
-            await _onSaveRequired();
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowError($"Failed to rename group: {ex.Message}");
-            _loggingService.Error("Failed to save group name", ex);
-        }
+        group.Name = newName;
+        await SaveChangesAsync();
     }
 
     public void CancelRenameGroup(LoopSectionGroup group)
@@ -1210,7 +1183,7 @@ public class MediaControlsViewModel : ViewModelBase
     private async Task ToggleGroupCollapsedAsync(LoopSectionGroup group)
     {
         group.IsCollapsed = !group.IsCollapsed;
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 
     private async Task RemoveSectionFromGroupAsync(LoopSection section)
@@ -1226,6 +1199,6 @@ public class MediaControlsViewModel : ViewModelBase
         // Drop the section into the top-level just after its former group.
         LoopingManager.Items.Insert(groupIdx + 1, section);
 
-        await _onSaveRequired();
+        await SaveChangesAsync();
     }
 }

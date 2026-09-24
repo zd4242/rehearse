@@ -1,26 +1,25 @@
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using Rehearse.Enums;
 using Rehearse.Models;
-using Rehearse.Models.Archived;
-using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Services;
 
+/// <summary>
+/// Persists songs to a JSON file. Failures are logged and rethrown for the calling view model to
+/// report. The one notification raised here is a warning when a backup fails, since the save itself
+/// still succeeded and no caller could otherwise surface it.
+/// </summary>
 public class JsonSongDataService : ISongDataService
 {
     private const string _appDataFolderName = "Rehearse";
     private const string _saveFileName = "songs.json";
 
-    private readonly BehaviorSubject<IReadOnlyList<Song>> _songsUpdatedSubject;
+    private readonly BehaviorSubject<IReadOnlyList<Song>> _songsUpdatedSubject = new([]);
 
     private readonly string _filePath;
-    private readonly JsonSerializerOptions _jsonOptions;
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IBackupService _backupService;
@@ -45,253 +44,106 @@ public class JsonSongDataService : ISongDataService
         Directory.CreateDirectory(appDataPath);
 
         _filePath = Path.Combine(appDataPath, _saveFileName);
-        _jsonOptions = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        };
-
         _notificationService = notificationService;
         _loggingService = loggingService;
         _backupService = backupService;
         _mediaLinkService = mediaLinkService;
-        _songsUpdatedSubject = new BehaviorSubject<IReadOnlyList<Song>>([]);
     }
 
-    public async Task<IEnumerable<Song>> LoadSongsAsync()
+    public async Task<SongLoadResult> LoadSongsAsync()
     {
+        SongLoadResult result;
+        bool needsSave;
+
         try
         {
-            if (File.Exists(_filePath))
-            {
-                var (version, needsMigration) = await LoadAndMigrateSongsFromFile();
+            (result, needsSave) = await LoadFromDataFileAsync();
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Error loading songs from {_filePath}", ex);
+            result = await RestoreFromBackupAsync();
+            needsSave = true;
+        }
 
-                var hadEmptyMediaIds = AssignMissingMediaIds(_cachedSongs);
+        lock (_songCacheLock)
+        {
+            _cachedSongs = [.. result.Songs];
+        }
 
-                if (needsMigration || hadEmptyMediaIds)
-                {
-                    await SaveToFileAsync();
-                    _notificationService.ShowInformation($"Migrated {_cachedSongs.Count} songs to new version {version} format.");
-                }
+        _mediaLinkService.WireLinkedPairs(result.Songs);
+        NotifySongsUpdated();
 
-                await _backupService.CreateBackupAsync(_cachedSongs);
-            }
+        // The songs are usable either way, so a failed write here is left for the next save to report.
+        try
+        {
+            if (needsSave)
+                await WriteAndBackUpAsync();
             else
-            {
-                _cachedSongs = [];
-            }
-
-            _mediaLinkService.WireLinkedPairs(_cachedSongs);
-            NotifySongsUpdated();
-            _notificationService.ShowInformation($"Loaded {_cachedSongs.Count} songs.");
-            return _cachedSongs;
+                await BackUpIfDueAsync();
         }
         catch (Exception ex)
         {
-            _loggingService.Error($"Error loading songs: {ex.Message}", ex);
-            return await AttemptRestoreFromBackup();
+            _loggingService.Error("Failed to write song data after loading", ex);
         }
+
+        return result;
     }
 
-    private async Task<(SongVersion version, bool needsMigration)> LoadAndMigrateSongsFromFile()
+    private async Task<(SongLoadResult Result, bool NeedsSave)> LoadFromDataFileAsync()
     {
-        await using var stream = File.OpenRead(_filePath);
-        using var doc = await JsonDocument.ParseAsync(stream);
+        if (!File.Exists(_filePath))
+            return (new SongLoadResult([], MigratedFrom: null, RestoredFromBackup: false), false);
 
-        var version = DetermineVersion(doc);
-
-        stream.Position = 0;
-
-        switch (version)
+        SongDataReader.Result readResult;
+        await using (var stream = File.OpenRead(_filePath))
         {
-            case SongVersion.V1:
-                _cachedSongs = await LoadV1Format(stream, doc);
-                return (SongVersion.V3, true);
-
-            case SongVersion.V2:
-                _cachedSongs = await LoadV2FormatWithV3Migration(stream);
-                return (SongVersion.V3, true);
-
-            case SongVersion.V3:
-                var data = await JsonSerializer.DeserializeAsync<SongData>(stream, _jsonOptions);
-                _cachedSongs = data?.Songs ?? [];
-                return (version, false);
-
-            default:
-                throw new NotSupportedException($"Unsupported data format version: {version}");
+            readResult = await SongDataReader.ReadAsync(stream);
         }
+
+        if (readResult.WasMigrated)
+            PreserveCopyOfDataFile($"v{(int)readResult.SourceVersion}");
+
+        var result = new SongLoadResult(
+            readResult.Songs,
+            readResult.WasMigrated ? readResult.SourceVersion : null,
+            RestoredFromBackup: false);
+
+        return (result, readResult.NeedsSave);
     }
 
-    // V2 stored loop sections as `LoopSections: [...]` on each VideoMediaBase. V3 stores them as
-    // `Items: [...]` of polymorphic ILoopItem. We rewrite the JSON tree before deserialization
-    // so the polymorphic deserializer sees `Items` with a `$type` discriminator on each section.
-    private async Task<List<Song>> LoadV2FormatWithV3Migration(Stream stream)
+    private async Task<SongLoadResult> RestoreFromBackupAsync()
     {
-        var node = await JsonNode.ParseAsync(stream);
-        if (node is null)
-            return [];
+        // Keep the unreadable file: the next save would otherwise overwrite whatever is left in it.
+        if (File.Exists(_filePath))
+            PreserveCopyOfDataFile($"unreadable-{DateTime.Now:yyyyMMdd_HHmmss}");
 
-        RewriteV2LoopSectionsToV3Items(node);
+        var restoredSongs = await _backupService.RestoreLatestBackupAsync()
+                            ?? throw new InvalidOperationException("Failed to load songs and no backup is available to restore from.");
 
-        var migratedJson = node.ToJsonString();
-        var data = JsonSerializer.Deserialize<SongData>(migratedJson, _jsonOptions);
-        return data?.Songs ?? [];
+        return new SongLoadResult(restoredSongs, MigratedFrom: null, RestoredFromBackup: true);
     }
 
-    private static void RewriteV2LoopSectionsToV3Items(JsonNode root)
+    private void PreserveCopyOfDataFile(string suffix)
     {
-        // Recursively find any "LoopSections" array and convert it to an "Items" array of
-        // discriminated sections. Case-insensitive lookup because _jsonOptions is too.
-        foreach (var match in FindPropertiesNamed(root, "LoopSections").ToList())
-        {
-            var (parent, value) = match;
-            if (value is not JsonArray legacy)
-                continue;
-
-            var items = new JsonArray();
-            foreach (var entry in legacy.ToList())
-            {
-                if (entry is null) continue;
-                entry.Parent?.AsArray().Remove(entry);
-                if (entry is JsonObject obj && !obj.ContainsKey("$type"))
-                {
-                    // Polymorphic discriminator must be first per STJ requirement.
-                    var rebuilt = new JsonObject { ["$type"] = "section" };
-                    foreach (var kvp in obj.ToList())
-                    {
-                        var v = kvp.Value;
-                        obj.Remove(kvp.Key);
-                        rebuilt[kvp.Key] = v;
-                    }
-                    items.Add(rebuilt);
-                }
-                else
-                {
-                    items.Add(entry);
-                }
-            }
-
-            parent.Remove("LoopSections");
-            parent["Items"] = items;
-        }
+        var copyPath = Path.ChangeExtension(_filePath, $"{suffix}.bak");
+        File.Copy(_filePath, copyPath, overwrite: true);
+        _loggingService.Information($"Preserved a copy of {_saveFileName} at {copyPath}");
     }
 
-    private static IEnumerable<(JsonObject Parent, JsonNode? Value)> FindPropertiesNamed(JsonNode node, string name)
+    public async Task SaveSongAsync(Song song)
     {
-        if (node is JsonObject obj)
+        lock (_songCacheLock)
         {
-            foreach (var kvp in obj.ToList())
-            {
-                if (string.Equals(kvp.Key, name, StringComparison.OrdinalIgnoreCase))
-                    yield return (obj, kvp.Value);
-
-                if (kvp.Value is not null)
-                    foreach (var inner in FindPropertiesNamed(kvp.Value, name))
-                        yield return inner;
-            }
-        }
-        else if (node is JsonArray arr)
-        {
-            foreach (var child in arr)
-            {
-                if (child is not null)
-                    foreach (var inner in FindPropertiesNamed(child, name))
-                        yield return inner;
-            }
-        }
-    }
-
-
-    private static SongVersion DetermineVersion(JsonDocument doc)
-    {
-        if (doc.RootElement.ValueKind == JsonValueKind.Object
-            && doc.RootElement.TryGetProperty(nameof(SongData.Version), out var versionProp)
-            && versionProp.TryGetInt32(out var versionInt)
-            && Enum.IsDefined(typeof(SongVersion), versionInt))
-        {
-            return (SongVersion)versionInt;
+            var index = _cachedSongs.FindIndex(s => s.Id == song.Id);
+            if (index >= 0)
+                _cachedSongs[index] = song;
+            else
+                _cachedSongs.Add(song);
         }
 
-        return SongVersion.V1; // original unversioned format
-    }
-
-    private async Task<List<Song>> LoadV1Format(Stream stream, JsonDocument doc)
-    {
-        List<OldV1Song> oldSongs;
-
-        if (doc.RootElement.ValueKind == JsonValueKind.Array)
-        {
-            oldSongs = await JsonSerializer.DeserializeAsync<List<OldV1Song>>(stream, _jsonOptions) ?? [];
-        }
-        else
-        {
-            var oldData = await JsonSerializer.DeserializeAsync<OldV1SongData>(stream, _jsonOptions);
-            oldSongs = oldData?.Songs ?? [];
-        }
-
-        return MigrateFromV1ToV2(oldSongs);
-    }
-
-    private async Task<IEnumerable<Song>> AttemptRestoreFromBackup()
-    {
-        try
-        {
-            var backups = await _backupService.GetAvailableBackupsAsync();
-            if (backups.Count == 0)
-            {
-                throw new InvalidOperationException("No backups available for restore");
-            }
-
-            var mostRecentBackup = backups.OrderByDescending(x => x.Value).First();
-            var restoredSongs = await _backupService.RestoreFromBackupAsync(mostRecentBackup.Key);
-
-            if (restoredSongs != null)
-            {
-                _cachedSongs = [.. restoredSongs];
-                NotifySongsUpdated();
-                _notificationService.ShowWarning($"Restored {_cachedSongs.Count} songs from backup.");
-                return _cachedSongs;
-            }
-        }
-        catch (Exception backupEx)
-        {
-            _loggingService.Error("Failed to restore from backup", backupEx);
-        }
-
-        throw new InvalidOperationException("Failed to load songs and restore from backup");
-    }
-
-    public async Task SaveSongAsync(Song song, bool showSuccessNotification = true)
-    {
-        try
-        {
-            lock (_songCacheLock)
-            {
-                var existingSong = _cachedSongs.FirstOrDefault(s => s.Id == song.Id);
-                if (existingSong != null)
-                {
-                    var index = _cachedSongs.IndexOf(existingSong);
-                    _cachedSongs[index] = song;
-                }
-                else
-                {
-                    _cachedSongs.Add(song);
-                }
-            }
-
-            NotifySongsUpdated();
-            await SaveToFileAsync();
-
-            // Create backup after successful save
-            await _backupService.CreateBackupAsync(_cachedSongs);
-
-            if (showSuccessNotification)
-                _notificationService.ShowInformation("Song saved successfully.");
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowError($"Failed to save song: {ex.Message}");
-            throw;
-        }
+        NotifySongsUpdated();
+        await WriteAndBackUpAsync();
     }
 
     public async Task DeleteSongAsync(Song song)
@@ -302,38 +154,30 @@ public class JsonSongDataService : ISongDataService
         }
 
         NotifySongsUpdated();
-        await SaveToFileAsync();
-        _notificationService.ShowInformation("Song deleted successfully.");
+        await WriteAndBackUpAsync();
     }
 
-    public Task<Song?> GetSongByIdAsync(Guid id)
-    {
-        return Task.FromResult(_cachedSongs.FirstOrDefault(s => s.Id == id));
-    }
-
-    private async Task SaveToFileAsync()
+    private async Task WriteAndBackUpAsync()
     {
         await _fileWriteLock.WaitAsync();
         try
         {
-            List<Song> songsToSave;
-            lock (_songCacheLock)
+            // Serialized up front so the file captures one consistent snapshot, rather than reading
+            // songs that may be edited while an async write is in flight.
+            var snapshot = SnapshotSongs();
+            var json = JsonSerializer.SerializeToUtf8Bytes(new SongData { Songs = snapshot }, SongDataReader.JsonOptions);
+
+            try
             {
-                songsToSave = [.. _cachedSongs];
+                await AtomicFile.WriteAsync(_filePath, stream => stream.WriteAsync(json).AsTask());
+            }
+            catch (Exception ex)
+            {
+                _loggingService.Error($"Error saving songs to {_filePath}", ex);
+                throw;
             }
 
-            var dataFile = new SongData
-            {
-                Songs = songsToSave
-            };
-
-            using var stream = File.Create(_filePath);
-            await JsonSerializer.SerializeAsync(stream, dataFile, _jsonOptions);
-        }
-        catch (Exception ex)
-        {
-            _loggingService.Error($"Error saving songs: {ex.Message}", ex);
-            throw;
+            await TryCreateBackupAsync(snapshot);
         }
         finally
         {
@@ -341,15 +185,38 @@ public class JsonSongDataService : ISongDataService
         }
     }
 
-    private static bool AssignMissingMediaIds(IEnumerable<Song> songs)
+    private async Task BackUpIfDueAsync()
     {
-        var changed = false;
-        foreach (var media in songs.SelectMany(s => s.Media).Where(m => m.Id == Guid.Empty))
+        await _fileWriteLock.WaitAsync();
+        try
         {
-            media.Id = Guid.NewGuid();
-            changed = true;
+            await TryCreateBackupAsync(SnapshotSongs());
         }
-        return changed;
+        finally
+        {
+            _fileWriteLock.Release();
+        }
+    }
+
+    private List<Song> SnapshotSongs()
+    {
+        lock (_songCacheLock)
+        {
+            return [.. _cachedSongs];
+        }
+    }
+
+    private async Task TryCreateBackupAsync(IReadOnlyList<Song> snapshot)
+    {
+        try
+        {
+            await _backupService.CreateBackupIfDueAsync(snapshot);
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error("Failed to create backup", ex);
+            _notificationService.ShowWarning("Your changes were saved, but the automatic backup failed.");
+        }
     }
 
     private void NotifySongsUpdated()
@@ -358,49 +225,5 @@ public class JsonSongDataService : ISongDataService
         {
             _songsUpdatedSubject.OnNext([.. _cachedSongs]);
         }
-    }
-
-    private static List<Song> MigrateFromV1ToV2(List<OldV1Song> oldSongs)
-    {
-        return oldSongs.Select(old => new Song
-        {
-            Id = old.Id,
-            Title = old.Title,
-            Artist = old.Artist,
-            Notes = old.Notes,
-            DateAdded = old.DateAdded,
-            LastPracticed = old.LastPracticed,
-            IsFavorite = old.IsFavorite,
-            Tags = new ObservableCollection<string>(old.Tags),
-            Media = new ObservableCollection<MediaBase>(CreateMediaFromOldV1Song(old))
-        }).ToList();
-    }
-
-    private static List<MediaBase> CreateMediaFromOldV1Song(OldV1Song oldSong)
-    {
-        var media = new List<MediaBase>();
-
-        // Create YouTube media if URL exists
-        if (!string.IsNullOrEmpty(oldSong.YouTubeUrl))
-        {
-            media.Add(new YouTubeVideoMedia
-            {
-                Id = Guid.NewGuid(),
-                YouTubeUrl = oldSong.YouTubeUrl,
-                Items = new ObservableCollection<ILoopItem>(oldSong.LoopSections.Cast<ILoopItem>())
-            });
-        }
-
-        // Create Tablature media if images exist
-        if (oldSong.ImageIds.Any())
-        {
-            media.Add(new TablatureMedia
-            {
-                Id = Guid.NewGuid(),
-                ImageIds = new ObservableCollection<Guid>(oldSong.ImageIds)
-            });
-        }
-
-        return media;
     }
 }

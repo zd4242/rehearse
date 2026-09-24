@@ -24,17 +24,10 @@ public class NotificationOverlayViewModel : ViewModelBase
                 var vm = new NotificationViewModel(notification);
                 _notifications.Add(vm);
 
-                // Remove the notification after its duration
-                Observable.Timer(notification.Duration)
-                    .ObserveOn(RxApp.MainThreadScheduler)  // Ensure we're on the UI thread when removing
-                    .Subscribe(_ =>
-                    {
-                        if (_notifications.Contains(vm))
-                        {
-                            _notifications.Remove(vm);
-                        }
-                    })
-                    .DisposeWith(Disposables);
+                // Remove the notification after its duration. The timer completes on its own, so it
+                // is not tracked in Disposables, which would otherwise grow with every notification.
+                Observable.Timer(notification.Duration, RxApp.MainThreadScheduler)
+                    .Subscribe(_ => _notifications.Remove(vm));
             })
             .DisposeWith(Disposables);
     }

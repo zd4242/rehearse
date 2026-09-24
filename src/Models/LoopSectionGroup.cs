@@ -15,6 +15,8 @@ public class LoopSectionGroup : ReactiveObject, ILoopItem, IInlineRenamable
     [Reactive] public bool IsCollapsed { get; set; }
     [Reactive] public ObservableCollection<LoopSection> Sections { get; set; } = [];
 
+    // Derived from the group's position by LoopingManager, so it is never persisted.
+    [JsonIgnore]
     public Color BaseColor { get; set; }
 
     [Reactive]
@@ -45,4 +47,16 @@ public class LoopSectionGroup : ReactiveObject, ILoopItem, IInlineRenamable
     [Reactive]
     [JsonIgnore]
     public bool? SelectionState { get; set; } = false;
+
+    /// <summary>
+    /// Copies the persisted state, including independent copies of every section, under a new id.
+    /// </summary>
+    public LoopSectionGroup Clone() => new()
+    {
+        Name = Name,
+        IsCollapsed = IsCollapsed,
+        Sections = new ObservableCollection<LoopSection>(Sections.Select(s => s.Clone()))
+    };
+
+    ILoopItem ILoopItem.Clone() => Clone();
 }

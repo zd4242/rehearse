@@ -9,7 +9,7 @@ public class JavascriptBridge(YoutubePlayerController controller, ILoggingServic
 
     public void notifyState(int state)
     {
-        controller?.HandleStateChange(state);
+        controller.HandleStateChange(state);
     }
 
     public void notifyTime(double time, double duration)

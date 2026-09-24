@@ -121,9 +121,9 @@ public class VideoTimelineControl : Control
     public event EventHandler? MarkerDragCompleted;
 
     // --- Layout constants ---
-    private const double _trackHeight = 16.9;
+    private const double _trackHeight = 14.0;
     private const double _playheadWidth = 4;
-    private const double _markerOverhang = 11.9;
+    private const double _markerOverhang = 10.0;
     private const double _markerWidth = 3.1;
     private const double _trackPadX = 13.8; // Horizontal inset: track stays visually padded; glow fills the full control width
 

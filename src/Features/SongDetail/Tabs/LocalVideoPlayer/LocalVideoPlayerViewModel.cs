@@ -2,6 +2,7 @@ using System.IO;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using Avalonia.Threading;
 using LibVLCSharp.Shared;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -16,6 +17,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 {
     private readonly IVlcInitializationService _vlcInitializationService;
     private readonly IVideoStorageService _videoStorageService;
+    private readonly ILoggingService _loggingService;
     private LibVLC? _libVlc;
 
     private bool _isDisposed;
@@ -24,16 +26,24 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     [ObservableAsProperty] public bool CanShowPlayer { get; }
 
+    /// <summary>
+    /// Completes once VLC has stopped and released the video file. Disposal hands the player off
+    /// to a background thread, so await this before touching the file.
+    /// </summary>
+    public Task PlayerReleased { get; private set; } = Task.CompletedTask;
+
     public LocalVideoPlayerViewModel(
         ISongDataService songDataService,
         ISettingsService settingsService,
         IVlcInitializationService vlcInitializationService,
         IVideoStorageService videoStorageService,
+        ILoggingService loggingService,
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, settingsService, mediaControlsFactory)
     {
         _vlcInitializationService = vlcInitializationService;
         _videoStorageService = videoStorageService;
+        _loggingService = loggingService;
 
         this.WhenAnyValue(x => x.Media, x => x.MediaPlayer)
             .Where(tuple => tuple.Item1 != null && tuple.Item2 != null)
@@ -70,10 +80,11 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             _libVlc = libVlc;
             MediaPlayer = player;
 
-            SetupVlcEvents();
+            SetupVlcEvents(player);
         }
         catch (Exception ex)
         {
+            _loggingService.Error("Failed to initialize the VLC media player", ex);
             if (!_isDisposed)
             {
                 InternalStatusText = $"VLC Error: {ex.Message}";
@@ -81,27 +92,28 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         }
     }
 
-    private void SetupVlcEvents()
+    /// <summary>
+    /// LibVLC raises these on its own event thread, where calling back into the player can deadlock,
+    /// so each one is applied on the UI thread before anything downstream reacts to it.
+    /// </summary>
+    private void SetupVlcEvents(MediaPlayer player)
     {
-        if (MediaPlayer == null)
-            return;
+        player.TimeChanged += (_, e) =>
+            Dispatcher.UIThread.Post(() => InternalCurrentTime = TimeSpan.FromMilliseconds(e.Time));
 
-        MediaPlayer.TimeChanged += (_, e) =>
-            InternalCurrentTime = TimeSpan.FromMilliseconds(e.Time);
+        player.LengthChanged += (_, e) =>
+            Dispatcher.UIThread.Post(() => InternalDuration = TimeSpan.FromMilliseconds(e.Length));
 
-        MediaPlayer.LengthChanged += (_, e) =>
-            InternalDuration = TimeSpan.FromMilliseconds(e.Length);
+        player.Playing += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(true, "Playing"));
+        player.Paused += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Paused"));
+        player.Stopped += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Stopped"));
+        player.EndReached += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Ended"));
 
-        MediaPlayer.Playing += (_, _) => UpdateState(true, "Playing");
-        MediaPlayer.Paused += (_, _) => UpdateState(false, "Paused");
-        MediaPlayer.Stopped += (_, _) => UpdateState(false, "Stopped");
-        MediaPlayer.EndReached += (_, _) => UpdateState(false, "Ended");
-
-        MediaPlayer.EncounteredError += (_, _) =>
+        player.EncounteredError += (_, _) => Dispatcher.UIThread.Post(() =>
         {
             InternalStatusText = "Error loading file";
             InternalIsReady = false;
-        };
+        });
     }
 
     private void UpdateState(bool playing, string status)
@@ -123,24 +135,27 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             return;
         }
 
-        using var vlcMedia = new Media(_libVlc, videoPath);
-        MediaPlayer.Media = vlcMedia;
-
-        InternalIsReady = true;
-        InternalStatusText = "Ready";
-
-        // Initial volume sync
-        MediaPlayer.Volume = (int)InternalVolume;
-
-        // Parse asynchronously so Duration is known without starting playback,
-        // making loop section markers visible on the timeline immediately.
         try
         {
+            using var vlcMedia = new Media(_libVlc, videoPath);
+            MediaPlayer.Media = vlcMedia;
+
+            InternalIsReady = true;
+            InternalStatusText = "Ready";
+
+            // Initial volume sync
+            MediaPlayer.Volume = (int)InternalVolume;
+
+            // Parse asynchronously so Duration is known without starting playback,
+            // making loop section markers visible on the timeline immediately.
             await vlcMedia.Parse(MediaParseOptions.ParseLocal);
             if (vlcMedia.Duration >= 0)
                 InternalDuration = TimeSpan.FromMilliseconds(vlcMedia.Duration);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Failed to load local video {videoPath}", ex);
+        }
     }
 
     // --- IMediaPlayerAdapter Methods ---
@@ -165,13 +180,13 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     public override void SetVolume(double volume)
     {
-        if (MediaPlayer == null)
-            return;
-
         var clampedVolume = Math.Clamp(volume, 0, 100);
 
-        base.SetVolume(clampedVolume); // Update base property
-        MediaPlayer.Volume = (int)clampedVolume;
+        // Recorded even before the player exists; InitializeMedia applies it once media loads.
+        base.SetVolume(clampedVolume);
+
+        if (MediaPlayer != null)
+            MediaPlayer.Volume = (int)clampedVolume;
     }
 
     protected override void Dispose(bool disposing)
@@ -188,7 +203,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             {
                 // Stop and dispose on a background thread — VLC's Stop() can block
                 // for hundreds of milliseconds while flushing decoder threads.
-                _ = Task.Run(() =>
+                PlayerReleased = Task.Run(() =>
                 {
                     try
                     {
@@ -199,7 +214,10 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
                         playerToDispose.Media = null;
                         playerToDispose.Dispose();
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        _loggingService.Error("Failed to release the VLC media player", ex);
+                    }
                 });
             }
 

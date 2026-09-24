@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text.Json;
-using Rehearse.Enums;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 
@@ -8,141 +7,110 @@ namespace Rehearse.Services;
 
 public class BackupService : IBackupService
 {
-    private readonly string _backupDirectory;
-    private readonly JsonSerializerOptions _jsonOptions;
-    private readonly ILoggingService _loggingService;
+    private const string _appDataFolderName = "Rehearse";
     private const string _backupFolderName = "Backups";
     private const string _backupFilePrefix = "songs_backup_";
     private const string _backupFileExtension = ".json";
+    private const int _backupsToKeep = 10;
 
-    public BackupService(ILoggingService loggingService)
+    private readonly string _defaultBackupDirectory;
+    private readonly JsonSerializerOptions _jsonOptions;
+    private readonly ILoggingService _loggingService;
+    private readonly ISettingsService _settingsService;
+
+    public BackupService(ILoggingService loggingService, ISettingsService settingsService)
     {
         _loggingService = loggingService;
-        _jsonOptions = new JsonSerializerOptions
+        _settingsService = settingsService;
+        _jsonOptions = new JsonSerializerOptions(SongDataReader.JsonOptions)
         {
-            PropertyNameCaseInsensitive = true,
             WriteIndented = true
         };
 
-        // Create backup directory within app data folder
-        var appDataPath = Path.Combine(
+        _defaultBackupDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "Rehearse"
-        );
-        _backupDirectory = Path.Combine(appDataPath, _backupFolderName);
-        Directory.CreateDirectory(_backupDirectory);
+            _appDataFolderName,
+            _backupFolderName);
     }
 
-    public async Task CreateBackupAsync(IEnumerable<Song> songs)
+    private string BackupDirectory
     {
-        try
+        get
         {
-            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            var backupFileName = $"{_backupFilePrefix}{timestamp}{_backupFileExtension}";
-            var backupPath = Path.Combine(_backupDirectory, backupFileName);
-
-            var data = new SongData { Songs = [.. songs] };
-            using var stream = File.Create(backupPath);
-            await JsonSerializer.SerializeAsync(stream, data, _jsonOptions);
-
-            _loggingService.Information($"Created backup: {backupFileName}");
-            
-            // Clean up old backups
-            await DeleteOldBackupsAsync();
-        }
-        catch (Exception ex)
-        {
-            _loggingService.Error("Failed to create backup", ex);
-            throw;
+            var customPath = _settingsService.Current.CustomBackupPath;
+            return string.IsNullOrWhiteSpace(customPath) ? _defaultBackupDirectory : customPath;
         }
     }
 
-    public async Task<IEnumerable<Song>?> RestoreFromBackupAsync(string backupFileName)
+    public async Task CreateBackupIfDueAsync(IReadOnlyList<Song> songs)
     {
-        try
+        var settings = _settingsService.Current;
+        if (!settings.AutoBackupEnabled)
+            return;
+
+        var newest = GetBackupFilesNewestFirst().FirstOrDefault();
+        var interval = TimeSpan.FromDays(Math.Max(0, settings.AutoBackupIntervalDays));
+        if (newest != null && DateTime.Now - newest.LastWriteTime < interval)
+            return;
+
+        await CreateBackupAsync(songs);
+    }
+
+    private async Task CreateBackupAsync(IReadOnlyList<Song> songs)
+    {
+        var directory = BackupDirectory;
+        Directory.CreateDirectory(directory);
+
+        var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff");
+        var backupPath = Path.Combine(directory, $"{_backupFilePrefix}{timestamp}{_backupFileExtension}");
+
+        var data = new SongData { Songs = [.. songs] };
+        await AtomicFile.WriteAsync(backupPath, stream => JsonSerializer.SerializeAsync(stream, data, _jsonOptions));
+        _loggingService.Information($"Created backup: {backupPath}");
+
+        DeleteOldBackups();
+    }
+
+    public async Task<List<Song>?> RestoreLatestBackupAsync()
+    {
+        var latest = GetBackupFilesNewestFirst().FirstOrDefault();
+        if (latest == null)
+            return null;
+
+        await using var stream = latest.OpenRead();
+        var result = await SongDataReader.ReadAsync(stream);
+
+        _loggingService.Information($"Restored from backup: {latest.FullName}");
+        return result.Songs;
+    }
+
+    // Ordered by write time rather than creation time: Windows file system tunneling can hand a
+    // recreated file the creation time of one deleted moments earlier.
+    private List<FileInfo> GetBackupFilesNewestFirst()
+    {
+        var directory = new DirectoryInfo(BackupDirectory);
+        if (!directory.Exists)
+            return [];
+
+        return directory
+            .EnumerateFiles($"{_backupFilePrefix}*{_backupFileExtension}")
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .ToList();
+    }
+
+    private void DeleteOldBackups()
+    {
+        foreach (var stale in GetBackupFilesNewestFirst().Skip(_backupsToKeep))
         {
-            var backupPath = Path.Combine(_backupDirectory, backupFileName);
-            
-            if (!File.Exists(backupPath))
+            try
             {
-                _loggingService.Error($"Backup file not found: {backupFileName}");
-                return null;
+                stale.Delete();
+                _loggingService.Information($"Deleted old backup: {stale.Name}");
             }
-
-            await using var stream = File.OpenRead(backupPath);
-            using var doc = await JsonDocument.ParseAsync(stream);
-            stream.Position = 0;
-
-            IEnumerable<Song>? songs = DetermineVersion(doc) switch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                SongVersion.V2 => (await JsonSerializer.DeserializeAsync<SongData>(stream, _jsonOptions))?.Songs,
-                _              => await JsonSerializer.DeserializeAsync<IEnumerable<Song>>(stream, _jsonOptions)
-            };
-
-            _loggingService.Information($"Restored from backup: {backupFileName}");
-            return songs;
-        }
-        catch (Exception ex)
-        {
-            _loggingService.Error($"Failed to restore from backup: {backupFileName}", ex);
-            throw;
-        }
-    }
-
-    public Task<Dictionary<string, DateTime>> GetAvailableBackupsAsync()
-    {
-        var backups = new Dictionary<string, DateTime>();
-        
-        try
-        {
-            var backupFiles = Directory.GetFiles(_backupDirectory, $"{_backupFilePrefix}*{_backupFileExtension}");
-            
-            foreach (var file in backupFiles)
-            {
-                var fileInfo = new FileInfo(file);
-                backups.Add(fileInfo.Name, fileInfo.CreationTime);
+                _loggingService.Warning($"Failed to delete old backup {stale.Name}: {ex.Message}");
             }
-        }
-        catch (Exception ex)
-        {
-            _loggingService.Error("Failed to get available backups", ex);
-            throw;
-        }
-
-        return Task.FromResult(backups);
-    }
-
-    private static SongVersion DetermineVersion(JsonDocument doc)
-    {
-        if (doc.RootElement.ValueKind == JsonValueKind.Object
-            && doc.RootElement.TryGetProperty(nameof(SongData.Version), out var versionProp)
-            && versionProp.TryGetInt32(out var versionInt)
-            && Enum.IsDefined(typeof(SongVersion), versionInt))
-        {
-            return (SongVersion)versionInt;
-        }
-
-        return SongVersion.V1;
-    }
-
-    public async Task DeleteOldBackupsAsync(int keepCount = 10)
-    {
-        try
-        {
-            var backups = await GetAvailableBackupsAsync();
-            var orderedBackups = backups.OrderByDescending(x => x.Value).Skip(keepCount);
-
-            foreach (var backup in orderedBackups)
-            {
-                var filePath = Path.Combine(_backupDirectory, backup.Key);
-                File.Delete(filePath);
-                _loggingService.Information($"Deleted old backup: {backup.Key}");
-            }
-        }
-        catch (Exception ex)
-        {
-            _loggingService.Error("Failed to delete old backups", ex);
-            throw;
         }
     }
 }

@@ -4,8 +4,14 @@ namespace Rehearse.Services.Contracts;
 
 public interface IBackupService
 {
-    Task CreateBackupAsync(IEnumerable<Song> songs);
-    Task<IEnumerable<Song>?> RestoreFromBackupAsync(string backupFileName);
-    Task<Dictionary<string, DateTime>> GetAvailableBackupsAsync();
-    Task DeleteOldBackupsAsync(int keepCount = 5);
+    /// <summary>
+    /// Writes a backup if automatic backups are enabled and the newest existing backup is older
+    /// than the configured interval.
+    /// </summary>
+    Task CreateBackupIfDueAsync(IReadOnlyList<Song> songs);
+
+    /// <summary>
+    /// Loads the most recent backup, migrating it to the current format. Returns null when no backup exists.
+    /// </summary>
+    Task<List<Song>?> RestoreLatestBackupAsync();
 }

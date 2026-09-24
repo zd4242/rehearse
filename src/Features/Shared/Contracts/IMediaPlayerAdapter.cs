@@ -1,5 +1,9 @@
 namespace Rehearse.Features.Shared.Contracts;
 
+/// <summary>
+/// A player as seen by the media controls. Implementations marshal native player callbacks so
+/// that every observable here emits on the UI thread.
+/// </summary>
 public interface IMediaPlayerAdapter
 {
     IObservable<TimeSpan> CurrentTime { get; }
@@ -10,8 +14,6 @@ public interface IMediaPlayerAdapter
     IObservable<string> PlaybackStatusText { get; }  // e.g. "Buffering", "Playing", "0.5x"
     IObservable<bool> CanControlPlayer { get; } 
     IObservable<double> Volume { get; } 
-    
-    // IObservable<VideoPlayerDisplayState> CurrentState { get; }
 
     void Play();
     void Pause();

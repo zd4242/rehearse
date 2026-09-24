@@ -38,6 +38,12 @@ public class NotificationService : INotificationService
     public void ShowError(string message, TimeSpan? duration = null)
         => Show(message, NotificationSeverity.Error, duration);
 
+    public void ShowError(string message, Exception exception)
+    {
+        _loggingService.Error(message, exception);
+        Show(message, NotificationSeverity.Error);
+    }
+
     public void ShowWarning(string message, TimeSpan? duration = null)
         => Show(message, NotificationSeverity.Warning, duration);
 }

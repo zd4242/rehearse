@@ -23,5 +23,11 @@ public interface INotificationService
     void ShowInformation(string message, TimeSpan? duration = null);
     void ShowSuccess(string message, TimeSpan? duration = null);
     void ShowError(string message, TimeSpan? duration = null);
+
+    /// <summary>
+    /// Logs the exception and shows the user-facing message, for the view-model boundary where an
+    /// operation's failure is reported to the user.
+    /// </summary>
+    void ShowError(string message, Exception exception);
     void ShowWarning(string message, TimeSpan? duration = null);
 }

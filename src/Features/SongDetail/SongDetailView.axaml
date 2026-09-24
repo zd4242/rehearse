@@ -10,6 +10,9 @@
              xmlns:tabs="clr-namespace:Rehearse.Features.SongDetail.Tabs"
              xmlns:tabs1="clr-namespace:Rehearse.Features.SongDetail.Tabs"
              xmlns:behaviors="clr-namespace:Rehearse.Behaviors"
+             xmlns:enums="clr-namespace:Rehearse.Enums"
+             xmlns:mediaControls="clr-namespace:Rehearse.Features.Shared.MediaControls"
+             xmlns:sharedContracts="clr-namespace:Rehearse.Features.Shared.Contracts"
              d:DesignHeight="450"
              d:DesignWidth="800"
              x:CompileBindings="True"
@@ -51,42 +54,73 @@
             <Setter Property="Opacity" Value="0.7"/>
         </Style>
 
-        <!-- Notes Panel Animation -->
-        <Style Selector="Grid.notesPanel[Tag=true].initialized">
-            <Style.Animations>
-                <Animation Duration="0:0:0.25" FillMode="Forward">
-                    <KeyFrame Cue="0%">
-                        <Setter Property="Width" Value="0"/>
-                    </KeyFrame>
-                    <KeyFrame Cue="100%" KeySpline="0.2,0.0,0.0,1.0">
-                        <Setter Property="Width" Value="300"/>
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
+        <!-- Sidebar icon rail -->
+        <Style Selector="Button.railButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="9"/>
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style Selector="Button.railButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleHoverOverlayBrush}"/>
+        </Style>
+        <Style Selector="Button.railButton PathIcon">
+            <Setter Property="Opacity" Value="0.6"/>
+        </Style>
+        <Style Selector="Button.railButton.active /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+        </Style>
+        <Style Selector="Button.railButton.active PathIcon">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         </Style>
 
-        <Style Selector="Grid.notesPanel[Tag=false].initialized">
-            <Style.Animations>
-                <Animation Duration="0:0:0.25" FillMode="Forward">
-                    <KeyFrame Cue="0%">
-                        <Setter Property="Width" Value="300"/>
-                    </KeyFrame>
-                    <KeyFrame Cue="100%" KeySpline="0.2,0.0,0.0,1.0">
-                        <Setter Property="Width" Value="0"/>
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
+        <!-- Sidebar resize handle -->
+        <Style Selector="Thumb.paneResizer">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="SizeWestEast"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <Border Width="2"
+                                CornerRadius="1"
+                                HorizontalAlignment="Center"
+                                Background="{TemplateBinding Background}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Thumb.paneResizer:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MediumGrayBrush}"/>
         </Style>
 
-        <!-- Base styles without animation -->
-        <Style Selector="Grid.notesPanel[Tag=true]">
-            <Setter Property="Width" Value="300"/>
-            <Setter Property="Margin" Value="12,0,0,0"/>
+        <!-- Split pane: the accent border marks it as the target of pane-specific hotkeys -->
+        <Style Selector="Border.splitPane">
+            <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource MediumGrayBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="8"/>
+        </Style>
+        <Style Selector="Border.splitPane.active">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
 
-        <Style Selector="Grid.notesPanel[Tag=false]">
-            <Setter Property="Width" Value="0"/>
-            <Setter Property="Margin" Value="0"/>
+        <Style Selector="Button.paneHeaderButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6"/>
+        </Style>
+        <Style Selector="Button.paneHeaderButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleHoverOverlayBrush}"/>
+        </Style>
+        <Style Selector="Button.paneHeaderButton PathIcon">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Opacity" Value="0.7"/>
         </Style>
 
         <Style Selector="Button.danger">
@@ -100,7 +134,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid Margin="12" RowDefinitions="Auto,*">
+    <Grid Margin="12" RowDefinitions="Auto,*,Auto">
         <!-- Header Section -->
         <Border Grid.Row="0"
                 BorderBrush="{DynamicResource MediumGrayBrush}"
@@ -168,7 +202,36 @@
                                        PointerMoved="OnTabPointerMoved"
                                        DragDrop.Drop="OnTabDrop"
                                        DragDrop.DragOver="OnTabDragOver">
+                                    <Panel.ContextMenu>
+                                        <ContextMenu Opening="OnTabContextMenuOpening">
+                                            <MenuItem Header="Rename"
+                                                      Command="{Binding BeginRenameCommand}"/>
+                                            <MenuItem Header="Show Beside"
+                                                      Command="{Binding $parent[UserControl].((songDetail:SongDetailViewModel)DataContext).DockTabCommand}"
+                                                      CommandParameter="{Binding}">
+                                                <MenuItem.IsVisible>
+                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                        <Binding Path="CanDock"/>
+                                                        <Binding Path="!IsDocked"/>
+                                                    </MultiBinding>
+                                                </MenuItem.IsVisible>
+                                            </MenuItem>
+                                            <MenuItem Header="Close Split View"
+                                                      IsVisible="{Binding IsDocked}"
+                                                      Command="{Binding $parent[UserControl].((songDetail:SongDetailViewModel)DataContext).CloseSplitCommand}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Delete Tab..."
+                                                      Command="{Binding CloseCommand}"/>
+                                        </ContextMenu>
+                                    </Panel.ContextMenu>
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="4,0">
+                                        <!-- Docked indicator: this tab is showing in the split pane -->
+                                        <PathIcon Data="M3,3H21V21H3V3M5,5V19H11V5H5M13,5V19H19V5H13Z"
+                                                  Width="11"
+                                                  Height="11"
+                                                  Opacity="0.7"
+                                                  IsVisible="{Binding IsDocked}"
+                                                  ToolTip.Tip="Showing in split view"/>
                                         <Grid>
                                             <TextBlock Text="{Binding Title}"
                                                        IsVisible="{Binding !IsRenaming}"
@@ -203,8 +266,18 @@
                 </Grid>
             </ScrollViewer>
 
-            <!-- Edit Song Button-->
+            <!-- Split View Toggle -->
             <Button Grid.Column="3"
+                    Classes="railButton"
+                    Classes.active="{Binding IsSplitActive}"
+                    Command="{Binding ToggleSplitCommand}"
+                    IsVisible="{Binding HasDockableTabs}"
+                    ToolTip.Tip="Show Tablature Beside (Ctrl+\)">
+                <PathIcon Data="M3,3H21V21H3V3M5,5V19H11V5H5M13,5V19H19V5H13Z"/>
+            </Button>
+
+            <!-- Edit Song Button-->
+            <Button Grid.Column="4"
                     Command="{Binding EditSongCommand}"
                     Padding="10,10"
                     Background="Transparent"
@@ -215,24 +288,15 @@
                         Height="12"
                         Opacity="0.6"/>
             </Button>
-
-            <!-- Notes Toggle Button -->
-            <Button Grid.Column="4"
-                    Command="{Binding ToggleNotesCommand}"
-                    Background="Transparent"
-                    Padding="8,4">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="M14,10H19.5L14,4.5V10M5,3H15L21,9V19A2,2 0 0,1 19,21H5C3.89,21 3,20.1 3,19V5C3,3.89 3.89,3 5,3M5,12V14H19V12H5M5,16V18H14V16H5Z"/>
-                    <TextBlock Text="Notes" IsVisible="{Binding !IsNotesVisible}"/>
-                </StackPanel>
-            </Button>
         </Grid>
         </Border>
 
         <!-- Main Content Grid -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-             
-             <!-- Tab Content — uses the mirror collection that never receives Move events -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,4,0,0">
+
+             <!-- Tab Content — uses the mirror collection that never receives Move events.
+                  PrimaryContent only differs from ViewModel for a docked tablature tab, so video
+                  player containers are never re-templated. -->
              <ItemsControl ItemsSource="{Binding SongTabViewModelsForContent}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -242,46 +306,180 @@
 
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="tabs1:SongTabViewModel">
-                        <ContentControl Content="{Binding ViewModel}"
+                        <ContentControl Content="{Binding PrimaryContent}"
                                         IsVisible="{Binding IsSelected}"/>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- Notes Panel -->
-            <Grid Classes="notesPanel"
-                Classes.initialized="{Binding HasInitialized}"
-                Grid.Column="1"
-                Tag="{Binding IsNotesVisible}"
-                ClipToBounds="True">
-                <Border Background="{DynamicResource CardBackground}"
-                        CornerRadius="4"
-                        Padding="16">
-                    <Grid RowDefinitions="Auto,*,Auto">
-                        <!-- Header -->
-                        <TextBlock Grid.Row="0"
-                                 Text="Notes"
-                                 FontSize="16"
-                                 FontWeight="SemiBold"
-                                 Margin="0,0,0,12"/>
+            <!-- Split Pane (tablature only). Like the sidebar, a docked column beside the video. -->
+            <Grid Grid.Column="1"
+                  x:Name="SplitPaneHost"
+                  ColumnDefinitions="Auto,*"
+                  Width="{Binding SplitPaneWidth}"
+                  IsVisible="{Binding IsSplitActive}">
+                <Thumb Grid.Column="0"
+                       Classes="paneResizer"
+                       DragDelta="OnSplitPaneResizerDragDelta"
+                       DragCompleted="OnSplitPaneResizerDragCompleted"/>
 
-                        <!-- Notes TextBox -->
-                        <TextBox Grid.Row="1"
-                                 Text="{Binding Notes}"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 Height="NaN"/>
+                <Border Grid.Column="1"
+                        Classes="splitPane"
+                        Classes.active="{Binding IsSecondaryPaneActive}">
+                    <Grid RowDefinitions="Auto,*">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="4,0,0,6">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding SecondaryTab.Title, FallbackValue=''}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Button Grid.Column="1"
+                                    Classes="paneHeaderButton"
+                                    Command="{Binding CloseSplitCommand}"
+                                    ToolTip.Tip="Close Split View (Ctrl+\)">
+                                <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/>
+                            </Button>
+                        </Grid>
 
-                        <!-- Save Button -->
-                        <Button Grid.Row="2"
-                                Content="Save Changes"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                Command="{Binding SaveNotesCommand}"
-                                Margin="0,12,0,0"/>
+                        <ContentControl Grid.Row="1"
+                                        Content="{Binding SecondaryTab.ViewModel, FallbackValue={x:Null}}"/>
                     </Grid>
                 </Border>
             </Grid>
+
+            <!-- Sidebar. A docked column rather than an overlay: nothing Avalonia draws can
+                 appear above the native video surface, so the video must resize around it. -->
+            <Grid Grid.Column="2"
+                  ColumnDefinitions="Auto,*"
+                  Width="{Binding SidebarWidth}"
+                  IsVisible="{Binding IsSidebarOpen}">
+                <Thumb Grid.Column="0"
+                       Classes="paneResizer"
+                       DragDelta="OnSidebarResizerDragDelta"
+                       DragCompleted="OnSidebarResizerDragCompleted"/>
+
+                <Border Grid.Column="1"
+                        Background="{DynamicResource CardBackground}"
+                        CornerRadius="4"
+                        Padding="12">
+                    <Panel>
+                        <!-- Loop Sections: one panel per video so each keeps its own scroll and drag state -->
+                        <Panel IsVisible="{Binding IsLoopsPanelVisible}">
+                            <ItemsControl ItemsSource="{Binding VideoTabViewModels}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Grid/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="tabs1:SongTabViewModel">
+                                        <Panel IsVisible="{Binding IsActiveVideo}">
+                                            <mediaControls:LoopSectionsPanel DataContext="{Binding MediaControls}"/>
+                                        </Panel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="Open a video tab to see its loop sections."
+                                       IsVisible="{Binding ActiveVideoTab, Converter={x:Static ObjectConverters.IsNull}}"
+                                       Opacity="0.7"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                        </Panel>
+
+                        <!-- Notes -->
+                        <Grid RowDefinitions="Auto,*,Auto"
+                              IsVisible="{Binding IsNotesPanelVisible}">
+                            <TextBlock Grid.Row="0"
+                                       Text="Notes"
+                                       FontSize="16"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,12"/>
+
+                            <TextBox Grid.Row="1"
+                                     Text="{Binding Notes}"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     Height="NaN"/>
+
+                            <Button Grid.Row="2"
+                                    Content="Save Changes"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Command="{Binding SaveNotesCommand}"
+                                    Margin="0,12,0,0"/>
+                        </Grid>
+                    </Panel>
+                </Border>
+            </Grid>
+
+            <!-- Sidebar icon rail -->
+            <StackPanel Grid.Column="3"
+                        Spacing="4"
+                        Margin="6,0,0,0">
+                <Button Classes="railButton"
+                        Classes.active="{Binding IsLoopsPanelVisible}"
+                        Command="{Binding SelectSidebarPanelCommand}"
+                        CommandParameter="{x:Static enums:SidebarPanel.Loops}"
+                        ToolTip.Tip="Loop Sections">
+                    <PathIcon Data="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"/>
+                </Button>
+                <Button Classes="railButton"
+                        Classes.active="{Binding IsNotesPanelVisible}"
+                        Command="{Binding SelectSidebarPanelCommand}"
+                        CommandParameter="{x:Static enums:SidebarPanel.Notes}"
+                        ToolTip.Tip="Notes">
+                    <PathIcon Data="M14,10H19.5L14,4.5V10M5,3H15L21,9V19A2,2 0 0,1 19,21H5C3.89,21 3,20.1 3,19V5C3,3.89 3.89,3 5,3M5,12V14H19V12H5M5,16V18H14V16H5Z"/>
+                </Button>
+            </StackPanel>
         </Grid>
+
+        <!-- Transport Strip: one per video so each timeline keeps its own zoom/pan state -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource SurfaceBackground}"
+                CornerRadius="10"
+                Margin="0,8,0,0"
+                Padding="12,8"
+                BoxShadow="0 -2 16 2 #28000000"
+                IsVisible="{Binding ActiveVideoTab, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ItemsControl ItemsSource="{Binding VideoTabViewModels}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Grid/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="tabs1:SongTabViewModel">
+                        <ContentControl Content="{Binding ViewModel}"
+                                        IsVisible="{Binding IsActiveVideo}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+
+                <!-- Scoped templates take precedence over the ViewLocator. The IVideoPlayerViewModel
+                     catch-all guarantees a player view (and its native HWND) is never built here. -->
+                <ItemsControl.DataTemplates>
+                    <DataTemplate DataType="videoPlayer:YouTubeVideoPlayerViewModel">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <mediaControls:MediaTransportView Grid.Column="0"
+                                                              DataContext="{Binding MediaControlsViewModel}"/>
+                            <Button Grid.Column="1"
+                                    Classes="railButton"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding RequestDownloadCommand}"
+                                    ToolTip.Tip="Download Video">
+                                <PathIcon Data="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/>
+                            </Button>
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate DataType="sharedContracts:IVideoPlayerViewModel">
+                        <mediaControls:MediaTransportView DataContext="{Binding MediaControlsViewModel}"/>
+                    </DataTemplate>
+                </ItemsControl.DataTemplates>
+            </ItemsControl>
+        </Border>
     </Grid>
 </UserControl>

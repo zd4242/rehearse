@@ -14,12 +14,16 @@ public class JsonSettingsService : ISettingsService
     private readonly string _filePath;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly BehaviorSubject<AppSettings> _settingsSubject;
+    private readonly ILoggingService _loggingService;
+    private readonly System.Threading.SemaphoreSlim _fileWriteLock = new(1, 1);
 
     public AppSettings Current => _settingsSubject.Value;
     public IObservable<AppSettings> SettingsChanged => _settingsSubject;
 
-    public JsonSettingsService()
+    public JsonSettingsService(ILoggingService loggingService)
     {
+        _loggingService = loggingService;
+
         var appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             _appDataFolderName
@@ -44,14 +48,14 @@ public class JsonSettingsService : ISettingsService
 
         try
         {
-            using var stream = File.OpenRead(_filePath);
+            await using var stream = File.OpenRead(_filePath);
             var settings = await JsonSerializer.DeserializeAsync<AppSettings>(stream, _jsonOptions).ConfigureAwait(false);
             if (settings is not null)
                 _settingsSubject.OnNext(settings);
         }
-        catch
+        catch (Exception ex)
         {
-            // If deserialization fails, fall back to defaults silently
+            _loggingService.Error($"Failed to load settings from {_filePath}; using defaults", ex);
         }
     }
 
@@ -65,11 +69,22 @@ public class JsonSettingsService : ISettingsService
 
     private async Task SaveAsync(AppSettings settings)
     {
+        // Serialized on the caller's thread so the snapshot can't observe a later Update mid-write.
+        // Updates can arrive in quick succession (e.g. dragging a slider), so writes queue in order.
+        var json = JsonSerializer.SerializeToUtf8Bytes(settings, _jsonOptions);
+
+        await _fileWriteLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            using var stream = File.Create(_filePath);
-            await JsonSerializer.SerializeAsync(stream, settings, _jsonOptions).ConfigureAwait(false);
+            await AtomicFile.WriteAsync(_filePath, stream => stream.WriteAsync(json).AsTask()).ConfigureAwait(false);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Failed to save settings to {_filePath}", ex);
+        }
+        finally
+        {
+            _fileWriteLock.Release();
+        }
     }
 }

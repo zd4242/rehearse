@@ -23,10 +23,10 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
     [Reactive] public double DownloadProgress { get; set; }
     [Reactive] public bool IsDownloading { get; set; }
 
-    // NEW: State properties
     [Reactive] public bool IsLoadingData { get; set; }
     [Reactive] public string? LoadErrorMessage { get; set; }
     [Reactive] public string Title { get; set; } = "Loading video information...";
+    public string? VideoTitle { get; private set; }
 
     public ICommand? ConfirmCommand { get; set; }
     public ICommand? CancelCommand { get; set; }
@@ -63,6 +63,7 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
                 return;
             }
 
+            VideoTitle = video.Title;
             Title = $"Download options for: {video.Title}";
 
             // 2. Process Video Streams

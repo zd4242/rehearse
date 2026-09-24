@@ -7,6 +7,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationIcon>src\Assets\main-logo.ico</ApplicationIcon>
+    <!-- The test project lives beneath this one; keep its sources out of the app's default globs. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -44,44 +46,12 @@
       <DependentUpon>MainWindow.axaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
-    <Compile Update="src\Features\Components\Modals\AddSong\AddSongModalView.axaml.cs">
-      <DependentUpon>AddSongModalView.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="src\Features\Components\Modals\Confirmation\ConfirmationModalView.axaml.cs">
-      <DependentUpon>ConfirmationModalView.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="src\Features\Components\Modals\EditSong\EditSongModalView.axaml.cs">
-      <DependentUpon>EditSongModalView.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="src\Features\Components\Modals\Modal.axaml.cs">
-      <DependentUpon>Modal.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="src\Features\Components\Modals\TextEdit\TextEditModalView.axaml.cs">
-      <DependentUpon>TextEditModalView.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="src\Features\Components\Notifications\NotificationOverlay.axaml.cs">
-      <DependentUpon>NotificationOverlay.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Update="src\Features\SongDetail\SongDetailView.axaml.cs">
       <DependentUpon>SongDetailView.axaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
     <Compile Update="src\Features\SongSelect\SongSelectView.axaml.cs">
       <DependentUpon>SongSelectView.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="src\Features\TablatureDisplay\TablatureDisplayView.axaml.cs">
-      <DependentUpon>TablatureDisplayView.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="src\Features\VideoPlayer\VideoPlayerView.axaml.cs">
-      <DependentUpon>VideoPlayerView.axaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>

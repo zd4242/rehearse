@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Reactive;
+using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -12,7 +13,11 @@ namespace Rehearse.Features.Shared;
 
 public enum BoundaryEdge { Start, End }
 
-public class LoopingManager : ReactiveObject
+/// <summary>
+/// Selection, looping, and structure state for one video's loop items. It observes the media's
+/// Items collection, which outlives this manager, so it must be disposed to detach from it.
+/// </summary>
+public class LoopingManager : ReactiveObject, IDisposable
 {
     // Group base palette — distinct hues used by groups and by top-level loose sections.
     // (Loose sections cycle through the same palette by position; group members shade
@@ -52,11 +57,12 @@ public class LoopingManager : ReactiveObject
     [ObservableAsProperty] public bool SingleActiveLoopSection { get; }
     [ObservableAsProperty] public SelectionMode CurrentLoopSectionSelectionMode { get; }
 
-    // Tracked nested group section collections so we can subscribe/unsubscribe across Items changes
+    private readonly CompositeDisposable _disposables = new();
+
+    // Each group's Sections handler, so they can be detached when the group leaves Items
     private readonly Dictionary<LoopSectionGroup, NotifyCollectionChangedEventHandler> _groupSubs = new();
 
-    // Tracked groups whose own properties we observe to recolor when collapse/name/etc. change
-    // (currently only Sections changes drive recolor; placeholder if expanded later)
+    // The Items collection currently observed, kept so it can be detached when Items is replaced
     private INotifyCollectionChanged? _itemsCollection;
 
     public IReadOnlyList<LoopSection> AllLoopSections =>
@@ -65,23 +71,29 @@ public class LoopingManager : ReactiveObject
             : [(LoopSection)i]).ToList();
 
     // Live-updated view of just the groups in Items. Kept in sync as Items changes so the
-    // timeline can bind to a stable INotifyCollectionChanged source. Use Reset to keep it
-    // simple — order is rarely large enough for incremental updates to matter.
+    // timeline can bind to a stable INotifyCollectionChanged source. Updated with individual
+    // Remove/Insert/Move changes rather than Reset, so observers always get OldItems/NewItems.
     [Reactive] public ObservableCollection<LoopSectionGroup> LoopGroups { get; private set; } = [];
 
     private void RefreshLoopGroups()
     {
         var current = Items.OfType<LoopSectionGroup>().ToList();
-        var existing = LoopGroups;
-        if (existing.Count == current.Count)
+        var groups = LoopGroups;
+
+        for (int i = groups.Count - 1; i >= 0; i--)
         {
-            bool same = true;
-            for (int i = 0; i < current.Count; i++)
-                if (!ReferenceEquals(existing[i], current[i])) { same = false; break; }
-            if (same) return;
+            if (!current.Contains(groups[i]))
+                groups.RemoveAt(i);
         }
-        existing.Clear();
-        foreach (var g in current) existing.Add(g);
+
+        for (int i = 0; i < current.Count; i++)
+        {
+            var existingIndex = groups.IndexOf(current[i]);
+            if (existingIndex < 0)
+                groups.Insert(i, current[i]);
+            else if (existingIndex != i)
+                groups.Move(existingIndex, i);
+        }
     }
 
     public LoopingManager()
@@ -128,32 +140,38 @@ public class LoopingManager : ReactiveObject
 
         selectedSectionsChanged
             .Select(s => s.Any() ? s.Min(x => x.StartTime) : null)
-            .ToPropertyEx(this, x => x.LoopingStartTime);
+            .ToPropertyEx(this, x => x.LoopingStartTime)
+            .DisposeWith(_disposables);
 
         selectedSectionsChanged
             .Select(s => s.Any() ? s.Max(x => x.EndTime) : null)
-            .ToPropertyEx(this, x => x.LoopingEndTime);
+            .ToPropertyEx(this, x => x.LoopingEndTime)
+            .DisposeWith(_disposables);
 
         this.WhenAnyValue(x => x.LoopingStartTime, x => x.LoopingEndTime)
             .Select(t => t.Item1.HasValue && t.Item2.HasValue && t.Item1 < t.Item2)
-            .ToPropertyEx(this, x => x.LoopSectionTimesValid);
+            .ToPropertyEx(this, x => x.LoopSectionTimesValid)
+            .DisposeWith(_disposables);
 
         selectedSectionsChanged
             .Select(s => s.Count == 1)
-            .ToPropertyEx(this, x => x.SingleActiveLoopSection);
+            .ToPropertyEx(this, x => x.SingleActiveLoopSection)
+            .DisposeWith(_disposables);
 
         this.WhenAnyValue(x => x.MultiLoopSectionModeActive)
             .Select(isActive => isActive
                 ? SelectionMode.Multiple | SelectionMode.Toggle
                 : SelectionMode.Single)
-            .ToPropertyEx(this, x => x.CurrentLoopSectionSelectionMode);
+            .ToPropertyEx(this, x => x.CurrentLoopSectionSelectionMode)
+            .DisposeWith(_disposables);
 
         this.WhenAnyValue(x => x.PreviewedLoopSections)
             .Subscribe(previewed =>
             {
                 foreach (var s in AllLoopSections)
                     s.IsPreviewHighlighted = previewed?.Contains(s) ?? false;
-            });
+            })
+            .DisposeWith(_disposables);
 
         // Keep per-section IsSelected and per-group SelectionState in sync with
         // SelectedLoopSections so XAML can bind directly to those reactive flags.
@@ -168,7 +186,8 @@ public class LoopingManager : ReactiveObject
                     .StartWith(Unit.Default);
             })
             .Switch()
-            .Subscribe(_ => SyncSelectionFlags());
+            .Subscribe(_ => SyncSelectionFlags())
+            .DisposeWith(_disposables);
 
         // React to Items collection (top-level) changes + each group's Sections changes.
         this.WhenAnyValue(x => x.Items)
@@ -178,35 +197,46 @@ public class LoopingManager : ReactiveObject
                 _itemsCollection = items;
                 if (_itemsCollection != null)
                     _itemsCollection.CollectionChanged += OnItemsCollectionChanged;
-                AttachGroupSubscriptions(items);
-                AssignItemColors();
-                WireSectionGroupBackRefs();
-                SyncSelectionFlags();
-                RefreshLoopGroups();
-                this.RaisePropertyChanged(nameof(AllLoopSections));
-            });
+                SyncGroupSubscriptions();
+                OnStructureChanged();
+            })
+            .DisposeWith(_disposables);
+    }
+
+    public void Dispose()
+    {
+        _disposables.Dispose();
+        DetachItemsCollection();
     }
 
     private void OnItemsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        // Add/remove subscriptions for groups that came/went
-        if (e.OldItems != null)
-            foreach (var old in e.OldItems.OfType<LoopSectionGroup>())
-                UnsubscribeGroup(old);
+        SyncGroupSubscriptions();
+        OnStructureChanged();
+    }
 
-        if (e.NewItems != null)
-            foreach (var added in e.NewItems.OfType<LoopSectionGroup>())
-                SubscribeGroup(added);
-
+    /// <summary>
+    /// Everything derived from the shape of Items, refreshed after any top-level or in-group change.
+    /// </summary>
+    private void OnStructureChanged()
+    {
         AssignItemColors();
         WireSectionGroupBackRefs();
+        SyncSelectionFlags();
+        RefreshLoopGroups();
         this.RaisePropertyChanged(nameof(AllLoopSections));
     }
 
-    private void AttachGroupSubscriptions(IEnumerable<ILoopItem>? items)
+    // Diffed against Items rather than driven by the change's OldItems/NewItems, which a Reset
+    // (e.g. Clear) leaves empty.
+    private void SyncGroupSubscriptions()
     {
-        if (items == null) return;
-        foreach (var group in items.OfType<LoopSectionGroup>())
+        var current = Items?.OfType<LoopSectionGroup>().ToHashSet() ?? [];
+
+        foreach (var stale in _groupSubs.Keys.Where(g => !current.Contains(g)).ToList())
+            UnsubscribeGroup(stale);
+
+        foreach (var group in current)
             SubscribeGroup(group);
     }
 
@@ -224,14 +254,7 @@ public class LoopingManager : ReactiveObject
     private void SubscribeGroup(LoopSectionGroup group)
     {
         if (_groupSubs.ContainsKey(group)) return;
-        NotifyCollectionChangedEventHandler handler = (_, _) =>
-        {
-            AssignItemColors();
-            WireSectionGroupBackRefs();
-            SyncSelectionFlags();
-            RefreshLoopGroups();
-            this.RaisePropertyChanged(nameof(AllLoopSections));
-        };
+        NotifyCollectionChangedEventHandler handler = (_, _) => OnStructureChanged();
         group.Sections.CollectionChanged += handler;
         _groupSubs[group] = handler;
     }
@@ -314,7 +337,7 @@ public class LoopingManager : ReactiveObject
         if (count <= 1) return baseColor;
         var (h, s, l) = RgbToHsl(baseColor);
         // Lightness range: ±0.18 around base, evenly distributed.
-        double t = count == 1 ? 0.5 : (double)idx / (count - 1);
+        double t = (double)idx / (count - 1);
         double targetL = Math.Clamp(l + (t - 0.5) * 0.36, 0.18, 0.82);
         var (r, gC, b) = HslToRgb(h, s, targetL);
         return Color.FromArgb(baseColor.A, r, gC, b);

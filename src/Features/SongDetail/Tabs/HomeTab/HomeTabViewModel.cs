@@ -17,7 +17,6 @@ public class HomeTabViewModel : ViewModelBase
     private readonly IVideoStorageService _videoStorageService;
     private readonly INotificationService _notificationService;
 
-    // [Changed Section]: Update constructor to inject services
     public HomeTabViewModel(
         IObserver<MediaBase> addNewTabObserver,
         IModalService modalService,

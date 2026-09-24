@@ -10,11 +10,10 @@ using System.Reactive.Linq;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
-public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewModel>
+public partial class LoopSectionsPanel : ReactiveUserControl<MediaControlsViewModel>
 {
     private const string _dragPayloadKey = "loopItem";
 
-    private bool _rowHovering = false;
     private ILoopItem? _draggedItem;
     private ILoopItem? _indicatedItem; // section/group whose IsDropBefore/After is set
     private LoopSectionGroup? _indicatedDropIntoGroup; // group with IsDropInto highlight
@@ -28,65 +27,17 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
     private const double _autoScrollMaxStep = 12.0;
     private const int _autoScrollStaleMs = 120;
 
-    public MediaControlsView()
+    public LoopSectionsPanel()
     {
         InitializeComponent();
 
-        var timeline = this.FindControl<VideoTimelineControl>("Timeline")!;
-        timeline.SeekRequested += (_, time) => ViewModel?.Seek(time);
-        timeline.LoopSectionClicked += (_, section) => ViewModel?.SeekToLoopSection(section);
-        timeline.PreviewedSectionsChanged += (_, sections) =>
-        {
-            if (sections == null && _rowHovering) return;
-            if (ViewModel is { } vm)
-                vm.LoopingManager.PreviewedLoopSections = BuildPreviewList(vm, sections);
-        };
-        timeline.StartTimeWheelRequested += async (_, delta) =>
-        {
-            if (ViewModel is { } vm) await vm.AdjustActiveLoopStartTime(delta);
-        };
-        timeline.EndTimeWheelRequested += async (_, delta) =>
-        {
-            if (ViewModel is { } vm) await vm.AdjustActiveLoopEndTime(delta);
-        };
-        timeline.StartTimeDragMoved += (_, time) =>
-        {
-            if (ViewModel?.IsLocked == true) return;
-            if (ViewModel?.LoopingManager.SelectedLoopSections.Count != 1) return;
-            var section = ViewModel.LoopingManager.SelectedLoopSections[0];
-            if (section.EndTime.HasValue)
-                time = TimeSpan.FromSeconds(Math.Min(time.TotalSeconds, section.EndTime.Value.TotalSeconds - 0.5));
-            section.StartTime = time;
-            ViewModel.RequestBoundaryAudioPreview(section, BoundaryEdge.Start);
-        };
-        timeline.EndTimeDragMoved += (_, time) =>
-        {
-            if (ViewModel?.IsLocked == true) return;
-            if (ViewModel?.LoopingManager.SelectedLoopSections.Count != 1) return;
-            var section = ViewModel.LoopingManager.SelectedLoopSections[0];
-            if (section.StartTime.HasValue)
-                time = TimeSpan.FromSeconds(Math.Max(time.TotalSeconds, section.StartTime.Value.TotalSeconds + 0.5));
-            section.EndTime = time;
-            ViewModel.RequestBoundaryAudioPreview(section, BoundaryEdge.End);
-        };
-        timeline.MarkerDragCompleted += async (_, _) =>
-        {
-            if (ViewModel is { IsLocked: false } vm) await vm.SaveLoopSectionTimeAsync();
-        };
-
         this.WhenActivated(d =>
         {
-            bool initialized = false;
             this.WhenAnyValue(x => x.ViewModel)
+                .WhereNotNull()
+                .Take(1)
                 .Subscribe(vm =>
                 {
-                    if (vm is null || initialized) return;
-                    initialized = true;
-
-                    vm.ZoomToSelectedLoopCommand
-                        .Subscribe(_ => timeline.ToggleZoomToSelection())
-                        .DisposeWith(d);
-
                     bool svInitialized = false;
                     bool suppress = false;
 
@@ -113,15 +64,6 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
                 })
                 .DisposeWith(d);
         });
-    }
-
-    // ---------- Hover preview (for timeline highlight) ----------
-
-    private static IReadOnlyList<LoopSection>? BuildPreviewList(MediaControlsViewModel vm, IReadOnlyList<LoopSection>? incoming)
-    {
-        if (incoming == null) return null;
-        if (!vm.LoopingManager.MultiLoopSectionModeActive) return incoming;
-        return [.. vm.LoopingManager.SelectedLoopSections.Concat(incoming).Distinct()];
     }
 
     // ---------- Section row interactions ----------
@@ -599,31 +541,10 @@ public partial class MediaControlsView : ReactiveUserControl<MediaControlsViewMo
             sv.Offset = new Vector(sv.Offset.X, newOffsetY);
     }
 
-    // ---------- Wheel handlers (kept from previous version) ----------
-
-    private void OnPlaybackRateWheelChanged(object? sender, PointerWheelEventArgs e)
-    {
-        if (DataContext is not MediaControlsViewModel viewModel) return;
-        var delta = 0.05;
-        if (e.Delta.Y > 0) viewModel.AdjustPlaybackRate(delta);
-        else if (e.Delta.Y < 0) viewModel.AdjustPlaybackRate(-delta);
-    }
-
     private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (DataContext is not MediaControlsViewModel viewModel) return;
+        if (ViewModel is not { } viewModel) return;
         if (e.Delta.Y > 0) viewModel.LoopingManager.IncreaseNumLoopIntroTicks();
         else if (e.Delta.Y < 0) viewModel.LoopingManager.DecreaseNumLoopIntroTicks();
-    }
-
-    private void OnVolumeWheelChanged(object? sender, PointerWheelEventArgs e)
-    {
-        if (DataContext is not MediaControlsViewModel viewModel) return;
-        var changeAmnt = 3;
-        var delta = e.Delta.Y > 0 ? changeAmnt : -changeAmnt;
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
-            delta /= 5;
-        viewModel.AdjustVolume(delta);
-        e.Handled = true;
     }
 }

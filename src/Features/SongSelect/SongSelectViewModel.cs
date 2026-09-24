@@ -81,15 +81,14 @@ public class SongSelectViewModel : ViewModelBase
 
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
-    private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
     private readonly BulkTagEditModalFactory _bulkTagEditModalFactory;
+    private readonly SerialDisposable _tagFilterSubscriptions = new();
 
     public SongSelectViewModel(
          ISongDataService songDataService,
          INotificationService notificationService,
-         ILoggingService loggingService,
          IModalService modalService,
          IHotkeyService hotkeyService,
          ISettingsService settingsService,
@@ -98,11 +97,11 @@ public class SongSelectViewModel : ViewModelBase
     {
         _songDataService = songDataService;
         _notificationService = notificationService;
-        _loggingService = loggingService;
         _modalService = modalService;
         _tagManagementService = tagManagementService;
         _bulkTagEditModalFactory = bulkTagEditModalFactory;
         _songSelected = new Subject<Song>().DisposeWith(Disposables);
+        _tagFilterSubscriptions.DisposeWith(Disposables);
 
         var settings = settingsService.Current;
         ViewType = settings.DefaultViewType;
@@ -142,8 +141,7 @@ public class SongSelectViewModel : ViewModelBase
         _ = LoadSongsAsync();
 
         this.WhenAnyValue(x => x.ShowFavoritedSongsFirst)
-            .WhereNotNull()
-            .Subscribe(x => ApplySearchFilters())
+            .Subscribe(_ => ApplySearchFilters())
             .DisposeWith(Disposables);
 
         SetUpHotkeys(hotkeyService);
@@ -177,14 +175,20 @@ public class SongSelectViewModel : ViewModelBase
     {
         try
         {
-            var loadedSongs = await _songDataService.LoadSongsAsync();
-            Songs = new ObservableCollection<Song>(loadedSongs);
+            var result = await _songDataService.LoadSongsAsync();
+            Songs = new ObservableCollection<Song>(result.Songs);
             ApplySearchFilters();
+
+            if (result.RestoredFromBackup)
+                _notificationService.ShowWarning($"Your song data could not be read, so {result.Songs.Count} songs were restored from the latest backup.");
+            else if (result.MigratedFrom is { } oldVersion)
+                _notificationService.ShowInformation($"Upgraded {result.Songs.Count} songs from the {oldVersion} data format.");
+            else
+                _notificationService.ShowInformation($"Loaded {result.Songs.Count} songs.");
         }
         catch (Exception ex)
         {
-            _notificationService.ShowError($"Error loading songs: {ex.Message}");
-            _loggingService.Error("Failed to load songs", ex);
+            _notificationService.ShowError($"Error loading songs: {ex.Message}", ex);
         }
     }
 
@@ -194,11 +198,10 @@ public class SongSelectViewModel : ViewModelBase
             ? TagFilterOptions.Where(tfo => tfo.IsSelected).Select(tfo => tfo.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // ** TODO, disposable management below. Need fancy 'composite' disposable or w/e it was called?
+        // The options are rebuilt wholesale, so the previous set's subscriptions are replaced with them.
+        var subscriptions = new CompositeDisposable();
+        _tagFilterSubscriptions.Disposable = subscriptions;
 
-        // Clear and repopulate, unsubscribing from old items if necessary (ObservableCollection clear handles this)
-        // For simplicity, we recreate the TagFilterOptions.
-        // If granular updates are needed, more complex logic to manage subscriptions would be required.
         TagFilterOptions.Clear();
         foreach (var tagName in knownTags)
         {
@@ -212,7 +215,7 @@ public class SongSelectViewModel : ViewModelBase
                  .Skip(1)
                  .ObserveOn(RxApp.MainThreadScheduler)
                  .Subscribe(_ => ApplySearchFilters())
-                 .DisposeWith(Disposables);
+                 .DisposeWith(subscriptions);
 
             TagFilterOptions.Add(tagFilter);
         }
@@ -314,7 +317,7 @@ public class SongSelectViewModel : ViewModelBase
     {
         var addSongVm = new AddSongModalViewModel(_tagManagementService.GetCurrentTags())
         {
-            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal).DisposeWith(Disposables)
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal)
         };
 
         addSongVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
@@ -326,11 +329,11 @@ public class SongSelectViewModel : ViewModelBase
                     Title = addSongVm.Title,
                     Artist = addSongVm.Artist,
                     Notes = addSongVm.Notes,
-                    // YouTubeUrl = addSongVm.YoutubeUrl,
                     Tags = [.. addSongVm.CurrentTags]
                 };
 
                 await _songDataService.SaveSongAsync(newSong);
+                _notificationService.ShowSuccess("Song added.");
 
                 if (!Songs.Contains(newSong))
                 {
@@ -342,10 +345,9 @@ public class SongSelectViewModel : ViewModelBase
             }
             catch (Exception ex)
             {
-                _notificationService.ShowError($"Failed to add song: {ex.Message}");
-                _loggingService.Error("Failed to add new song", ex);
+                _notificationService.ShowError($"Failed to add song: {ex.Message}", ex);
             }
-        }).DisposeWith(Disposables);
+        });
 
         return addSongVm;
     }
@@ -354,7 +356,7 @@ public class SongSelectViewModel : ViewModelBase
     {
         var editSongVm = new EditSongModalViewModel(song, _tagManagementService.GetCurrentTags())
         {
-            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal).DisposeWith(Disposables)
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal)
         };
 
         editSongVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
@@ -363,14 +365,14 @@ public class SongSelectViewModel : ViewModelBase
             {
                 editSongVm.ApplyChanges();
                 await _songDataService.SaveSongAsync(song);
+                _notificationService.ShowSuccess("Song saved.");
                 _modalService.CloseModal();
             }
             catch (Exception ex)
             {
-                _notificationService.ShowError($"Failed to save changes: {ex.Message}");
-                _loggingService.Error("Failed to save song changes", ex);
+                _notificationService.ShowError($"Failed to save changes: {ex.Message}", ex);
             }
-        }).DisposeWith(Disposables);
+        });
 
         return editSongVm;
     }
@@ -385,7 +387,7 @@ public class SongSelectViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            _notificationService.ShowError($"Failed to update favorite status: {ex.Message}");
+            _notificationService.ShowError($"Failed to update favorite status: {ex.Message}", ex);
             song.IsFavorite = !song.IsFavorite; // Revert the toggle if save failed
         }
     }
@@ -400,7 +402,7 @@ public class SongSelectViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            _notificationService.ShowError($"Failed to delete song: {ex.Message}");
+            _notificationService.ShowError($"Failed to delete song: {ex.Message}", ex);
         }
     }
 

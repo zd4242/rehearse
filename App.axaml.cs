@@ -19,6 +19,8 @@ using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 using Rehearse.Features.SongSelect.Components.BulkTagEditModal;
 using Rehearse.Features.Settings;
 using Avalonia.Styling;
+using Avalonia.Threading;
+using ReactiveUI;
 using Rehearse.Enums;
 
 namespace Rehearse;
@@ -85,6 +87,10 @@ public partial class App : Application
 
         _serviceProvider = services.BuildServiceProvider();
 
+        InstallGlobalExceptionHandlers(
+            _serviceProvider.GetRequiredService<ILoggingService>(),
+            _serviceProvider.GetRequiredService<INotificationService>());
+
         // Instantiate to trigger vlc to initialize in the background
         _serviceProvider.GetRequiredService<IVlcInitializationService>();
 
@@ -134,6 +140,30 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Last-resort handlers so an unexpected failure is logged and reported instead of terminating
+    /// the app. Expected failures should still be caught where they can be reported meaningfully.
+    /// </summary>
+    private static void InstallGlobalExceptionHandlers(ILoggingService loggingService, INotificationService notificationService)
+    {
+        // Exceptions from ReactiveCommands without a ThrownExceptions subscriber and from OAPH sources.
+        RxApp.DefaultExceptionHandler = System.Reactive.Observer.Create<Exception>(ex =>
+            notificationService.ShowError($"Something went wrong: {ex.Message}", ex));
+
+        // Exceptions escaping async void methods and other dispatcher callbacks.
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            notificationService.ShowError($"Something went wrong: {e.Exception.Message}", e.Exception);
+            e.Handled = true;
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            loggingService.Error("Unobserved task exception", e.Exception);
+            e.SetObserved();
+        };
     }
 
     private static void ApplyTheme(AppTheme theme)

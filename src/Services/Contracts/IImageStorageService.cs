@@ -5,7 +5,6 @@ namespace Rehearse.Services.Contracts;
 public interface IImageStorageService
 {
     Task SaveImageAsync(byte[] imageData, Guid imageId);
-    Task SaveImageAsync(Bitmap bitmap, Guid imageId);
     Bitmap? LoadImage(Guid imageId);
     void DeleteImage(Guid imageId);
 

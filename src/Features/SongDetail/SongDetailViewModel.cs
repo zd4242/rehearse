@@ -1,16 +1,16 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using System.Threading;
 using System.Windows.Input;
 using Avalonia.Input;
-using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Core.Input;
+using Rehearse.Enums;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Features.Shared.Modals.EditSong;
 using Rehearse.Features.Shared.Modals.YouTubeDownload;
@@ -22,76 +22,98 @@ using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
-using static Rehearse.Features.SongDetail.Tabs.TablatureDisplay.TablatureDisplayViewModel;
 
 namespace Rehearse.Features.SongDetail;
 
 public class SongDetailViewModel : ViewModelBase
 {
     private static readonly int _lastPracticedUpdateDelaySeconds = 5;
+    private static readonly double _minSidebarWidth = 260;
+    private static readonly double _maxSidebarWidth = 600;
+    private static readonly double _minSplitPaneWidth = 280;
+    private static readonly double _maxSplitPaneWidth = 1200;
 
     [Reactive] public string? Title { get; set; }
     [Reactive] public string? Artist { get; set; }
     [Reactive] public string? LastPracticedText { get; set; }
     [Reactive] public string? Notes { get; set; }
-    [Reactive] public bool IsNotesVisible { get; set; }
-    [Reactive] public bool HasInitialized { get; set; }
 
     [Reactive] public ObservableCollection<SongTabViewModel> SongTabViewModels { get; set; } = [];
     [Reactive] public SongTabViewModel? SelectedTab { get; set; }
 
-    // Mirror of SongTabViewModels used exclusively by the content-area ItemsControl.
-    // Receives Add/Remove/Clear but NEVER Move events — this prevents ItemsControl from
-    // detaching and re-attaching video-player containers during a tab reorder, which would
-    // disrupt WebView2 and VLC native HWND rendering.
+    // The video whose loop sections and transport controls are shown. Stays set while a
+    // non-video tab is selected, since a hidden video keeps playing and remains controllable.
+    [Reactive] public SongTabViewModel? ActiveVideoTab { get; set; }
+
+    // Mirrors of SongTabViewModels that receive Add/Remove/Clear but NEVER Move events. The
+    // content-area ItemsControl hosts the video players' native HWNDs (CEF and VLC), which stop
+    // rendering correctly if a tab reorder detaches and re-attaches their containers.
+    // VideoTabViewModels is the video-only subset that backs the per-video sidebar panels.
     public ObservableCollection<SongTabViewModel> SongTabViewModelsForContent { get; } = [];
+    public ObservableCollection<SongTabViewModel> VideoTabViewModels { get; } = [];
+
+    [Reactive] public bool IsSidebarOpen { get; set; }
+    [Reactive] public SidebarPanel ActiveSidebarPanel { get; set; }
+    [Reactive] public double SidebarWidth { get; set; }
+    [ObservableAsProperty] public bool IsLoopsPanelVisible { get; }
+    [ObservableAsProperty] public bool IsNotesPanelVisible { get; }
+
+    // Tablature tab shown in the split pane beside the selected tab.
+    [Reactive] public SongTabViewModel? SecondaryTab { get; set; }
+    [Reactive] public SplitPane ActivePane { get; set; }
+    [Reactive] public double SplitPaneWidth { get; set; }
+    [Reactive] public bool HasDockableTabs { get; set; }
+    [ObservableAsProperty] public bool IsSplitActive { get; }
+    [ObservableAsProperty] public bool IsSecondaryPaneActive { get; }
 
     public ICommand NavigateBackCommand { get; }
-    public ICommand ToggleNotesCommand { get; }
+    public ICommand SelectSidebarPanelCommand { get; }
+    public ICommand DockTabCommand { get; }
+    public ICommand CloseSplitCommand { get; }
+    public ICommand ToggleSplitCommand { get; }
     public ICommand SaveNotesCommand { get; }
     public ICommand EditSongCommand { get; }
 
     private readonly Subject<Unit> _navigateBackSubject;
     public IObservable<Unit> NavigateBack => _navigateBackSubject;
 
-    private readonly IImageStorageService _imageStorageService;
     private readonly ISongDataService _songDataService;
     private readonly INotificationService _notificationService;
-    private readonly ILoggingService _loggingService;
     private readonly IModalService _modalService;
     private readonly ITagManagementService _tagManagementService;
     private readonly IYouTubeVideoDownloaderService _youTubeVideoDownloaderService;
     private readonly IVideoStorageService _videoStorageService;
+    private readonly ISettingsService _settingsService;
     private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
     private readonly Func<YouTubeVideoPlayerViewModel> _youTubeVideoPlayerVmFactory;
     private readonly Func<LocalVideoPlayerViewModel> _localVideoPlayerVmFactory;
 
     private readonly Func<IObserver<MediaBase>, HomeTabViewModel> _homeTabVmFactory;
     private Song? _currentSong;
+    private SongTabViewModel? _lastDockedTab;
+    private bool _isReorderingTabs;
 
     public SongDetailViewModel(
-        IImageStorageService imageStorageService,
         ISongDataService songDataService,
         INotificationService notificationService,
-        ILoggingService loggingService,
         IModalService modalService,
         ITagManagementService tagManagementService,
         IYouTubeVideoDownloaderService youTubeVideoDownloaderService,
         IHotkeyService hotkeyService,
         IVideoStorageService videoStorageService,
+        ISettingsService settingsService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<YouTubeVideoPlayerViewModel> youTubeVideoPlayerVmFactory,
         Func<LocalVideoPlayerViewModel> localVideoPlayerVmFactory,
         Func<IObserver<MediaBase>, HomeTabViewModel> homeTabVmFactory)
     {
-        _imageStorageService = imageStorageService;
         _songDataService = songDataService;
         _notificationService = notificationService;
-        _loggingService = loggingService;
         _modalService = modalService;
         _tagManagementService = tagManagementService;
         _youTubeVideoDownloaderService = youTubeVideoDownloaderService;
         _videoStorageService = videoStorageService;
+        _settingsService = settingsService;
         _tablatureDisplayVmFactory = tablatureDisplayVmFactory;
         _youTubeVideoPlayerVmFactory = youTubeVideoPlayerVmFactory;
         _localVideoPlayerVmFactory = localVideoPlayerVmFactory;
@@ -104,18 +126,75 @@ public class SongDetailViewModel : ViewModelBase
             _navigateBackSubject.OnNext(Unit.Default);
         });
 
-        ToggleNotesCommand = ReactiveCommand.Create(() =>
+        var layout = settingsService.Current;
+        IsSidebarOpen = layout.IsSidebarOpen;
+        ActiveSidebarPanel = layout.SidebarPanel;
+        SidebarWidth = Math.Clamp(layout.SidebarWidth, _minSidebarWidth, _maxSidebarWidth);
+
+        // Clicking the open panel's rail button collapses the sidebar; any other button opens it.
+        SelectSidebarPanelCommand = ReactiveCommand.Create<SidebarPanel>(panel =>
         {
-            IsNotesVisible = !IsNotesVisible;
-            HasInitialized = true;
+            IsSidebarOpen = !(IsSidebarOpen && ActiveSidebarPanel == panel);
+            ActiveSidebarPanel = panel;
+            _settingsService.Update(s =>
+            {
+                s.IsSidebarOpen = IsSidebarOpen;
+                s.SidebarPanel = panel;
+            });
         });
+
+        this.WhenAnyValue(x => x.IsSidebarOpen, x => x.ActiveSidebarPanel,
+                (open, panel) => open && panel == SidebarPanel.Loops)
+            .ToPropertyEx(this, x => x.IsLoopsPanelVisible)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.IsSidebarOpen, x => x.ActiveSidebarPanel,
+                (open, panel) => open && panel == SidebarPanel.Notes)
+            .ToPropertyEx(this, x => x.IsNotesPanelVisible)
+            .DisposeWith(Disposables);
+
+        SplitPaneWidth = Math.Clamp(layout.SplitPaneWidth, _minSplitPaneWidth, _maxSplitPaneWidth);
+
+        DockTabCommand = ReactiveCommand.Create<SongTabViewModel>(DockTab);
+
+        CloseSplitCommand = ReactiveCommand.Create(() =>
+        {
+            SetSecondaryTab(null);
+            PersistDockedTab();
+        });
+
+        ToggleSplitCommand = ReactiveCommand.Create(() =>
+        {
+            if (SecondaryTab != null)
+            {
+                SetSecondaryTab(null);
+                PersistDockedTab();
+                return;
+            }
+
+            var tab = _lastDockedTab != null && SongTabViewModels.Contains(_lastDockedTab)
+                ? _lastDockedTab
+                : SongTabViewModels.FirstOrDefault(t => t.CanDock);
+            if (tab != null)
+                DockTab(tab);
+        });
+
+        this.WhenAnyValue(x => x.SecondaryTab)
+            .Select(tab => tab != null)
+            .ToPropertyEx(this, x => x.IsSplitActive)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.SecondaryTab, x => x.ActivePane,
+                (tab, pane) => tab != null && pane == SplitPane.Secondary)
+            .ToPropertyEx(this, x => x.IsSecondaryPaneActive)
+            .DisposeWith(Disposables);
 
         SaveNotesCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             if (_currentSong != null && Notes != null)
             {
                 _currentSong.Notes = Notes;
-                await _songDataService.SaveSongAsync(_currentSong);
+                await SaveCurrentSongAsync("Notes saved.");
             }
         });
 
@@ -136,11 +215,35 @@ public class SongDetailViewModel : ViewModelBase
                 {
                     tab.IsSelected = tab == selected;
                 }
+
+                // TabStrip briefly changes its selection while a tab is moved; ignore that.
+                if (_isReorderingTabs || selected == null)
+                    return;
+
+                if (selected.IsVideo)
+                    ActiveVideoTab = selected;
+
+                // A tab can't be shown in both panes, so selecting the docked tab brings it back.
+                if (selected == SecondaryTab)
+                {
+                    SetSecondaryTab(null);
+                    PersistDockedTab();
+                }
+
+                ActivePane = SplitPane.Primary;
             })
             .DisposeWith(Disposables);
 
-        // Keep the content-area mirror collection in sync with the tab collection, but
-        // intentionally skip Move events so the ItemsControl visual tree never rearranges.
+        this.WhenAnyValue(x => x.ActiveVideoTab)
+            .Subscribe(active =>
+            {
+                foreach (var tab in VideoTabViewModels)
+                    tab.IsActiveVideo = tab == active;
+            })
+            .DisposeWith(Disposables);
+
+        // Keep the mirror collections in sync with the tab collection, but intentionally skip
+        // Move events so their ItemsControl visual trees never rearrange.
         SongTabViewModels.CollectionChanged += (_, args) =>
         {
             switch (args.Action)
@@ -148,18 +251,24 @@ public class SongDetailViewModel : ViewModelBase
                 case System.Collections.Specialized.NotifyCollectionChangedAction.Add:
                     if (args.NewItems != null)
                         foreach (SongTabViewModel item in args.NewItems)
-                            SongTabViewModelsForContent.Add(item);
+                            AddToMirrors(item);
                     break;
                 case System.Collections.Specialized.NotifyCollectionChangedAction.Remove:
                     if (args.OldItems != null)
                         foreach (SongTabViewModel item in args.OldItems)
-                            SongTabViewModelsForContent.Remove(item);
+                            RemoveFromMirrors(item);
                     break;
                 case System.Collections.Specialized.NotifyCollectionChangedAction.Reset:
                     SongTabViewModelsForContent.Clear();
+                    VideoTabViewModels.Clear();
+                    ActiveVideoTab = null;
+                    SetSecondaryTab(null);
+                    _lastDockedTab = null;
                     break;
                 // Move: intentionally not mirrored — keeps video-player containers stable.
             }
+
+            HasDockableTabs = SongTabViewModels.Any(t => t.CanDock);
         };
 
         SetUpHotkeys(hotkeyService);
@@ -170,9 +279,11 @@ public class SongDetailViewModel : ViewModelBase
         this.WhenActivated(d =>
         {
             // Tab containers are only hidden when deselected, so their hotkeys stay registered.
-            // Publishing the selection lets the service pick the registration the user can see.
-            this.WhenAnyValue(x => x.SelectedTab)
-                .Subscribe(selected => hotkeyService.ActiveScope = selected?.ViewModel)
+            // Publishing the pane the user last interacted with lets the service pick the
+            // registration they expect (e.g. arrows turn tablature pages vs. seek the video).
+            this.WhenAnyValue(x => x.SelectedTab, x => x.SecondaryTab, x => x.IsSecondaryPaneActive,
+                    (selected, secondary, secondaryActive) => secondaryActive ? secondary?.ViewModel : selected?.ViewModel)
+                .Subscribe(scope => hotkeyService.ActiveScope = scope)
                 .DisposeWith(d);
 
             Disposable.Create(() => hotkeyService.ActiveScope = null).DisposeWith(d);
@@ -194,20 +305,114 @@ public class SongDetailViewModel : ViewModelBase
                 new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift),
                 ReactiveCommand.Create(() => CycleSelectedTab(-1))
             ).DisposeWith(d);
+
+            // ctrl + \ -> toggle the tablature split pane
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.OemPipe, KeyModifiers.Control),
+                ToggleSplitCommand
+            ).DisposeWith(d);
         });
     }
 
+    private void AddToMirrors(SongTabViewModel tab)
+    {
+        SongTabViewModelsForContent.Add(tab);
+        if (tab.IsVideo)
+            VideoTabViewModels.Add(tab);
+    }
+
+    private void RemoveFromMirrors(SongTabViewModel tab)
+    {
+        SongTabViewModelsForContent.Remove(tab);
+        VideoTabViewModels.Remove(tab);
+        if (ActiveVideoTab == tab)
+            ActiveVideoTab = null;
+        if (_lastDockedTab == tab)
+            _lastDockedTab = null;
+        if (SecondaryTab == tab)
+        {
+            SetSecondaryTab(null);
+            PersistDockedTab();
+        }
+    }
+
+    private void DockTab(SongTabViewModel tab)
+    {
+        if (!tab.CanDock || tab == SecondaryTab)
+            return;
+
+        if (SelectedTab == tab)
+            SelectedTab = ActiveVideoTab ?? SongTabViewModels.FirstOrDefault(t => t != tab && !t.IsDocked);
+
+        SetSecondaryTab(tab);
+        PersistDockedTab();
+        ActivePane = SplitPane.Secondary;
+    }
+
+    private void SetSecondaryTab(SongTabViewModel? tab)
+    {
+        if (SecondaryTab != null)
+            SecondaryTab.IsDocked = false;
+
+        SecondaryTab = tab;
+
+        if (tab == null)
+        {
+            ActivePane = SplitPane.Primary;
+            return;
+        }
+
+        tab.IsDocked = true;
+        _lastDockedTab = tab;
+    }
+
+    private void PersistDockedTab()
+    {
+        if (_currentSong == null)
+            return;
+
+        var mediaId = SecondaryTab?.Media?.Id;
+        if (_currentSong.DockedTablatureMediaId == mediaId)
+            return;
+
+        _currentSong.DockedTablatureMediaId = mediaId;
+        _ = SaveCurrentSongAsync();
+    }
+
+    public void ResizeSplitPane(double delta)
+    {
+        SplitPaneWidth = Math.Clamp(SplitPaneWidth + delta, _minSplitPaneWidth, _maxSplitPaneWidth);
+    }
+
+    public void CommitSplitPaneWidth()
+    {
+        _settingsService.Update(s => s.SplitPaneWidth = SplitPaneWidth);
+    }
+
+    public void ResizeSidebar(double delta)
+    {
+        SidebarWidth = Math.Clamp(SidebarWidth + delta, _minSidebarWidth, _maxSidebarWidth);
+    }
+
+    // Persisted only once a resize finishes, since every settings update writes to disk.
+    public void CommitSidebarWidth()
+    {
+        _settingsService.Update(s => s.SidebarWidth = SidebarWidth);
+    }
+
+    // Skips the docked tab, since selecting it would pull it out of the split pane.
     private void CycleSelectedTab(int offset)
     {
-        var tabCount = SongTabViewModels.Count;
+        var cyclableTabs = SongTabViewModels.Where(t => !t.IsDocked).ToList();
+        var tabCount = cyclableTabs.Count;
         if (tabCount < 2 || SelectedTab == null)
             return;
 
-        var currentIndex = SongTabViewModels.IndexOf(SelectedTab);
+        var currentIndex = cyclableTabs.IndexOf(SelectedTab);
         if (currentIndex < 0)
             return;
 
-        SelectedTab = SongTabViewModels[((currentIndex + offset) % tabCount + tabCount) % tabCount];
+        SelectedTab = cyclableTabs[((currentIndex + offset) % tabCount + tabCount) % tabCount];
     }
 
     public void LoadSong(Song song)
@@ -217,28 +422,16 @@ public class SongDetailViewModel : ViewModelBase
         Artist = song.Artist ?? string.Empty;
         LastPracticedText = $"Last practiced: {song.LastPracticed:MMMM d, yyyy}";
         Notes = song.Notes;
-        HasInitialized = false;
-        IsNotesVisible = false;
 
         DisposeSongTabViewModels();
         SongTabViewModels.Clear();
 
         var addNewTabSubject = new Subject<MediaBase>().DisposeWith(Disposables);
-        addNewTabSubject.Subscribe(media =>
-        {
-            if (_currentSong == null)
-                return;
-
-            _currentSong.Media.Add(media);
-            var tabVm = CreateSongTabViewModelFromMedia(media);
-            if (tabVm != null)
-            {
-                SongTabViewModels.Add(tabVm);
-                SelectedTab = tabVm;
-            }
-
-            _songDataService.SaveSongAsync(_currentSong);
-        }).DisposeWith(Disposables);
+        addNewTabSubject
+            .Select(media => Observable.FromAsync(() => AddMediaTabAsync(media)))
+            .Concat()
+            .Subscribe()
+            .DisposeWith(Disposables);
 
         var homeTab = new SongTabViewModel
         {
@@ -255,108 +448,124 @@ public class SongDetailViewModel : ViewModelBase
                 SongTabViewModels.Add(tabVm);
         }
 
-        SelectedTab = SongTabViewModels.Count > 1 ? SongTabViewModels[1] : homeTab;
+        var dockedTab = SongTabViewModels.FirstOrDefault(t => t.CanDock && t.Media?.Id == song.DockedTablatureMediaId);
+        if (dockedTab != null)
+            SetSecondaryTab(dockedTab);
 
-        Observable.Timer(TimeSpan.FromSeconds(_lastPracticedUpdateDelaySeconds), RxApp.TaskpoolScheduler)
-                .Subscribe(async _ => await UpdateSongLastPracticed(song))
-                .DisposeWith(Disposables);
+        SelectedTab = SongTabViewModels.FirstOrDefault(t => t != homeTab && !t.IsDocked) ?? homeTab;
+
+        // Only counts as practice once the song has been open a few seconds.
+        Observable.Timer(TimeSpan.FromSeconds(_lastPracticedUpdateDelaySeconds), RxApp.MainThreadScheduler)
+            .SelectMany(_ => Observable.FromAsync(() =>
+            {
+                song.LastPracticed = DateTime.Now;
+                return SaveCurrentSongAsync();
+            }))
+            .Subscribe()
+            .DisposeWith(Disposables);
+    }
+
+    private async Task AddMediaTabAsync(MediaBase media)
+    {
+        if (_currentSong == null)
+            return;
+
+        _currentSong.Media.Add(media);
+
+        var tabVm = CreateSongTabViewModelFromMedia(media);
+        if (tabVm != null)
+        {
+            SongTabViewModels.Add(tabVm);
+            SelectedTab = tabVm;
+        }
+
+        await SaveCurrentSongAsync();
+    }
+
+    /// <summary>
+    /// Saves the current song, reporting a failure to the user instead of throwing. The change is
+    /// already applied in memory, so the next successful save still persists it.
+    /// </summary>
+    /// <returns>Whether the song was saved.</returns>
+    private async Task<bool> SaveCurrentSongAsync(string? successMessage = null)
+    {
+        if (_currentSong == null)
+            return false;
+
+        try
+        {
+            await _songDataService.SaveSongAsync(_currentSong);
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError("Failed to save the song.", ex);
+            return false;
+        }
+
+        if (successMessage != null)
+            _notificationService.ShowSuccess(successMessage);
+
+        return true;
     }
 
     private SongTabViewModel? CreateSongTabViewModelFromMedia(MediaBase songMedia)
     {
-        ViewModelBase? viewModel = null;
-        string title = songMedia.Title;
-
-        switch (songMedia)
-        {
-            case YouTubeVideoMedia videoMedia:
-                var ytVideoVm = _youTubeVideoPlayerVmFactory();
-                ytVideoVm.Song = _currentSong;
-                ytVideoVm.Media = videoMedia;
-
-                ytVideoVm.DownloadRequested
-                    .ObserveOn(RxApp.MainThreadScheduler)
-                    .Subscribe(_ =>
-                    {
-                        if (videoMedia.YouTubeUrl != null)
-                        {
-                            HandleVideoDownloadRequest(videoMedia.YouTubeUrl);
-                        }
-                    })
-                    .DisposeWith(Disposables);
-
-                viewModel = ytVideoVm;
-                break;
-
-            case TablatureMedia tablatureMedia:
-                viewModel = CreateTablatureDisplayViewModel(tablatureMedia);
-                break;
-
-            case LocalVideoMedia localVideoMedia:
-                var localVm = _localVideoPlayerVmFactory();
-                localVm.Song = _currentSong;
-                localVm.Media = localVideoMedia;
-                viewModel = localVm;
-                break;
-        }
-
-        if (viewModel == null)
+        if (_currentSong == null)
             return null;
 
         var tabVm = new SongTabViewModel
         {
             Media = songMedia,
-            ViewModel = viewModel,
             Title = songMedia.Title,
             CloseCommand = ReactiveCommand.Create(() => ConfirmAndCloseTab(songMedia))
         };
         tabVm.CommitRenameCommand = ReactiveCommand.CreateFromTask<SongTabViewModel>(CommitTabRenameAsync);
         tabVm.CancelRenameCommand = ReactiveCommand.Create<SongTabViewModel>(CancelTabRename);
 
-        viewModel.DisposeWith(Disposables);
+        tabVm.ViewModel = songMedia switch
+        {
+            YouTubeVideoMedia videoMedia => CreateYouTubeVideoPlayerViewModel(videoMedia, tabVm),
+            TablatureMedia tablatureMedia => CreateTablatureDisplayViewModel(tablatureMedia),
+            LocalVideoMedia localVideoMedia => CreateLocalVideoPlayerViewModel(localVideoMedia),
+            _ => null
+        };
+
+        if (tabVm.ViewModel == null)
+        {
+            tabVm.Dispose();
+            return null;
+        }
+
         return tabVm;
     }
 
-    private TablatureDisplayViewModel? CreateTablatureDisplayViewModel(TablatureMedia tablatureMedia)
+    private YouTubeVideoPlayerViewModel CreateYouTubeVideoPlayerViewModel(YouTubeVideoMedia videoMedia, SongTabViewModel tab)
+    {
+        var ytVideoVm = _youTubeVideoPlayerVmFactory();
+        ytVideoVm.Song = _currentSong;
+        ytVideoVm.Media = videoMedia;
+
+        ytVideoVm.DownloadRequested
+            .Where(_ => videoMedia.YouTubeUrl != null)
+            .Subscribe(_ => ShowVideoDownloadModal(videoMedia.YouTubeUrl!))
+            .DisposeWith(tab.Disposables);
+
+        return ytVideoVm;
+    }
+
+    private TablatureDisplayViewModel CreateTablatureDisplayViewModel(TablatureMedia tablatureMedia)
     {
         var tablatureVm = _tablatureDisplayVmFactory();
-
-        // Subscribe to all TablatureDisplay events
-        tablatureVm.ImageReordered.Subscribe(async args =>
-        {
-            if (_currentSong != null)
-            {
-                var imageId = tablatureMedia.ImageIds[args.OldIndex];
-                tablatureMedia.ImageIds.RemoveAt(args.OldIndex);
-                tablatureMedia.ImageIds.Insert(args.NewIndex, imageId);
-                await _songDataService.SaveSongAsync(_currentSong);
-            }
-        }).DisposeWith(Disposables);
-
-        tablatureVm.ImageDeleted.Subscribe(async args =>
-        {
-            if (_currentSong != null)
-            {
-                tablatureMedia.ImageIds.RemoveAt(args.Index);
-                await _songDataService.SaveSongAsync(_currentSong);
-                _imageStorageService.DeleteImage(args.ImageId);
-            }
-        }).DisposeWith(Disposables);
-
-        tablatureVm.ImageAddRequested.Subscribe(async args =>
-        {
-            await HandleImageAddRequested(args, tablatureMedia, tablatureVm);
-        }).DisposeWith(Disposables);
-
-        // Load images for this tab
-        Observable.Start(() =>
-                tablatureMedia.ImageIds.Select(id => (id, _imageStorageService.LoadImage(id))),
-                RxApp.TaskpoolScheduler)
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(tablatureVm.LoadImages)
-            .DisposeWith(Disposables);
-
+        tablatureVm.Load(_currentSong!, tablatureMedia);
         return tablatureVm;
+    }
+
+    private LocalVideoPlayerViewModel CreateLocalVideoPlayerViewModel(LocalVideoMedia localVideoMedia)
+    {
+        var localVm = _localVideoPlayerVmFactory();
+        localVm.Song = _currentSong;
+        localVm.Media = localVideoMedia;
+        return localVm;
     }
 
     private EditSongModalViewModel CreateEditSongViewModel(Song song)
@@ -368,30 +577,16 @@ public class SongDetailViewModel : ViewModelBase
 
         editSongVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            try
-            {
-                editSongVm.ApplyChanges();
-                await _songDataService.SaveSongAsync(song);
+            editSongVm.ApplyChanges();
+            Title = song.Title;
+            Artist = song.Artist ?? string.Empty;
 
-                Title = song.Title;
-                Artist = song.Artist ?? string.Empty;
-
+            // Left open on failure so the user can retry.
+            if (await SaveCurrentSongAsync("Song saved."))
                 _modalService.CloseModal();
-            }
-            catch (Exception ex)
-            {
-                _notificationService.ShowError($"Failed to save changes: {ex.Message}");
-                _loggingService.Error("Failed to save song changes", ex);
-            }
         });
 
         return editSongVm;
-    }
-
-    private async Task UpdateSongLastPracticed(Song song)
-    {
-        song.LastPracticed = DateTime.Now;
-        await _songDataService.SaveSongAsync(song, showSuccessNotification: false);
     }
 
     private async Task CommitTabRenameAsync(SongTabViewModel tab)
@@ -406,10 +601,10 @@ public class SongDetailViewModel : ViewModelBase
             return;
 
         tab.Title = newName;
-        if (tab.Media != null && _currentSong != null)
+        if (tab.Media != null)
         {
             tab.Media.Title = newName;
-            await _songDataService.SaveSongAsync(_currentSong);
+            await SaveCurrentSongAsync();
         }
     }
 
@@ -439,7 +634,15 @@ public class SongDetailViewModel : ViewModelBase
         {
             // Preserve the active tab — TabStrip resets SelectedItem on CollectionChanged.
             var previousSelected = SelectedTab;
-            SongTabViewModels.Move(sourceIdx, toIdx);
+            _isReorderingTabs = true;
+            try
+            {
+                SongTabViewModels.Move(sourceIdx, toIdx);
+            }
+            finally
+            {
+                _isReorderingTabs = false;
+            }
             SelectedTab = previousSelected;
         }
 
@@ -455,7 +658,7 @@ public class SongDetailViewModel : ViewModelBase
         if (mediaSourceIdx != mediaToIdx)
         {
             _currentSong.Media.Move(mediaSourceIdx, mediaToIdx);
-            _ = _songDataService.SaveSongAsync(_currentSong);
+            _ = SaveCurrentSongAsync();
         }
     }
 
@@ -467,155 +670,121 @@ public class SongDetailViewModel : ViewModelBase
             CancelCommand = ReactiveCommand.Create(_modalService.CloseModal),
             ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
             {
-                if (_currentSong != null)
-                {
-                    // 1. Remove from data model
-                    _currentSong.Media.Remove(media);
-                    await _songDataService.SaveSongAsync(_currentSong);
-
-                    // 2. Find the ViewModel first
-                    var tabVm = SongTabViewModels.FirstOrDefault(t => t.Media == media);
-
-                    // 3. CRITICAL: Dispose the ViewModel BEFORE deleting the file.
-                    // This forces VLC to stop and release the file handle.
-                    if (tabVm != null)
-                    {
-                        tabVm.ViewModel?.Dispose();
-                        SongTabViewModels.Remove(tabVm);
-                        SelectedTab = SongTabViewModels.FirstOrDefault();
-                    }
-
-                    // 4. Now that the player is dead, delete the file
-                    if (media is LocalVideoMedia localVideo)
-                    {
-                        try
-                        {
-                            // Optional: Small delay to allow OS to release the handle fully
-                            await Task.Delay(100);
-                            _videoStorageService.DeleteVideo(localVideo.VideoId);
-                        }
-                        catch (Exception ex)
-                        {
-                            _loggingService.Error($"Failed to delete video file {localVideo.VideoId}", ex);
-                            // You might want to notify the user here if deletion fails, 
-                            // though the tab is already gone from the UI.
-                        }
-                    }
-                }
                 _modalService.CloseModal();
+                await CloseTabAsync(media);
             })
         };
 
         _modalService.ShowModal(confirmVm);
     }
 
-    private async Task HandleImageAddRequested(ImageAddRequestEventArgs args, TablatureMedia tablatureMedia,
-        TablatureDisplayViewModel tablatureVm)
+    private async Task CloseTabAsync(MediaBase media)
     {
         if (_currentSong == null)
             return;
 
+        _currentSong.Media.Remove(media);
+        var saved = await SaveCurrentSongAsync();
+
+        var tabVm = SongTabViewModels.FirstOrDefault(t => t.Media == media);
+        if (tabVm == null)
+            return;
+
+        // Disposing first stops the player and detaches it from the view before the tab goes.
+        tabVm.Dispose();
+        SongTabViewModels.Remove(tabVm);
+        SelectedTab = SongTabViewModels.FirstOrDefault();
+
+        // The file is only removed once the saved song no longer references it, and once VLC has
+        // released it, which finishes in the background after disposal.
+        if (!saved || media is not LocalVideoMedia localVideo)
+            return;
+
+        if (tabVm.ViewModel is LocalVideoPlayerViewModel localPlayer)
+            await localPlayer.PlayerReleased;
+
         try
         {
-            // Create new image in storage
-            var newImageId = Guid.NewGuid();
-            await _imageStorageService.SaveImageAsync(args.ImageData, newImageId);
-
-            // Add to song
-            tablatureMedia.ImageIds.Add(newImageId);
-            await _songDataService.SaveSongAsync(_currentSong);
-
-            // Add to viewer
-            using var stream = new MemoryStream(args.ImageData);
-            var bitmap = new Bitmap(stream);
-            tablatureVm.AddImage(newImageId, bitmap);
-
-            _notificationService.ShowSuccess("Image added successfully");
+            _videoStorageService.DeleteVideo(localVideo.VideoId);
         }
         catch (Exception ex)
         {
-            _loggingService.Error("Failed to add new image", ex);
-            _notificationService.ShowError("Failed to add image. Please try again.");
+            _notificationService.ShowError("The tab was removed, but its video file could not be deleted.", ex);
         }
     }
 
-    private void HandleVideoDownloadRequest(string videoUrl)
+    private void ShowVideoDownloadModal(string videoUrl)
     {
+        // Cancelling abandons an in-flight download too, which also stops it from later closing
+        // whatever modal happens to be open by then.
+        var cancellation = new CancellationTokenSource();
+
+        var downloadModalVm = new YouTubeDownloadModalViewModel(videoUrl, _youTubeVideoDownloaderService)
+        {
+            CancelCommand = ReactiveCommand.Create(() =>
+            {
+                cancellation.Cancel();
+                _modalService.CloseModal();
+            })
+        };
+
+        var canConfirm = downloadModalVm.WhenAnyValue(
+            x => x.SelectedVideoStream,
+            x => x.SelectedAudioStream,
+            x => x.IsDownloading,
+            x => x.IsLoadingData,
+            (video, audio, isDownloading, isLoading) => video != null && audio != null && !isDownloading && !isLoading);
+
+        downloadModalVm.ConfirmCommand = ReactiveCommand.CreateFromTask(
+            () => DownloadVideoAsync(downloadModalVm, cancellation.Token),
+            canConfirm);
+
+        _modalService.ShowModal(downloadModalVm);
+    }
+
+    private async Task DownloadVideoAsync(YouTubeDownloadModalViewModel downloadModalVm, CancellationToken cancellationToken)
+    {
+        if (downloadModalVm.SelectedVideoStream is not { } videoStream
+            || downloadModalVm.SelectedAudioStream is not { } audioStream)
+            return;
+
+        downloadModalVm.IsDownloading = true;
+        var progress = new Progress<double>(p => downloadModalVm.DownloadProgress = p * 100);
+        var newVideoId = Guid.NewGuid();
+
         try
         {
-            // Create VM immediately with the URL
-            var downloadModalVm = new YouTubeDownloadModalViewModel(videoUrl, _youTubeVideoDownloaderService)
-            {
-                CancelCommand = ReactiveCommand.Create(_modalService.CloseModal)
-            };
-
-            // Update CanExecute to also check if data has finished loading (IsLoadingData)
-            var canConfirm = downloadModalVm.WhenAnyValue(
-                x => x.SelectedVideoStream,
-                x => x.SelectedAudioStream,
-                x => x.IsDownloading,
-                x => x.IsLoadingData, // Check loading state
-                (v, a, d, l) => v != null && a != null && !d && !l);
-
-            downloadModalVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
-            {
-                if (downloadModalVm.SelectedVideoStream == null || downloadModalVm.SelectedAudioStream == null)
-                    return;
-
-                downloadModalVm.IsDownloading = true;
-                var progress = new Progress<double>(p => downloadModalVm.DownloadProgress = p * 100);
-
-                var newVideoId = Guid.NewGuid();
-
-                var videoTitle = downloadModalVm.Title.Replace("Download options for: ", "");
-
-                var filePath = await _youTubeVideoDownloaderService.DownloadAndMuxVideoAsync(
-                    downloadModalVm.SelectedVideoStream,
-                    downloadModalVm.SelectedAudioStream,
-                    newVideoId,
-                    progress);
-
-                downloadModalVm.IsDownloading = false;
-                _modalService.CloseModal();
-
-                if (filePath != null && _currentSong != null)
-                {
-                    _notificationService.ShowSuccess($"Video successfully downloaded!");
-
-                    // 6. ADD: Create Local Media and Add Tab
-                    var newLocalMedia = new LocalVideoMedia
-                    {
-                        Title = "Video (Local)",
-                        VideoTitle = videoTitle,
-                        VideoId = newVideoId
-                    };
-
-                    _currentSong.Media.Add(newLocalMedia);
-                    await _songDataService.SaveSongAsync(_currentSong);
-
-                    var tabVm = CreateSongTabViewModelFromMedia(newLocalMedia);
-                    if (tabVm != null)
-                    {
-                        SongTabViewModels.Add(tabVm);
-                        SelectedTab = tabVm; // Switch to new tab
-                    }
-                }
-            }, canConfirm);
-
-            _modalService.ShowModal(downloadModalVm);
+            await _youTubeVideoDownloaderService.DownloadAndMuxVideoAsync(
+                videoStream, audioStream, newVideoId, progress, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // The cancel command already closed the modal.
+            return;
         }
         catch (Exception ex)
         {
-            _loggingService.Error("Failed to handle video download request.", ex);
-            _notificationService.ShowError($"An error occurred: {ex.Message}");
+            _modalService.CloseModal();
+            _notificationService.ShowError($"Failed to download the video: {ex.Message}", ex);
+            return;
         }
+
+        _modalService.CloseModal();
+        _notificationService.ShowSuccess("Video successfully downloaded!");
+
+        await AddMediaTabAsync(new LocalVideoMedia
+        {
+            Title = "Video (Local)",
+            VideoTitle = downloadModalVm.VideoTitle,
+            VideoId = newVideoId
+        });
     }
 
     private void DisposeSongTabViewModels()
     {
         foreach (var tab in SongTabViewModels)
         {
-            tab.ViewModel?.Dispose();
+            tab.Dispose();
         }
     }
 

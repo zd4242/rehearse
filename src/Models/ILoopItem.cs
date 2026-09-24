@@ -7,4 +7,5 @@ namespace Rehearse.Models;
 [JsonDerivedType(typeof(LoopSectionGroup), "group")]
 public interface ILoopItem
 {
+    ILoopItem Clone();
 }

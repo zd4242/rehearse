@@ -1,3 +1,4 @@
+using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Windows.Input;
@@ -35,11 +36,16 @@ public class MainWindowViewModel : ViewModelBase
     private SettingsViewModel? _settingsViewModel;
     private ViewModelBase? _previousPage;
     private readonly SerialDisposable _loadSongWaiter = new();
+    private readonly SerialDisposable _songDetailNavigateBack = new();
+    private readonly SerialDisposable _settingsNavigateBack = new();
 
     public ICommand OpenSettingsCommand { get; }
     public ICommand ZoomInCommand { get; }
     public ICommand ZoomOutCommand { get; }
     public ICommand ResetZoomCommand { get; }
+
+    // Loads run one at a time: a selection made while a song is still loading is ignored.
+    private ReactiveCommand<Song, Unit> LoadSongCommand { get; }
 
     public MainWindowViewModel(
         Func<SongSelectViewModel> songSelectViewModelFactory,
@@ -59,6 +65,8 @@ public class MainWindowViewModel : ViewModelBase
         CurrentPage = _songSelectViewModel;
 
         _loadSongWaiter.DisposeWith(Disposables);
+        _songDetailNavigateBack.DisposeWith(Disposables);
+        _settingsNavigateBack.DisposeWith(Disposables);
 
         ApplyScale(settingsService.Current.UiScale);
 
@@ -70,7 +78,9 @@ public class MainWindowViewModel : ViewModelBase
 
         Observable.Start(LoadSongDetailViewModel, RxApp.TaskpoolScheduler);
 
-        _songSelectViewModel.SongSelected.Subscribe(async (song) => await LoadSong(song))
+        LoadSongCommand = ReactiveCommand.CreateFromTask<Song>(LoadSong);
+        _songSelectViewModel.SongSelected
+            .InvokeCommand(LoadSongCommand)
             .DisposeWith(Disposables);
 
         var canOpenSettings = this.WhenAnyValue(x => x.CurrentPage)
@@ -105,12 +115,12 @@ public class MainWindowViewModel : ViewModelBase
         _settingsViewModel?.Dispose();
         _settingsViewModel = _settingsViewModelFactory();
 
-        _settingsViewModel.NavigateBack.Subscribe(_ =>
+        _settingsNavigateBack.Disposable = _settingsViewModel.NavigateBack.Subscribe(_ =>
         {
             CurrentPage = _previousPage ?? _songSelectViewModel;
             _settingsViewModel.Dispose();
             _settingsViewModel = null;
-        }).DisposeWith(Disposables);
+        });
 
         CurrentPage = _settingsViewModel;
     }
@@ -118,7 +128,7 @@ public class MainWindowViewModel : ViewModelBase
     private void LoadSongDetailViewModel()
     {
         _songDetailViewModel = _songDetailViewModelFactory();
-        _songDetailViewModel.NavigateBack.Subscribe(_ =>
+        _songDetailNavigateBack.Disposable = _songDetailViewModel.NavigateBack.Subscribe(_ =>
         {
             _songSelectViewModel.ApplySort(); // If `LastPracticed` changed, need to resort list
             CurrentPage = _songSelectViewModel;
@@ -127,7 +137,7 @@ public class MainWindowViewModel : ViewModelBase
             _songDetailViewModel.Dispose();
             SongDetailViewModelLoaded = false;
             LoadSongDetailViewModel();
-        }).DisposeWith(Disposables);
+        });
 
         SongDetailViewModelLoaded = true;
     }

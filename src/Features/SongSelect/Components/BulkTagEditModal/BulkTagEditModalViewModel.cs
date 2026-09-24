@@ -160,7 +160,7 @@ public class BulkTagEditModalViewModel : ViewModelBase
             {
                 // This will save the entire song file on each iteration.
                 // An improved ISongDataService could batch this.
-                await _songDataService.SaveSongAsync(song, showSuccessNotification: false);
+                await _songDataService.SaveSongAsync(song);
             }
             _notificationService.ShowInformation($"{dirtySongs.Count} songs updated successfully.");
         }

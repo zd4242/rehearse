@@ -13,7 +13,11 @@ public partial class TablatureDisplayView : ReactiveUserControl<TablatureDisplay
         InitializeComponent();
 
         _carousel = this.FindControl<TablatureCarouselControl>("Carousel")!;
-        _carousel.ReorderRequested += (_, args) => ViewModel?.MoveImage(args.OldIndex, args.NewIndex);
+        _carousel.ReorderRequested += async (_, args) =>
+        {
+            if (ViewModel is { } viewModel)
+                await viewModel.MoveImageAsync(args.OldIndex, args.NewIndex);
+        };
 
         // Turning a page shouldn't require aiming at it, so any wheel input that bubbles up
         // through the tab unclaimed — the surround, the navigation bar — pages the carousel.

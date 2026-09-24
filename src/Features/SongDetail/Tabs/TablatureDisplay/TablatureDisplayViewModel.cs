@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
-using System.Reactive.Subjects;
 using System.Windows.Input;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
@@ -11,6 +11,9 @@ using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
+using Rehearse.Features.Shared.Modals.Confirmation;
+using Rehearse.Models;
+using Rehearse.Models.Media;
 using Rehearse.Platform;
 using Rehearse.Services.Contracts;
 
@@ -45,33 +48,26 @@ public class TablatureDisplayViewModel : ViewModelBase
     private readonly INotificationService _notificationService;
     private readonly ILoggingService _loggingService;
     private readonly IImageStorageService _imageStorageService;
+    private readonly ISongDataService _songDataService;
+    private readonly IModalService _modalService;
 
-    public record ImageReorderEventArgs(int OldIndex, int NewIndex);
-    public record ImageDeleteEventArgs(Guid ImageId, int Index);
-    public record ImageAddRequestEventArgs(byte[] ImageData);
-
-    private readonly Subject<ImageReorderEventArgs> _imageReordered;
-    public IObservable<ImageReorderEventArgs> ImageReordered => _imageReordered;
-
-    private readonly Subject<ImageDeleteEventArgs> _imageDeleted;
-    public IObservable<ImageDeleteEventArgs> ImageDeleted => _imageDeleted;
-
-    private readonly Subject<ImageAddRequestEventArgs> _imageAddRequested;
-    public IObservable<ImageAddRequestEventArgs> ImageAddRequested => _imageAddRequested;
+    private Song? _song;
+    private TablatureMedia? _media;
+    private bool _isDisposed;
 
     public TablatureDisplayViewModel(
         INotificationService notificationService,
         ILoggingService loggingService,
         IHotkeyService hotkeyService,
-        IImageStorageService imageStorageService)
+        IImageStorageService imageStorageService,
+        ISongDataService songDataService,
+        IModalService modalService)
     {
         _notificationService = notificationService;
         _loggingService = loggingService;
         _imageStorageService = imageStorageService;
-
-        _imageReordered = new Subject<ImageReorderEventArgs>();
-        _imageDeleted = new Subject<ImageDeleteEventArgs>();
-        _imageAddRequested = new Subject<ImageAddRequestEventArgs>();
+        _songDataService = songDataService;
+        _modalService = modalService;
 
         var imageCount = Observable
             .FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
@@ -108,20 +104,19 @@ public class TablatureDisplayViewModel : ViewModelBase
 
         ToggleImageManagementCommand = ReactiveCommand.Create(() => { IsManagingImages = !IsManagingImages; });
 
-        HandleImagePasteCommand = ReactiveCommand.CreateFromTask(AddImageFromClipboard);
+        HandleImagePasteCommand = ReactiveCommand.CreateFromTask(AddImageFromClipboardAsync);
 
-        MoveImageUpCommand = ReactiveCommand.Create(
-            () => MoveImage(SelectedIndex, SelectedIndex - 1),
+        MoveImageUpCommand = ReactiveCommand.CreateFromTask(
+            () => MoveImageAsync(SelectedIndex, SelectedIndex - 1),
             this.WhenAnyValue(x => x.CanGoToPrevious));
 
-        MoveImageDownCommand = ReactiveCommand.Create(
-            () => MoveImage(SelectedIndex, SelectedIndex + 1),
+        MoveImageDownCommand = ReactiveCommand.CreateFromTask(
+            () => MoveImageAsync(SelectedIndex, SelectedIndex + 1),
             this.WhenAnyValue(x => x.CanGoToNext));
-
-        DeleteCurrentImageCommand = ReactiveCommand.CreateFromTask(DeleteCurrentImage);
 
         var hasImages = this.WhenAnyValue(x => x.HasImages);
 
+        DeleteCurrentImageCommand = ReactiveCommand.Create(ConfirmDeleteCurrentImage, hasImages);
         RevealCurrentImageCommand = ReactiveCommand.Create(RevealCurrentImage, hasImages);
         CopyCurrentImageCommand = ReactiveCommand.Create(CopyCurrentImageToClipboard, hasImages);
         OpenCurrentImageInEditorCommand = ReactiveCommand.Create(OpenCurrentImageInEditor, hasImages);
@@ -129,7 +124,47 @@ public class TablatureDisplayViewModel : ViewModelBase
         SetUpHotkeys(hotkeyService);
     }
 
-    public void LoadImages(IEnumerable<(Guid Id, Bitmap? Image)> images)
+    /// <summary>
+    /// Shows the media's pages and keeps its image list in sync with edits made here. Pages are
+    /// tracked by image id because ones whose file is missing or unreadable are not displayed, so
+    /// display positions don't line up with the stored list.
+    /// </summary>
+    public void Load(Song song, TablatureMedia media)
+    {
+        _song = song;
+        _media = media;
+        _ = LoadStoredImagesAsync(media.ImageIds.ToList());
+    }
+
+    private async Task LoadStoredImagesAsync(IReadOnlyList<Guid> imageIds)
+    {
+        try
+        {
+            var loaded = await Task.Run(() => imageIds
+                .Select(id => (Id: id, Image: _imageStorageService.LoadImage(id)))
+                .ToList());
+
+            // The tab may have closed while decoding; nothing would ever show or free these.
+            if (_isDisposed)
+            {
+                foreach (var (_, image) in loaded)
+                    image?.Dispose();
+                return;
+            }
+
+            ShowImages(loaded);
+
+            var unavailable = loaded.Count(x => x.Image == null);
+            if (unavailable > 0)
+                _notificationService.ShowWarning($"{unavailable} tablature page{(unavailable == 1 ? " is" : "s are")} missing or could not be read.");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError("Failed to load the tablature pages.", ex);
+        }
+    }
+
+    private void ShowImages(IEnumerable<(Guid Id, Bitmap? Image)> images)
     {
         // Clear before disposing so the carousel stops drawing the old bitmaps first.
         var previous = Images.ToList();
@@ -151,12 +186,6 @@ public class TablatureDisplayViewModel : ViewModelBase
         SelectedIndex = 0;
     }
 
-    public void AddImage(Guid id, Bitmap image)
-    {
-        Images.Add(new TablatureImage(id, image));
-        SelectedIndex = Images.Count - 1;
-    }
-
     public void ChangeImage(int direction)
     {
         var newIndex = SelectedIndex + direction;
@@ -166,7 +195,7 @@ public class TablatureDisplayViewModel : ViewModelBase
         SelectedIndex = newIndex;
     }
 
-    public void MoveImage(int oldIndex, int newIndex)
+    public async Task MoveImageAsync(int oldIndex, int newIndex)
     {
         if (oldIndex == newIndex)
             return;
@@ -177,7 +206,16 @@ public class TablatureDisplayViewModel : ViewModelBase
         Images.Move(oldIndex, newIndex);
         SelectedIndex = newIndex;
 
-        _imageReordered.OnNext(new ImageReorderEventArgs(oldIndex, newIndex));
+        if (_media == null)
+            return;
+
+        TablaturePageOrder.MoveBesideDisplayedNeighbour(
+            _media.ImageIds,
+            Images[newIndex].Id,
+            displayedNextId: newIndex + 1 < Images.Count ? Images[newIndex + 1].Id : null,
+            displayedPreviousId: newIndex > 0 ? Images[newIndex - 1].Id : null);
+
+        await SaveSongAsync();
     }
 
     private void SetUpHotkeys(IHotkeyService hotkeyService)
@@ -207,66 +245,131 @@ public class TablatureDisplayViewModel : ViewModelBase
         });
     }
 
-    private async Task AddImageFromClipboard()
+    private async Task AddImageFromClipboardAsync()
     {
+        if (_song == null || _media == null)
+            return;
+
         try
         {
-            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+                return;
+
+            var clipboard = desktop.MainWindow?.Clipboard;
+            if (clipboard == null)
             {
-                var clipboard = desktop.MainWindow?.Clipboard;
-                if (clipboard == null)
-                {
-                    _loggingService.Error("No Clipboard object found when attempting to paste image");
-                    return;
-                }
-
-                var imageBytes = await clipboard.GetDataAsync("PNG");
-                if (imageBytes is not byte[] byteArray)
-                {
-                    _notificationService.ShowWarning("No image found in clipboard. Try copying the image again.");
-                    return;
-                }
-
-                _imageAddRequested.OnNext(new ImageAddRequestEventArgs(byteArray));
+                _loggingService.Error("No Clipboard object found when attempting to paste image");
+                return;
             }
+
+            if (await clipboard.GetDataAsync("PNG") is not byte[] imageData)
+            {
+                _notificationService.ShowWarning("No image found in clipboard. Try copying the image again.");
+                return;
+            }
+
+            // Decoded first so data that isn't a readable image never reaches storage.
+            Bitmap bitmap;
+            using (var stream = new MemoryStream(imageData))
+            {
+                bitmap = new Bitmap(stream);
+            }
+
+            var imageId = Guid.NewGuid();
+            try
+            {
+                await _imageStorageService.SaveImageAsync(imageData, imageId);
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
+            }
+
+            _media.ImageIds.Add(imageId);
+
+            Images.Add(new TablatureImage(imageId, bitmap));
+            SelectedIndex = Images.Count - 1;
+
+            await _songDataService.SaveSongAsync(_song);
+            _notificationService.ShowSuccess("Image added successfully");
         }
         catch (Exception ex)
         {
-            _loggingService.Error("Failed to handle image paste", ex);
-            _notificationService.ShowError("Failed to add image. Please try again.");
+            _notificationService.ShowError("Failed to add image. Please try again.", ex);
         }
     }
 
-    private async Task DeleteCurrentImage()
+    private void ConfirmDeleteCurrentImage()
     {
-        if (Images.Count == 0)
+        var image = CurrentImage;
+        if (image == null)
             return;
 
-        var result = await ShowDeleteConfirmationDialog();
-        if (!result)
-            return;
+        var confirmationVm = new ConfirmationModalViewModel
+        {
+            Prompt = $"Are you sure you want to delete page {SelectedIndex + 1}? The image file will be removed.",
+            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal)
+        };
 
-        var deletedIndex = SelectedIndex;
-        var deletedImage = Images[deletedIndex];
+        confirmationVm.ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            _modalService.CloseModal();
+            await DeleteImageAsync(image);
+        });
 
-        // Remove before disposing so the carousel drops the bitmap from its snapshot first.
-        Images.RemoveAt(deletedIndex);
-        deletedImage.Image.Dispose();
-
-        SelectedIndex = Math.Clamp(SelectedIndex, 0, Math.Max(0, Images.Count - 1));
-
-        // The index is the slot the page occupied, which is what the persistence layer removes.
-        _imageDeleted.OnNext(new ImageDeleteEventArgs(deletedImage.Id, deletedIndex));
-
-        if (Images.Count == 0)
-            IsManagingImages = false;
+        _modalService.ShowModal(confirmationVm);
     }
 
-    private static Task<bool> ShowDeleteConfirmationDialog()
+    private async Task DeleteImageAsync(TablatureImage image)
     {
-        // You'll need to implement this using your preferred dialog approach
-        // For now, returning true to simulate user confirmation
-        return Task.FromResult(true);
+        var index = Images.IndexOf(image);
+        if (index < 0)
+            return;
+
+        // Remove before disposing so the carousel drops the bitmap from its snapshot first.
+        Images.RemoveAt(index);
+        image.Image.Dispose();
+
+        SelectedIndex = Math.Clamp(SelectedIndex, 0, Math.Max(0, Images.Count - 1));
+        if (Images.Count == 0)
+            IsManagingImages = false;
+
+        if (_song == null || _media == null)
+            return;
+
+        _media.ImageIds.Remove(image.Id);
+
+        // The file goes only once the song no longer references it; if the save fails it stays,
+        // so nothing on disk is lost while the song still points at it.
+        if (!await SaveSongAsync())
+            return;
+
+        try
+        {
+            _imageStorageService.DeleteImage(image.Id);
+        }
+        catch (Exception ex)
+        {
+            _loggingService.Error($"Failed to delete image file {image.Id}", ex);
+        }
+    }
+
+    private async Task<bool> SaveSongAsync()
+    {
+        if (_song == null)
+            return false;
+
+        try
+        {
+            await _songDataService.SaveSongAsync(_song);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError("Failed to save the tablature changes.", ex);
+            return false;
+        }
     }
 
     private void RevealCurrentImage()
@@ -350,24 +453,20 @@ public class TablatureDisplayViewModel : ViewModelBase
         return true;
     }
 
-    private void DisposeImages()
-    {
-        foreach (var image in Images)
-        {
-            image.Image.Dispose();
-        }
-    }
-
     protected override void Dispose(bool disposing)
     {
+        if (_isDisposed)
+            return;
+
         if (disposing)
         {
-            DisposeImages();
-            _imageReordered.Dispose();
-            _imageDeleted.Dispose();
-            _imageAddRequested.Dispose();
+            foreach (var image in Images)
+            {
+                image.Image.Dispose();
+            }
         }
 
+        _isDisposed = true;
         base.Dispose(disposing);
     }
 }

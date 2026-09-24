@@ -1,6 +1,5 @@
 using System.Reactive;
 using System.Reactive.Disposables;
-using System.Threading;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.RegularExpressions;
@@ -21,9 +20,6 @@ namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideoMedia>
 {
     private readonly ILoggingService _loggingService;
-    private readonly ISongDataService _songDataService;
-
-    public const double _defaultVolume = 5;
 
     private bool _isInitializing = false;
     private bool _isDisposed = false;
@@ -66,10 +62,9 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, settingsService, mediaControlsFactory)
     {
-        InternalVolume = _defaultVolume;
+        InternalVolume = PlaybackDefaults.Volume;
 
         _loggingService = loggingService;
-        _songDataService = songDataService;
 
         SaveUrlCommand = ReactiveCommand.CreateFromTask(SaveUrlAsync);
 
@@ -91,7 +86,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
     public override void SetPlaybackRate(double rate) => YoutubePlayerController?.SetPlaybackRate(rate);
     public override void SetVolume(double volume)
     {
-        Volatile.Write(ref _lastVolumeSetMs, Environment.TickCount64);
+        _lastVolumeSetMs = Environment.TickCount64;
         InternalVolume = volume;
         YoutubePlayerController?.SetVolume(volume);
     }
@@ -127,21 +122,18 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
             .DisposeWith(Disposables);
 
         // Bind to VideoMedia's video URL
-        this.WhenAnyValue(x => x.Media) // Changed from YoutubeVideoMedia to Media
+        this.WhenAnyValue(x => x.Media)
               .Select(tab => tab == null ? Observable.Return<string?>(null) : tab.WhenAnyValue(t => t.YouTubeUrl))
               .Switch()
-              .ObserveOn(RxApp.MainThreadScheduler)
               .BindTo(this, vm => vm.VideoUrl)
               .DisposeWith(Disposables);
 
         // When VideoUrl changes, parse it and update state
         this.WhenAnyValue(x => x.VideoUrl)
-            .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(HandleYoutubeUrlChange)
             .DisposeWith(Disposables);
 
         IsReady.Where(ready => ready)
-            .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(_ =>
             {
                 if (CurrentState == VideoPlayerDisplayState.Loading)
@@ -199,7 +191,6 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
                 var volumeInitialized = false;
                 controller.WhenAnyValue(x => x.IsPlayerReady)
                     .Where(ready => ready)
-                    .ObserveOn(RxApp.MainThreadScheduler)
                     .Subscribe(_ =>
                     {
                         SetVolume(InternalVolume);
@@ -209,13 +200,11 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
 
                 // Sync native player volume changes (e.g. YT controls) back to InternalVolume.
                 // The cooldown filter discards stale poll values that arrive before the YT player
-                // has processed a SetVolume command. notifyVolume fires on a background thread
-                // so we use Volatile.Read for safe cross-thread access to _lastVolumeSetMs.
+                // has processed a SetVolume command.
                 controller.WhenAnyValue(x => x.Volume)
                     .Where(_ => volumeInitialized)
-                    .Where(_ => Environment.TickCount64 - Volatile.Read(ref _lastVolumeSetMs) >= VolumeSettleMs)
+                    .Where(_ => Environment.TickCount64 - _lastVolumeSetMs >= VolumeSettleMs)
                     .DistinctUntilChanged()
-                    .ObserveOn(RxApp.MainThreadScheduler)
                     .Subscribe(vol => InternalVolume = vol)
                     .DisposeWith(d);
             })
@@ -260,8 +249,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
         // Stop and clear the player if it's currently active
         if (YoutubePlayerController != null)
         {
-            YoutubePlayerController.StopVideo();
-            YoutubePlayerController = null;
+            ReleasePlayerController();
             HasInitializedPlayer = false;
         }
 
@@ -281,7 +269,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
 
     private void InitializePlayerInstance(WebView webView, string videoId)
     {
-        if (_isInitializing || HasInitializedPlayer) // Add the second condition
+        if (_isInitializing || HasInitializedPlayer)
         {
             _loggingService.Debug($"VideoPlayerVM: InitializePlayerInstance skipped.");
             return;
@@ -291,20 +279,39 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
 
         try
         {
-            YoutubePlayerController?.StopVideo();
+            ReleasePlayerController();
             YoutubePlayerController = new YoutubePlayerController(webView, videoId, _loggingService);
             HasInitializedPlayer = true;
         }
         catch (Exception ex)
         {
-            _loggingService.Error($"VideoPlayerVM: Failed to create YoutubePlayerController. Exception: {ex.Message}", ex);
-            YoutubePlayerController = null;
+            _loggingService.Error("VideoPlayerVM: Failed to create YoutubePlayerController", ex);
+            ReleasePlayerController();
             CurrentState = VideoPlayerDisplayState.Error;
             HasInitializedPlayer = false;
         }
         finally
         {
             _isInitializing = false;
+        }
+    }
+
+    private void ReleasePlayerController()
+    {
+        var controller = YoutubePlayerController;
+        if (controller == null)
+            return;
+
+        YoutubePlayerController = null;
+        controller.StopVideo();
+
+        try
+        {
+            controller.Dispose();
+        }
+        catch (ObjectDisposedException ex)
+        {
+            _loggingService.Warning($"WebView was already disposed while releasing the player: {ex.Message}");
         }
     }
 
@@ -330,10 +337,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
         if (Media != null && !string.IsNullOrWhiteSpace(InputUrl))
         {
             Media.YouTubeUrl = InputUrl;
-            if (Song != null)
-            {
-                await _songDataService.SaveSongAsync(Song, false);
-            }
+            await SaveSongAsync();
         }
     }
 
@@ -344,8 +348,7 @@ public class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideo
 
         if (disposing)
         {
-            YoutubePlayerController?.StopVideo();
-            YoutubePlayerController = null;
+            ReleasePlayerController();
 
             // WebView cleanup
             try

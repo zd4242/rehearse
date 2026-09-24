@@ -12,7 +12,7 @@ using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.Shared;
 
-public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPlayerAdapter
+public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPlayerAdapter, IVideoPlayerViewModel
     where TMedia : VideoMediaBase
 {
     [Reactive] public Song? Song { get; set; }
@@ -20,9 +20,10 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     [Reactive] public MediaControlsViewModel MediaControlsViewModel { get; private set; }
     
     private LoopingManager LoopingManager { get; }
+    private readonly ISongDataService _songDataService;
 
-    // --- STATE PROPERTIES (New) ---
-    // Subclasses just write to these properties.
+    // --- STATE PROPERTIES ---
+    // Subclasses write to these properties, on the UI thread, to drive the adapter observables.
     // Fody handles the INotifyPropertyChanged boilerplate.
     [Reactive] protected TimeSpan InternalCurrentTime { get; set; }
     [Reactive] protected TimeSpan InternalDuration { get; set; }
@@ -55,12 +56,22 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
         InternalVolume = volume;
     }
 
+    /// <summary>
+    /// Persists the song this player belongs to. Failures propagate for the caller to report.
+    /// </summary>
+    protected async Task SaveSongAsync()
+    {
+        if (Song != null)
+            await _songDataService.SaveSongAsync(Song);
+    }
+
     protected VideoPlayerViewModelBase(
         ISongDataService songDataService,
         ISettingsService settingsService,
         MediaControlsFactory mediaControlsFactory)
     {
-        LoopingManager = new LoopingManager();
+        _songDataService = songDataService;
+        LoopingManager = new LoopingManager().DisposeWith(Disposables);
 
         InverseUiScale = 1.0 / settingsService.Current.UiScale;
         settingsService.SettingsChanged
@@ -74,18 +85,8 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
         InternalVolume = 100;
 
         // 1. Initialize Media Controls with a unified Save strategy
-        MediaControlsViewModel = mediaControlsFactory(
-            this,
-            LoopingManager,
-            async () =>
-            {
-                // This logic is now shared!
-                if (Song != null)
-                {
-                    await songDataService.SaveSongAsync(Song, false);
-                }
-            }
-        );
+        MediaControlsViewModel = mediaControlsFactory(this, LoopingManager, SaveSongAsync);
+        MediaControlsViewModel.DisposeWith(Disposables);
 
         // 2. Common Logic: Sync the Items collection when Media changes or when the Items
         // collection reference on the media is replaced (e.g., when a link is established).

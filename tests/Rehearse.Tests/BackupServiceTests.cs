@@ -1,0 +1,100 @@
+using Rehearse.Models;
+using Rehearse.Models.Media;
+using Rehearse.Services;
+using Rehearse.Tests.Fakes;
+
+namespace Rehearse.Tests;
+
+public sealed class BackupServiceTests : IDisposable
+{
+    private readonly string _backupDirectory = Path.Combine(Path.GetTempPath(), "RehearseTests", Guid.NewGuid().ToString());
+    private readonly FakeSettingsService _settings = new();
+    private readonly BackupService _backupService;
+
+    public BackupServiceTests()
+    {
+        _settings.Current.CustomBackupPath = _backupDirectory;
+        _backupService = new BackupService(new FakeLoggingService(), _settings);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_backupDirectory))
+            Directory.Delete(_backupDirectory, recursive: true);
+    }
+
+    [Fact]
+    public async Task CreatesBackupOnlyOncePerInterval()
+    {
+        _settings.Current.AutoBackupIntervalDays = 7;
+
+        await _backupService.CreateBackupIfDueAsync([CreateSong()]);
+        await _backupService.CreateBackupIfDueAsync([CreateSong()]);
+
+        Assert.Single(Directory.GetFiles(_backupDirectory));
+    }
+
+    [Fact]
+    public async Task SkipsBackupWhenDisabled()
+    {
+        _settings.Current.AutoBackupEnabled = false;
+
+        await _backupService.CreateBackupIfDueAsync([CreateSong()]);
+
+        Assert.False(Directory.Exists(_backupDirectory) && Directory.EnumerateFiles(_backupDirectory).Any());
+    }
+
+    [Fact]
+    public async Task RestoresCurrentFormatBackup()
+    {
+        var song = CreateSong();
+        await _backupService.CreateBackupIfDueAsync([song]);
+
+        var restored = await _backupService.RestoreLatestBackupAsync();
+
+        var restoredSong = Assert.Single(restored!);
+        Assert.Equal(song.Id, restoredSong.Id);
+        var video = Assert.IsType<YouTubeVideoMedia>(Assert.Single(restoredSong.Media));
+        Assert.Equal("Intro", Assert.IsType<LoopSection>(Assert.Single(video.Items)).Name);
+    }
+
+    [Fact]
+    public async Task RestoresV2BackupWithLoopSections()
+    {
+        Directory.CreateDirectory(_backupDirectory);
+        await File.WriteAllTextAsync(Path.Combine(_backupDirectory, "songs_backup_20240101_000000.json"), """
+            {
+              "Version": 2,
+              "Songs": [{
+                "Title": "Old Backup",
+                "Media": [{
+                  "$type": "youtube",
+                  "Id": "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+                  "LoopSections": [{ "Name": "Bridge", "StartTime": "00:01:00", "EndTime": "00:01:10" }]
+                }]
+              }]
+            }
+            """);
+
+        var restored = await _backupService.RestoreLatestBackupAsync();
+
+        var video = Assert.IsType<YouTubeVideoMedia>(Assert.Single(Assert.Single(restored!).Media));
+        Assert.Equal("Bridge", Assert.IsType<LoopSection>(Assert.Single(video.Items)).Name);
+    }
+
+    [Fact]
+    public async Task RestoreReturnsNullWithoutBackups()
+    {
+        Assert.Null(await _backupService.RestoreLatestBackupAsync());
+    }
+
+    private static Song CreateSong()
+    {
+        var video = new YouTubeVideoMedia { YouTubeUrl = "https://youtu.be/Man4Xw8Xypo" };
+        video.Items.Add(new LoopSection { Name = "Intro", StartTime = TimeSpan.Zero, EndTime = TimeSpan.FromSeconds(4) });
+
+        var song = new Song { Title = "Backed Up" };
+        song.Media.Add(video);
+        return song;
+    }
+}

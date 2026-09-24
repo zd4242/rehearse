@@ -1,11 +1,13 @@
+using Avalonia.Threading;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using Rehearse.Features.Shared;
 using Rehearse.Services.Contracts;
 using WebViewControl;
 
 namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer.Helpers;
 
-public class YoutubePlayerController : ReactiveObject
+public class YoutubePlayerController : ReactiveObject, IDisposable
 {
     private const string _bridgeName = "bridge";
     private const string _fakeOrigin = "https://youtube-player.local";
@@ -19,25 +21,42 @@ public class YoutubePlayerController : ReactiveObject
     [Reactive] public string? PlayerState { get; private set; }
     [Reactive] public bool IsPlayerReady { get; private set; }
     [Reactive] public double PlaybackRate { get; set; } = 1.0;
-    [Reactive] public double Volume { get; set; } = YouTubeVideoPlayerViewModel._defaultVolume;
+    [Reactive] public double Volume { get; set; } = PlaybackDefaults.Volume;
 
     public YoutubePlayerController(WebView webView, string videoId, ILoggingService loggingService)
     {
-        _videoId = videoId; //_videoId = "QEJpZjg8GuA";
+        _videoId = videoId;
         _loggingService = loggingService;
         _webView = webView;
 
-        // Register a bridge object between C# and .js
-        _webView.RegisterJavascriptObject(_bridgeName, new JavascriptBridge(this, loggingService));
+        // Bridge calls arrive on a browser thread. Every bridge method is a fire-and-forget
+        // notification, so each is posted to the UI thread before it touches any state.
+        var registered = _webView.RegisterJavascriptObject(
+            _bridgeName,
+            new JavascriptBridge(this, loggingService),
+            interceptCall: call =>
+            {
+                Dispatcher.UIThread.Post(() => call());
+                return null!;
+            });
 
-        // Subscribe to the resource loading event
+        if (!registered)
+            _loggingService.Warning($"A JavaScript bridge named '{_bridgeName}' was already registered on this WebView");
+
         _webView.BeforeResourceLoad += OnBeforeResourceLoad;
 
         // Load the content from our fake origin
         _webView.LoadUrl(_fakeOrigin);
+    }
 
-        // Wait a bit for the bridge to be ready before loading content
-        // Task.Delay(200).ContinueWith(_ => LoadContent(), TaskScheduler.FromCurrentSynchronizationContext());
+    /// <summary>
+    /// Detaches from the WebView so a later controller on the same WebView can register its own
+    /// bridge and serve its own page.
+    /// </summary>
+    public void Dispose()
+    {
+        _webView.BeforeResourceLoad -= OnBeforeResourceLoad;
+        _webView.UnregisterJavascriptObject(_bridgeName);
     }
 
     private void OnBeforeResourceLoad(ResourceHandler resourceHandler)
@@ -111,7 +130,7 @@ public class YoutubePlayerController : ReactiveObject
                             {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
                             event.target.unMute();
-                            event.target.setVolume({YouTubeVideoPlayerViewModel._defaultVolume});
+                            event.target.setVolume({PlaybackDefaults.Volume});
                             event.target.playVideo();
                             updatePlayerInfo();
 
@@ -146,8 +165,6 @@ public class YoutubePlayerController : ReactiveObject
 
                         // --- Player Control Functions ---
                         window.playVideo = function() {{
-                            //  {_bridgeName}.{nameof(JavascriptBridge.log)}('playVideo called in .js', {(int)LogLevel.Debug});
-                            
                             if (player) 
                                 player.playVideo();
                         }};
@@ -206,18 +223,13 @@ public class YoutubePlayerController : ReactiveObject
     public void StopVideo()  => ExecutePlayerCommand("stopVideo");
 
     public void SeekTo(double seconds) => ExecutePlayerCommand("seekTo", $"{seconds}");
-    public void SkipForwards(double seconds) => SeekTo(CurrentTime + seconds);
-    public void SkipBackwards(double seconds) => SeekTo(CurrentTime - seconds);
 
     public void SetPlaybackRate(double rate)
     {
-        rate = Math.Clamp(rate, 0.1, 2.0);
+        rate = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
 
         ExecutePlayerCommand("setPlaybackRate", $"{rate}");
     }
-
-    public void IncreasePlaybackRate(double increment = 0.1) => SetPlaybackRate(PlaybackRate + increment);
-    public void DecreasePlaybackRate(double decrement = 0.1) => SetPlaybackRate(PlaybackRate - decrement);
 
     public void SetVolume(double volume)
     {
@@ -257,9 +269,6 @@ public class YoutubePlayerController : ReactiveObject
         };
     }
 
-    public void ShowDeveloperTools() 
+    public void ShowDeveloperTools()
         => _webView.ShowDeveloperTools();
-
-    public void CloseDeveloperTools() 
-        => _webView.CloseDeveloperTools();
 }

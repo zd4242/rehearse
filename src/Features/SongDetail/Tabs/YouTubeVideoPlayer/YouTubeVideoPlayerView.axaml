@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:webView="clr-namespace:WebViewControl;assembly=WebViewControl.Avalonia"
              xmlns:youTubeVideoPlayer="clr-namespace:Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer"
-             xmlns:shared="clr-namespace:Rehearse.Features.Shared.MediaControls"
              x:Class="Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer.YouTubeVideoPlayerView"
              x:DataType="youTubeVideoPlayer:YouTubeVideoPlayerViewModel"
              Focusable="True">
@@ -28,22 +27,12 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
-
-        <Style Selector="Border.vertical-separator">
-            <Setter Property="Background" Value="{DynamicResource MediumGrayBrush}"/>
-            <Setter Property="Width" Value="1"/>
-            <Setter Property="Margin" Value="5,10"/> 
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-        </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="*, Auto" Background="{DynamicResource DeepBackground}">
-        <!-- === Player Area (Row 0) === -->
-        <Border Grid.Row="0"
-                x:Name="playerCard"
+    <Panel Background="{DynamicResource DeepBackground}">
+        <Border x:Name="playerCard"
                 CornerRadius="10"
-                ClipToBounds="True"
-                Margin="10,10,10,0">
+                ClipToBounds="True">
             <Panel>
                 <!-- WebView player. Counter-transform: cancels the window-level LayoutTransformControl
                      so the native WebView HWND is placed at its correct physical bounds at any zoom level. -->
@@ -82,38 +71,5 @@
 
             </Panel>
         </Border>
-
-        <!-- === Controls Area (Row 1) === -->
-        <Border Grid.Row="1"
-                Background="{DynamicResource SurfaceBackground}"
-                CornerRadius="10"
-                Margin="10,4,10,10"
-                BoxShadow="0 -2 16 2 #28000000"
-                Padding="15,12">
-            <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Stretch">
-
-                <!-- Shared Media Controls -->
-                <shared:MediaControlsView Grid.Column="0"
-                                          DataContext="{Binding MediaControlsViewModel}"
-                                          Margin="0"/>
-
-                <Border Grid.Column="1" Classes="vertical-separator" />
-
-                <!--  Download Button -->
-                <Button Grid.Column="2"
-                        Command="{Binding RequestDownloadCommand}"
-                        Classes="HoverButton"
-                        VerticalAlignment="Center"
-                        Margin="10,0"
-                        Padding="10,5">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <PathIcon Data="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z" Width="14" Height="14"/>
-                        <TextBlock Text="Download" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-
-            </Grid>
-        </Border>
-
-    </Grid>
+    </Panel>
 </UserControl>

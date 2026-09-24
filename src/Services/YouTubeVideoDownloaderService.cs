@@ -1,17 +1,20 @@
-using FFMpegCore;
 using System.IO;
+using System.Threading;
+using FFMpegCore;
 using Rehearse.Services.Contracts;
 using YoutubeExplode;
-using YoutubeExplode.Videos.Streams;
 using YoutubeExplode.Videos;
+using YoutubeExplode.Videos.Streams;
 
 namespace Rehearse.Services;
 
 public class YouTubeVideoDownloaderService(
-    INotificationService notificationService,
     ILoggingService loggingService,
     IVideoStorageService videoStorageService) : IYouTubeVideoDownloaderService
 {
+    // Share of the reported progress given to downloading; the remainder covers muxing.
+    private const double _downloadProgressShare = 0.95;
+
     private readonly YoutubeClient _youtubeClient = new();
 
     public async Task<StreamManifest?> GetStreamManifestAsync(string videoUrl)
@@ -22,8 +25,7 @@ public class YouTubeVideoDownloaderService(
         }
         catch (Exception ex)
         {
-            loggingService.Error($"Failed to get stream manifest for {videoUrl}: {ex.Message}", ex);
-            notificationService.ShowError("Could not retrieve video information.");
+            loggingService.Error($"Failed to get stream manifest for {videoUrl}", ex);
             return null;
         }
     }
@@ -36,84 +38,83 @@ public class YouTubeVideoDownloaderService(
         }
         catch (Exception ex)
         {
-            loggingService.Error($"Failed to get video info for {videoUrl}: {ex.Message}", ex);
-            // We don't show a notification here to allow the caller to handle the UI state (like showing an error message in the modal)
+            loggingService.Error($"Failed to get video info for {videoUrl}", ex);
             return null;
         }
     }
 
-    public async Task<string?> DownloadAndMuxVideoAsync(IVideoStreamInfo videoStream, IAudioStreamInfo audioStream, Guid videoId, IProgress<double>? progress = null)
+    public async Task DownloadAndMuxVideoAsync(
+        IVideoStreamInfo videoStream,
+        IAudioStreamInfo audioStream,
+        Guid videoId,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         var tempVideoPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.{videoStream.Container}");
         var tempAudioPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.{audioStream.Container}");
-        
         var finalFilePath = videoStorageService.GetVideoPath(videoId);
+        var succeeded = false;
 
         try
         {
-            notificationService.ShowInformation("Downloading video and audio streams...");
-
-            // This progress reporting logic remains the same
             var totalSize = videoStream.Size.MegaBytes + audioStream.Size.MegaBytes;
             double videoProgress = 0;
             double audioProgress = 0;
 
-            var videoProgressHandler = new Progress<double>(p =>
+            void ReportDownloadProgress()
             {
-                videoProgress = p;
-                var combinedProgress = ((videoProgress * videoStream.Size.MegaBytes) + (audioProgress * audioStream.Size.MegaBytes)) / totalSize;
-                progress?.Report(combinedProgress * 0.95);
-            });
+                var combined = (videoProgress * videoStream.Size.MegaBytes + audioProgress * audioStream.Size.MegaBytes) / totalSize;
+                progress?.Report(combined * _downloadProgressShare);
+            }
 
-            var audioProgressHandler = new Progress<double>(p =>
-            {
-                audioProgress = p;
-                var combinedProgress = ((videoProgress * videoStream.Size.MegaBytes) + (audioProgress * audioStream.Size.MegaBytes)) / totalSize;
-                progress?.Report(combinedProgress * 0.95);
-            });
+            await _youtubeClient.Videos.Streams.DownloadAsync(
+                videoStream, tempVideoPath, new Progress<double>(p => { videoProgress = p; ReportDownloadProgress(); }), cancellationToken);
+            await _youtubeClient.Videos.Streams.DownloadAsync(
+                audioStream, tempAudioPath, new Progress<double>(p => { audioProgress = p; ReportDownloadProgress(); }), cancellationToken);
 
-            await _youtubeClient.Videos.Streams.DownloadAsync(videoStream, tempVideoPath, videoProgressHandler);
-            await _youtubeClient.Videos.Streams.DownloadAsync(audioStream, tempAudioPath, audioProgressHandler);
-
-            notificationService.ShowInformation("Merging video and audio...");
             progress?.Report(0.98);
 
-            // Ensures FFmpeg binaries are available, downloading them if necessary.
-            // GlobalFFOptions.Configure(new FFOptions { BinaryFolder = "./ffmpeg", AutomaticallyDownloadBinaries = true });
-
-            var arguments = FFMpegArguments
+            var muxed = await FFMpegArguments
                 .FromFileInput(tempVideoPath)
                 .AddFileInput(tempAudioPath)
                 .OutputToFile(finalFilePath, true, options => options
                     .WithVideoCodec("copy")
-                    .WithAudioCodec("copy"));
+                    .WithAudioCodec("copy"))
+                .CancellableThrough(cancellationToken)
+                .ProcessAsynchronously();
 
-            var success = await arguments.ProcessAsynchronously();
-            if (!success)
-            {
-                var errorMessage = "FFmpeg failed to merge video and audio.";
-                loggingService.Error(errorMessage);
-                notificationService.ShowError(errorMessage);
-                return null;
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!muxed)
+                throw new InvalidOperationException("FFmpeg failed to merge the video and audio streams.");
 
             progress?.Report(1.0);
-            return finalFilePath;
+            succeeded = true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            var errorMessage = $"Failed to download and mux video: {ex.Message}";
-            loggingService.Error(errorMessage, ex);
-            notificationService.ShowError(errorMessage);
-            return null;
+            loggingService.Error($"Failed to download and mux video {videoId}", ex);
+            throw;
         }
         finally
         {
-            if (File.Exists(tempVideoPath))
-                File.Delete(tempVideoPath);
+            DeleteIfExists(tempVideoPath);
+            DeleteIfExists(tempAudioPath);
 
-            if (File.Exists(tempAudioPath))
-                File.Delete(tempAudioPath);
+            if (!succeeded)
+                DeleteIfExists(finalFilePath);
+        }
+    }
+
+    private void DeleteIfExists(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            loggingService.Warning($"Failed to delete {path}: {ex.Message}");
         }
     }
 }

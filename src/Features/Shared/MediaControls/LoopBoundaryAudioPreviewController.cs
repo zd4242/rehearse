@@ -20,8 +20,9 @@ namespace Rehearse.Features.Shared.MediaControls;
 ///     freezes in the previous design.
 ///   - Counter: each adjustment guarantees N iterations of the latest window will play AFTER
 ///     the adjustment, before the preview ends and prior playback state is restored.
-///   - Threading: every player interaction is scheduled on RxApp.MainThreadScheduler so we
-///     never call SeekTo / Play / Pause from LibVLC's own event thread.
+///   - Threading: the player adapters deliver state on the UI thread and the iteration timer runs
+///     on RxApp.MainThreadScheduler, so SeekTo / Play / Pause are never called from a player's
+///     own event thread.
 /// </summary>
 public class LoopBoundaryAudioPreviewController : IDisposable
 {
@@ -57,20 +58,16 @@ public class LoopBoundaryAudioPreviewController : IDisposable
         _loopingManager = loopingManager;
         _settingsService = settingsService;
 
-        // Cache latest player state on the main thread so we snapshot it synchronously on
-        // preview entry without hitting LibVLC's event thread.
+        // Cache the latest player state so it can be snapshotted synchronously on preview entry.
         _player.CurrentTime
-            .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(t => _lastKnownCurrentTime = t)
             .DisposeWith(_disposables);
 
         _player.IsPlaying
-            .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(p => _lastKnownIsPlaying = p)
             .DisposeWith(_disposables);
 
         _player.PlaybackRate
-            .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(r => _lastKnownPlaybackRate = r)
             .DisposeWith(_disposables);
     }

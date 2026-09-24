@@ -4,6 +4,8 @@ namespace Rehearse.Models;
 
 public class SongData
 {
-    public SongVersion Version { get; } = SongVersion.V3;
+    public const SongVersion CurrentVersion = SongVersion.V3;
+
+    public SongVersion Version { get; } = CurrentVersion;
     public List<Song> Songs { get; set; } = [];
 }

@@ -24,4 +24,10 @@ public class AppSettings
     public bool DefaultSortDescending { get; set; } = true;
     public SongViewType DefaultViewType { get; set; } = SongViewType.Grid;
     public bool ShowFavoritedSongsFirst { get; set; } = true;
+
+    // Song Detail Layout
+    public bool IsSidebarOpen { get; set; } = true;
+    public SidebarPanel SidebarPanel { get; set; } = SidebarPanel.Loops;
+    public double SidebarWidth { get; set; } = 340;
+    public double SplitPaneWidth { get; set; } = 520;
 }

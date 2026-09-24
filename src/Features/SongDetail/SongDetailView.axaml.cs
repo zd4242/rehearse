@@ -1,9 +1,11 @@
+using System.ComponentModel;
 using System.Windows.Input;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.ReactiveUI;
 using Avalonia.VisualTree;
+using Rehearse.Enums;
 using Rehearse.Features.SongDetail.Tabs;
 using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
@@ -18,6 +20,49 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
     public SongDetailView()
     {
         InitializeComponent();
+
+        AddHandler(PointerPressedEvent, OnContentPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    // The handle sits on the sidebar's left edge, so dragging left widens it.
+    private void OnSidebarResizerDragDelta(object? sender, VectorEventArgs e)
+    {
+        ViewModel?.ResizeSidebar(-e.Vector.X);
+    }
+
+    private void OnSidebarResizerDragCompleted(object? sender, VectorEventArgs e)
+    {
+        ViewModel?.CommitSidebarWidth();
+    }
+
+    private void OnSplitPaneResizerDragDelta(object? sender, VectorEventArgs e)
+    {
+        ViewModel?.ResizeSplitPane(-e.Vector.X);
+    }
+
+    private void OnSplitPaneResizerDragCompleted(object? sender, VectorEventArgs e)
+    {
+        ViewModel?.CommitSplitPaneWidth();
+    }
+
+    // The home tab has no media, so none of the tab actions apply to it.
+    private void OnTabContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        if (sender is ContextMenu { DataContext: SongTabViewModel { Media: null } })
+            e.Cancel = true;
+    }
+
+    // Tunnels so it runs before any child handles the press. Clicks on the native video surface
+    // never reach Avalonia, but anything else outside the split pane returns focus to the primary.
+    private void OnContentPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { IsSplitActive: true } viewModel || e.Source is not Visual source)
+            return;
+
+        var splitPaneHost = this.FindControl<Grid>("SplitPaneHost");
+        viewModel.ActivePane = splitPaneHost != null && splitPaneHost.IsVisualAncestorOf(source)
+            ? SplitPane.Secondary
+            : SplitPane.Primary;
     }
 
     private void OnTabPointerPressed(object? sender, PointerPressedEventArgs e)

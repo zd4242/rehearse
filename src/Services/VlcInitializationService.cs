@@ -17,8 +17,6 @@ public class VlcInitializationService : IVlcInitializationService, IDisposable
         });
     }
 
-    public Task InitializeAsync() => _initializationTask;
-
     public async Task<LibVLC> GetLibVlcAsync()
     {
         await _initializationTask;

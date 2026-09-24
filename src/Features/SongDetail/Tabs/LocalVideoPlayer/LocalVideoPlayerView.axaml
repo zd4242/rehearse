@@ -4,20 +4,17 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
              xmlns:localVideo="clr-namespace:Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer"
-             xmlns:shared="clr-namespace:Rehearse.Features.Shared.MediaControls"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer.LocalVideoPlayerView"
              x:DataType="localVideo:LocalVideoPlayerViewModel">
 
-    <Grid RowDefinitions="*, Auto" Background="{DynamicResource DeepBackground}">
+    <Panel Background="{DynamicResource DeepBackground}">
         <!-- Video Area -->
-        <Border Grid.Row="0"
-                x:Name="playerCard"
+        <Border x:Name="playerCard"
                 Background="Black"
                 IsVisible="{Binding CanShowPlayer}"
                 CornerRadius="10"
-                ClipToBounds="True"
-                Margin="10,10,10,0">
+                ClipToBounds="True">
             <!-- Counter-transform: cancels the window-level LayoutTransformControl so the native
                  VideoView HWND is placed at its correct physical bounds at any zoom level. -->
             <LayoutTransformControl>
@@ -27,15 +24,5 @@
                 <vlc:VideoView x:Name="videoView" MediaPlayer="{Binding MediaPlayer}"/>
             </LayoutTransformControl>
         </Border>
-
-        <!-- Media Controls -->
-        <Border Grid.Row="1"
-                Background="{DynamicResource SurfaceBackground}"
-                CornerRadius="10"
-                Margin="10,4,10,10"
-                BoxShadow="0 -2 16 2 #28000000"
-                Padding="15,12">
-            <shared:MediaControlsView DataContext="{Binding MediaControlsViewModel}"/>
-        </Border>
-    </Grid>
+    </Panel>
 </UserControl>

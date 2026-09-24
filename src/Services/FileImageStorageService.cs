@@ -7,17 +7,16 @@ namespace Rehearse.Services;
 public class FileImageStorageService : IImageStorageService
 {
     private readonly string _imageStorageDirectoryPath;
-    private readonly INotificationService _notificationService;
+    private readonly ILoggingService _loggingService;
     private const string _appDataFolderName = "Rehearse";
     private const string _imageFolderName = "Images";
 
-    // Every stored image arrives as PNG: the clipboard paste path requests PNG bytes, and
-    // Avalonia's Bitmap.Save encodes PNG.
+    // Every stored image arrives as PNG: the clipboard paste path requests PNG bytes.
     private const string _imageFileExtension = "png";
 
-    public FileImageStorageService(INotificationService notificationService)
+    public FileImageStorageService(ILoggingService loggingService)
     {
-        _notificationService = notificationService;
+        _loggingService = loggingService;
 
         // Create a subdirectory for images within the app's data directory
         var appDataPath = Path.Combine(
@@ -29,25 +28,9 @@ public class FileImageStorageService : IImageStorageService
         Directory.CreateDirectory(_imageStorageDirectoryPath);
     }
 
-    public async Task SaveImageAsync(Bitmap bitmap, Guid imageId)
+    public Task SaveImageAsync(byte[] imageData, Guid imageId)
     {
-        using var memoryStream = new MemoryStream();
-        bitmap.Save(memoryStream);
-
-        await SaveImageAsync(memoryStream.ToArray(), imageId);
-    }
-
-    public async Task SaveImageAsync(byte[] imageData, Guid imageId)
-    {
-        try
-        {
-            await File.WriteAllBytesAsync(GetImagePath(imageId), imageData);
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowError($"Failed to save image with ID {imageId} - {ex.Message}");
-            throw new Exception($"Failed to save image with ID {imageId} - {ex.Message}", ex);
-        }
+        return File.WriteAllBytesAsync(GetImagePath(imageId), imageData);
     }
 
     public Bitmap? LoadImage(Guid imageId)
@@ -64,7 +47,7 @@ public class FileImageStorageService : IImageStorageService
         }
         catch (Exception ex)
         {
-            _notificationService.ShowError($"Failed to load image: {ex.Message}");
+            _loggingService.Error($"Failed to load image {imageId}", ex);
             return null;
         }
     }
@@ -73,18 +56,8 @@ public class FileImageStorageService : IImageStorageService
     {
         var imagePath = GetImagePath(imageId);
 
-        if (!File.Exists(imagePath))
-            return;
-
-        try
-        {
+        if (File.Exists(imagePath))
             File.Delete(imagePath);
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowError($"Failed to delete image: {ex.Message}");
-            throw new Exception($"Failed to delete image: {ex.Message}", ex);
-        }
     }
 
     public string GetImagePath(Guid imageId)
