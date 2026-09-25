@@ -1,4 +1,5 @@
 using System.Reactive;
+using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
@@ -213,25 +214,28 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
     private void BindToVideoPlayerState()
     {
-        // Initialize derived reactive properties
+        // Applied immediately: the default scheduler can queue an update behind the current Rx trampoline
+        // (e.g. a command's execution), and Dispose would then drop the Closed state before the view saw it.
+        var immediate = ImmediateScheduler.Instance;
+
         this.WhenAnyValue(x => x.CurrentState)
             .Select(state => state == VideoPlayerDisplayState.Loading)
-            .ToPropertyEx(this, x => x.IsLoading)
+            .ToPropertyEx(this, x => x.IsLoading, scheduler: immediate)
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.CurrentState)
             .Select(state => state == VideoPlayerDisplayState.InvalidUrl)
-            .ToPropertyEx(this, x => x.ShowInvalidUrlMessage)
+            .ToPropertyEx(this, x => x.ShowInvalidUrlMessage, scheduler: immediate)
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.CurrentState)
             .Select(state => state == VideoPlayerDisplayState.Error)
-            .ToPropertyEx(this, x => x.ShowErrorMessage)
+            .ToPropertyEx(this, x => x.ShowErrorMessage, scheduler: immediate)
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.CurrentState)
             .Select(state => state == VideoPlayerDisplayState.Ready)
-            .ToPropertyEx(this, x => x.CanShowPlayer)
+            .ToPropertyEx(this, x => x.CanShowPlayer, scheduler: immediate)
             .DisposeWith(Disposables);
     }
 
@@ -347,6 +351,9 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
         if (disposing)
         {
+            // The view outlives this VM while the page transition fades it out, and the native WebView
+            // can't fade with it, so hide it before its content is cleared to a blank white page.
+            CurrentState = VideoPlayerDisplayState.Closed;
             ReleasePlayerController();
 
             // WebView cleanup

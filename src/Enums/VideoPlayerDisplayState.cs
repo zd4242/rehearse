@@ -5,5 +5,6 @@ public enum VideoPlayerDisplayState
     Loading,
     Ready,
     InvalidUrl,
-    Error
+    Error,
+    Closed
 }

@@ -32,6 +32,7 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
         // no longer affects IsVisible, so this only fires for content state transitions.
         webView.GetObservable(IsVisibleProperty).Subscribe(visible =>
         {
+
             if (visible && _cornerClipper.CompanionHwnd == IntPtr.Zero)
                 _cornerClipper.ScheduleClipWithRetry();
         });
