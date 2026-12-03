@@ -117,7 +117,12 @@ mc:Ignorable="d"
 
         <!-- Main Content -->
         <Panel Grid.Row="1" Background="{DynamicResource DeepBackground}">
-            <TransitioningContentControl Content="{Binding CurrentPage}" /> <!-- PageTransition="{x:Null}" /> -->
+            <!-- Keep the active page mounted while Settings is open so native video HWNDs
+                 (WebView and VLC) are merely hidden instead of torn down and recreated. -->
+            <TransitioningContentControl Content="{Binding CurrentPage}"
+                                         IsVisible="{Binding !IsSettingsOpen}" /> <!-- PageTransition="{x:Null}" /> -->
+            <ContentControl Content="{Binding SettingsPage}"
+                            IsVisible="{Binding IsSettingsOpen}" />
             <notifications:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
         </Panel>
     </Grid>

@@ -1,4 +1,5 @@
 using System.Reactive;
+using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Windows.Input;
@@ -23,6 +24,8 @@ public class MainWindowViewModel : ViewModelBase
     public NotificationOverlayViewModel NotificationOverlay { get; }
 
     [Reactive] public ViewModelBase? CurrentPage { get; set; }
+    [Reactive] public SettingsViewModel? SettingsPage { get; private set; }
+    [ObservableAsProperty] public bool IsSettingsOpen { get; }
     [Reactive] private bool SongDetailViewModelLoaded { get; set; }
     [Reactive] public double UiScale { get; private set; }
 
@@ -33,8 +36,6 @@ public class MainWindowViewModel : ViewModelBase
     private readonly ILoggingService _loggingService;
 
     private SongDetailViewModel? _songDetailViewModel;
-    private SettingsViewModel? _settingsViewModel;
-    private ViewModelBase? _previousPage;
     private readonly SerialDisposable _loadSongWaiter = new();
     private readonly SerialDisposable _songDetailNavigateBack = new();
     private readonly SerialDisposable _settingsNavigateBack = new();
@@ -83,8 +84,13 @@ public class MainWindowViewModel : ViewModelBase
             .InvokeCommand(LoadSongCommand)
             .DisposeWith(Disposables);
 
-        var canOpenSettings = this.WhenAnyValue(x => x.CurrentPage)
-            .Select(page => page is not SettingsViewModel);
+        this.WhenAnyValue(x => x.SettingsPage)
+            .Select(settings => settings != null)
+            .ToPropertyEx(this, x => x.IsSettingsOpen, scheduler: ImmediateScheduler.Instance)
+            .DisposeWith(Disposables);
+
+        var canOpenSettings = this.WhenAnyValue(x => x.IsSettingsOpen)
+            .Select(isOpen => !isOpen);
 
         OpenSettingsCommand = ReactiveCommand.Create(OpenSettings, canOpenSettings);
 
@@ -110,19 +116,16 @@ public class MainWindowViewModel : ViewModelBase
 
     private void OpenSettings()
     {
-        _previousPage = CurrentPage;
+        SettingsPage?.Dispose();
+        var settings = _settingsViewModelFactory();
 
-        _settingsViewModel?.Dispose();
-        _settingsViewModel = _settingsViewModelFactory();
-
-        _settingsNavigateBack.Disposable = _settingsViewModel.NavigateBack.Subscribe(_ =>
+        _settingsNavigateBack.Disposable = settings.NavigateBack.Subscribe(_ =>
         {
-            CurrentPage = _previousPage ?? _songSelectViewModel;
-            _settingsViewModel.Dispose();
-            _settingsViewModel = null;
+            SettingsPage = null;
+            settings.Dispose();
         });
 
-        CurrentPage = _settingsViewModel;
+        SettingsPage = settings;
     }
 
     private void LoadSongDetailViewModel()

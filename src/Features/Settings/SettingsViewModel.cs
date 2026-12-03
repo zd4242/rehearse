@@ -63,7 +63,10 @@ public class SettingsViewModel : ViewModelBase
         _navigateBack.DisposeWith(Disposables);
         NavigateBackCommand = ReactiveCommand.Create(() => _navigateBack.OnNext(Unit.Default));
 
-        hotkeyService.RegisterMouse(new MouseGesture(MouseButton.XButton1), NavigateBackCommand)
+        hotkeyService.PushExclusiveScope(this)
+            .DisposeWith(Disposables);
+
+        hotkeyService.RegisterMouse(new MouseGesture(MouseButton.XButton1), NavigateBackCommand, scope: this)
             .DisposeWith(Disposables);
     }
 }

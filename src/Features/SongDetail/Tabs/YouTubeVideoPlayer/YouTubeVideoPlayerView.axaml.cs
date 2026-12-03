@@ -32,10 +32,17 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
         // no longer affects IsVisible, so this only fires for content state transitions.
         webView.GetObservable(IsVisibleProperty).Subscribe(visible =>
         {
-
             if (visible && _cornerClipper.CompanionHwnd == IntPtr.Zero)
                 _cornerClipper.ScheduleClipWithRetry();
         });
+
+        // If the player finished loading while an ancestor (e.g. SongDetailView behind Settings)
+        // was hidden, WindowFromPoint couldn't find the companion HWND until it becomes visible.
+        webView.EffectiveViewportChanged += (_, _) =>
+        {
+            if (webView.IsEffectivelyVisible && _cornerClipper.CompanionHwnd == IntPtr.Zero)
+                _cornerClipper.ScheduleClipWithRetry();
+        };
 
         this.Loaded += (_, _) =>
         {

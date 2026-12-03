@@ -15,6 +15,12 @@ public partial class LocalVideoPlayerView : ReactiveUserControl<LocalVideoPlayer
 
         videoView.SizeChanged += (_, _) => _cornerClipper.Clip();
 
+        videoView.EffectiveViewportChanged += (_, _) =>
+        {
+            if (videoView.IsEffectivelyVisible && _cornerClipper.CompanionHwnd == IntPtr.Zero)
+                _cornerClipper.ScheduleClipWithRetry();
+        };
+
         this.Loaded += (_, _) => _cornerClipper.ScheduleClipWithRetry();
 
         this.Unloaded += (_, _) => _cornerClipper.Reset();

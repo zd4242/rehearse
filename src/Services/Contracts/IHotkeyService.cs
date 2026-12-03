@@ -12,6 +12,13 @@ public interface IHotkeyService
     /// </summary>
     object? ActiveScope { get; set; }
 
+    /// <summary>
+    /// Restricts hotkey resolution to registrations matching <paramref name="scope"/> until the
+    /// returned token is disposed. Used by overlay pages (e.g. Settings) so hidden pages underneath
+    /// cannot intercept input while the overlay is open.
+    /// </summary>
+    IDisposable PushExclusiveScope(object scope);
+
     IDisposable RegisterKey(KeyGesture gesture, ICommand command, object? scope = null);
     IDisposable RegisterKeys(IEnumerable<KeyGesture> gestures, ICommand command, object? scope = null);
     IDisposable RegisterMouse(MouseGesture gesture, ICommand command, object? scope = null);

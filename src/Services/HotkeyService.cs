@@ -14,10 +14,17 @@ public class HotkeyService : IHotkeyService
     private readonly Dictionary<KeyGesture, List<Registration>> _keyRegistrations = [];
     private readonly Dictionary<MouseGesture, List<Registration>> _mouseRegistrations = [];
     private readonly HashSet<Key> _heldKeys = [];
+    private readonly List<object> _exclusiveScopes = [];
 
     private TopLevel? _topLevel;
 
     public object? ActiveScope { get; set; }
+
+    public IDisposable PushExclusiveScope(object scope)
+    {
+        _exclusiveScopes.Add(scope);
+        return Disposable.Create(() => _exclusiveScopes.Remove(scope));
+    }
 
     private HashSet<KeyGesture> ValidSingleKeyHotkeys { get; } = [
         new(Key.Escape)
@@ -87,6 +94,16 @@ public class HotkeyService : IHotkeyService
         });
     }
 
+    public ICommand? ResolveKeyCommand(KeyGesture gesture) =>
+        _keyRegistrations.TryGetValue(gesture, out var registrations)
+            ? ResolveCommand(registrations)
+            : null;
+
+    public ICommand? ResolveMouseCommand(MouseGesture gesture) =>
+        _mouseRegistrations.TryGetValue(gesture, out var registrations)
+            ? ResolveCommand(registrations)
+            : null;
+
     /// <summary>
     /// Containers stay activated once shown — an unselected song tab is only hidden, never
     /// unloaded — so its registrations outlive its visibility. Preferring the active scope is what
@@ -94,9 +111,17 @@ public class HotkeyService : IHotkeyService
     /// registration leaves gestures the front tab doesn't claim reaching whoever registered last,
     /// so e.g. play/pause still works from the tablature tab.
     /// </summary>
-    private ICommand? ResolveCommand(List<Registration> registrations) =>
-        (registrations.LastOrDefault(r => r.Scope != null && ReferenceEquals(r.Scope, ActiveScope))
+    private ICommand? ResolveCommand(List<Registration> registrations)
+    {
+        if (_exclusiveScopes.Count > 0)
+        {
+            var exclusiveScope = _exclusiveScopes[^1];
+            return registrations.LastOrDefault(r => ReferenceEquals(r.Scope, exclusiveScope))?.Command;
+        }
+
+        return (registrations.LastOrDefault(r => r.Scope != null && ReferenceEquals(r.Scope, ActiveScope))
             ?? registrations.LastOrDefault())?.Command;
+    }
 
     private void OnPreviewKeyUp(object? sender, KeyEventArgs e)
     {
