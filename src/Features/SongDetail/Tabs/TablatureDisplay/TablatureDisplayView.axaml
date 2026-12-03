@@ -52,6 +52,75 @@
         <Style Selector="Button.managementButton:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
         </Style>
+
+        <Style Selector="Separator.vertical">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Margin" Value="4,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#CCFFFFFF"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton.level">
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton Path">
+            <Setter Property="Stroke" Value="#CCFFFFFF"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverOverlayBrush}"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PressedOverlayBrush}"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton:pointerover">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton:pointerover Path">
+            <Setter Property="Stroke" Value="White"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton:disabled">
+            <Setter Property="Opacity" Value="0.35"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <!-- At 100% there is nothing to reset, but the percentage still reads as normal text rather than a dead button. -->
+        <Style Selector="Button.carouselZoomButton.level:disabled">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+
+        <Style Selector="Button.carouselZoomButton.level:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="#CCFFFFFF"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="*,Auto">
@@ -91,6 +160,7 @@
                                                            ItemsSource="{Binding Images}"
                                                            SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
                                                            IsReorderEnabled="{Binding IsManagingImages}"
+                                                           Zoom="{Binding Zoom, Mode=TwoWay}"
                                                            IsVisible="{Binding HasImages}"
                                                            PageBackground="{DynamicResource CardBackground}"
                                                            PageBorderBrush="{DynamicResource MediumGrayBrush}">
@@ -206,6 +276,34 @@
                         ToolTip.Tip="Next Image">
                     <PathIcon Data="M7.41,8.59L12,13.17L16.59,8.59L18,10L12,16L6,10L7.41,8.59Z"/>
                 </Button>
+
+                <Separator Classes="vertical"/>
+
+                <!-- Zoom Controls (transparent background so wheel events still land here over a disabled button) -->
+                <StackPanel x:Name="ZoomStepper"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Background="Transparent">
+                    <Button Classes="carouselZoomButton"
+                            AutomationProperties.Name="Zoom out"
+                            ToolTip.Tip="Zoom out (Ctrl+-)"
+                            Command="{Binding ZoomOutCommand}">
+                        <Path Data="M0,5 H10"/>
+                    </Button>
+
+                    <Button Classes="carouselZoomButton level"
+                            Content="{Binding ZoomText}"
+                            AutomationProperties.Name="{Binding ZoomText, StringFormat='Zoom {0}, reset to 100%'}"
+                            ToolTip.Tip="Zoom: click for 100% (Ctrl+0), scroll to change"
+                            Command="{Binding ResetZoomCommand}"/>
+
+                    <Button Classes="carouselZoomButton"
+                            AutomationProperties.Name="Zoom in"
+                            ToolTip.Tip="Zoom in (Ctrl+=)"
+                            Command="{Binding ZoomInCommand}">
+                        <Path Data="M0,5 H10 M5,0 V10"/>
+                    </Button>
+                </StackPanel>
             </StackPanel>
         </Border>
     </Grid>

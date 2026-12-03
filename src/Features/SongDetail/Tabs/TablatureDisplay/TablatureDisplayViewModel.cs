@@ -25,12 +25,14 @@ public class TablatureDisplayViewModel : ViewModelBase
 
     [Reactive] public int SelectedIndex { get; set; }
     [Reactive] public bool IsManagingImages { get; set; }
+    [Reactive] public double Zoom { get; set; } = TablatureZoom.Min;
 
     [ObservableAsProperty] public bool HasImages { get; }
     [ObservableAsProperty] public int TotalImageCount { get; }
     [ObservableAsProperty] public int CurrentPageNumber { get; }
     [ObservableAsProperty] public bool CanGoToNext { get; }
     [ObservableAsProperty] public bool CanGoToPrevious { get; }
+    [ObservableAsProperty] public string? ZoomText { get; }
 
     // Commands
     public ICommand HandleImagePasteCommand { get; }
@@ -43,6 +45,9 @@ public class TablatureDisplayViewModel : ViewModelBase
     public ICommand RevealCurrentImageCommand { get; }
     public ICommand CopyCurrentImageCommand { get; }
     public ICommand OpenCurrentImageInEditorCommand { get; }
+    public ICommand ZoomInCommand { get; }
+    public ICommand ZoomOutCommand { get; }
+    public ICommand ResetZoomCommand { get; }
 
     // Services
     private readonly INotificationService _notificationService;
@@ -120,6 +125,23 @@ public class TablatureDisplayViewModel : ViewModelBase
         RevealCurrentImageCommand = ReactiveCommand.Create(RevealCurrentImage, hasImages);
         CopyCurrentImageCommand = ReactiveCommand.Create(CopyCurrentImageToClipboard, hasImages);
         OpenCurrentImageInEditorCommand = ReactiveCommand.Create(OpenCurrentImageInEditor, hasImages);
+
+        var zoom = this.WhenAnyValue(x => x.Zoom);
+
+        zoom.Select(level => $"{Math.Round(level * 100):0}%")
+            .ToPropertyEx(this, x => x.ZoomText);
+
+        ZoomInCommand = ReactiveCommand.Create(
+            () => { Zoom = TablatureZoom.StepIn(Zoom); },
+            zoom.CombineLatest(hasImages, (level, any) => any && TablatureZoom.CanStepIn(level)));
+
+        ZoomOutCommand = ReactiveCommand.Create(
+            () => { Zoom = TablatureZoom.StepOut(Zoom); },
+            zoom.CombineLatest(hasImages, (level, any) => any && TablatureZoom.CanStepOut(level)));
+
+        ResetZoomCommand = ReactiveCommand.Create(
+            () => { Zoom = TablatureZoom.Min; },
+            zoom.CombineLatest(hasImages, (level, any) => any && TablatureZoom.IsZoomed(level)));
 
         SetUpHotkeys(hotkeyService);
     }
@@ -240,6 +262,25 @@ public class TablatureDisplayViewModel : ViewModelBase
             hotkeyService.RegisterKey(
                 new KeyGesture(Key.V, KeyModifiers.Control),
                 HandleImagePasteCommand,
+                scope: this
+            ).DisposeWith(d);
+
+            // ctrl + plus / minus / 0 -> zoom in / out / reset
+            hotkeyService.RegisterKeys(
+                [new KeyGesture(Key.OemPlus, KeyModifiers.Control), new KeyGesture(Key.Add, KeyModifiers.Control)],
+                ZoomInCommand,
+                scope: this
+            ).DisposeWith(d);
+
+            hotkeyService.RegisterKeys(
+                [new KeyGesture(Key.OemMinus, KeyModifiers.Control), new KeyGesture(Key.Subtract, KeyModifiers.Control)],
+                ZoomOutCommand,
+                scope: this
+            ).DisposeWith(d);
+
+            hotkeyService.RegisterKeys(
+                [new KeyGesture(Key.D0, KeyModifiers.Control), new KeyGesture(Key.NumPad0, KeyModifiers.Control)],
+                ResetZoomCommand,
                 scope: this
             ).DisposeWith(d);
         });

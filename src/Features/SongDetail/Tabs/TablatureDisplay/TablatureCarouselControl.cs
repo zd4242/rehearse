@@ -7,10 +7,10 @@ using Avalonia.Threading;
 namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 
 /// <summary>
-/// Vertical rolodex of tablature pages, stacked the way sheet music reads. The selected page
-/// sits centred with the end of the previous page and the start of the next one clipped by the
-/// viewport above and below it, and every input (wheel, drag, keyboard) feeds one continuous
-/// scroll offset that eases toward its target instead of swapping one image for another.
+/// Vertical rolodex of tablature pages, stacked the way sheet music reads. Navigating by page
+/// centres the selected page with its neighbours peeking above and below, while dragging lets the
+/// strip rest anywhere — including between two pages. Zoomed in, the strip also scrolls and pans
+/// freely like a document.
 /// </summary>
 public class TablatureCarouselControl : Control
 {
@@ -39,6 +39,12 @@ public class TablatureCarouselControl : Control
     /// </summary>
     public static readonly StyledProperty<double> PageHeightRatioProperty =
         AvaloniaProperty.Register<TablatureCarouselControl, double>(nameof(PageHeightRatio), 0.74);
+
+    /// <summary>Scale applied to every page on top of fitting it to the viewport.</summary>
+    public static readonly StyledProperty<double> ZoomProperty =
+        AvaloniaProperty.Register<TablatureCarouselControl, double>(
+            nameof(Zoom), TablatureZoom.Min, defaultBindingMode: BindingMode.TwoWay,
+            coerce: (_, zoom) => TablatureZoom.Clamp(zoom));
 
     public IEnumerable<TablatureImage>? ItemsSource
     {
@@ -76,13 +82,18 @@ public class TablatureCarouselControl : Control
         set => SetValue(PageHeightRatioProperty, value);
     }
 
+    public double Zoom
+    {
+        get => GetValue(ZoomProperty);
+        set => SetValue(ZoomProperty, value);
+    }
+
     // --- Events ---
     public event EventHandler<ReorderEventArgs>? ReorderRequested;
 
     // --- Layout constants ---
     private const double _horizontalPadding = 16;
     private const double _pageGap = 14;
-    private const double _neighbourOpacity = 0.55;
     private const double _pageCornerRadius = 4;
     private const double _pageBorderThickness = 1;
 
@@ -97,6 +108,7 @@ public class TablatureCarouselControl : Control
     private const double _settlePixels = 0.5;
     private const double _dragThreshold = 4.0;
     private const int _wheelSettleMs = 140;
+    private const double _wheelStepViewportFraction = 0.2;
 
     // --- State ---
     private readonly List<TablatureImage> _items = [];
@@ -109,19 +121,29 @@ public class TablatureCarouselControl : Control
     private Size _layoutBounds;
     private bool _layoutDirty = true;
 
+    // Scroll limits in page units. Pages that fit are bounded by their centres; a page taller
+    // than the viewport extends the range so its top and bottom edges can be reached.
+    private double _minOffset;
+    private double _maxOffset;
+    private double _maxPanX;
+
     private double _displayOffset;
     private double _targetOffset;
+    private double _displayPanX;
+    private double _targetPanX;
     private bool _frameRequested;
     private bool _hasLastFrame;
     private TimeSpan _lastFrameTime;
     private DispatcherTimer? _wheelSettleTimer;
 
     private bool _suppressSelectionSync;
+    private Point? _zoomAnchor;
 
     private bool _isPointerDown;
     private bool _isDragging;
     private Point _pressPoint;
-    private double _pressOffset;
+    private double _pressContentY;
+    private double _pressPanX;
 
     private int _reorderSourceIndex = -1;
     private int _reorderHoverIndex = -1;
@@ -132,6 +154,9 @@ public class TablatureCarouselControl : Control
 
     private int LastIndex => _items.Count - 1;
     private bool IsReordering => _reorderSourceIndex >= 0;
+    private bool IsFreeScrolling => TablatureZoom.IsZoomed(Zoom);
+    private Point ViewportCentre => new(Bounds.Width / 2, Bounds.Height / 2);
+    private double WheelStepPixels => Bounds.Height * _wheelStepViewportFraction;
 
     static TablatureCarouselControl()
     {
@@ -160,8 +185,18 @@ public class TablatureCarouselControl : Control
             return;
         }
 
+        if (change.Property == ZoomProperty)
+        {
+            var (oldZoom, newZoom) = change.GetOldAndNewValue<double>();
+            RescaleAround(_zoomAnchor ?? ViewportCentre, newZoom / oldZoom);
+            return;
+        }
+
         if (change.Property == SelectedIndexProperty && !_suppressSelectionSync)
-            AnimateTo(change.GetNewValue<int>());
+        {
+            EnsureLayout();
+            AnimateTo(RestingOffsetFor(change.GetNewValue<int>()));
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -169,6 +204,7 @@ public class TablatureCarouselControl : Control
         base.OnAttachedToVisualTree(e);
 
         // A glide interrupted by detaching picks up again now there is a render loop to drive it.
+        EnsureLayout();
         if (!IsSettled)
             RequestFrame();
     }
@@ -206,22 +242,23 @@ public class TablatureCarouselControl : Control
             _items.AddRange(ItemsSource);
 
         // A page added, deleted or reordered mid-glide invalidates both the strip layout and
-        // the offset, which can be left pointing past the end.
+        // the offset, which can be left pointing past the end. Laying out again re-clamps it.
         _layoutDirty = true;
         CancelReorder();
-        _displayOffset = ClampToRange(_displayOffset);
-        _targetOffset = ClampToRange(_targetOffset);
+        EnsureLayout();
         InvalidateVisual();
     }
 
-    private double ClampToRange(double offset) => Math.Clamp(offset, 0, Math.Max(0, LastIndex));
+    private double ClampToRange(double offset) => Math.Clamp(offset, _minOffset, _maxOffset);
+
+    private double ClampPanX(double panX) => Math.Clamp(panX, -_maxPanX, _maxPanX);
 
     // --- Strip layout ---
 
     /// <summary>
-    /// Sizes every page to fit the viewport and stacks them into one content-space column.
-    /// Pages render at their natural scale, so what shows above and below the centred page is
-    /// the real bottom of the previous page and top of the next.
+    /// Sizes every page to fit the viewport, scaled by <see cref="Zoom"/>, and stacks them into
+    /// one content-space column. Pages render at their natural scale, so what shows above and
+    /// below the centred page is the real bottom of the previous page and top of the next.
     /// </summary>
     private void EnsureLayout()
     {
@@ -233,11 +270,11 @@ public class TablatureCarouselControl : Control
         _pageSizes.Clear();
         _pageCentres.Clear();
 
-        var box = new Size(
-            Math.Max(0, Bounds.Width - _horizontalPadding * 2),
-            Math.Max(0, Bounds.Height * PageHeightRatio));
+        var availableWidth = Math.Max(0, Bounds.Width - _horizontalPadding * 2);
+        var box = new Size(availableWidth * Zoom, Math.Max(0, Bounds.Height * PageHeightRatio) * Zoom);
 
         var cursor = 0.0;
+        var widest = 0.0;
 
         foreach (var item in _items)
         {
@@ -245,23 +282,102 @@ public class TablatureCarouselControl : Control
             _pageSizes.Add(size);
             _pageCentres.Add(cursor + size.Height / 2);
             cursor += size.Height + _pageGap;
+            widest = Math.Max(widest, size.Width);
         }
+
+        _maxPanX = Math.Max(0, (widest - availableWidth) / 2);
+
+        if (_pageCentres.Count > 0)
+        {
+            _minOffset = OffsetForContentY(RestingContentY(0));
+            _maxOffset = OffsetForContentY(Math.Max(_pageCentres[LastIndex], PageBottom(LastIndex) - Bounds.Height / 2 + _pageGap));
+        }
+        else
+        {
+            _minOffset = 0;
+            _maxOffset = 0;
+        }
+
+        _displayOffset = ClampToRange(_displayOffset);
+        _targetOffset = ClampToRange(_targetOffset);
+        _displayPanX = ClampPanX(_displayPanX);
+        _targetPanX = ClampPanX(_targetPanX);
     }
 
-    /// <summary>Content-space position of a whole or fractional offset between page centres.</summary>
+    private double PageTop(int index) => _pageCentres[index] - _pageSizes[index].Height / 2;
+
+    private double PageBottom(int index) => _pageCentres[index] + _pageSizes[index].Height / 2;
+
+    /// <summary>
+    /// Where the viewport centre rests when a page is navigated to: on the page's centre when it
+    /// fits, otherwise far enough down that the page's top edge sits just inside the viewport.
+    /// </summary>
+    private double RestingContentY(int index) =>
+        Math.Min(_pageCentres[index], PageTop(index) + Bounds.Height / 2 - _pageGap);
+
+    private double RestingOffsetFor(int index)
+    {
+        if (_pageCentres.Count == 0)
+            return 0;
+
+        return ClampToRange(OffsetForContentY(RestingContentY(Math.Clamp(index, 0, LastIndex))));
+    }
+
+    /// <summary>The page under a content-space line, splitting each gap between its two pages.</summary>
+    private int PageIndexAt(double contentY)
+    {
+        for (var i = 0; i < LastIndex; i++)
+        {
+            if (contentY < PageBottom(i) + _pageGap / 2)
+                return i;
+        }
+
+        return Math.Max(0, LastIndex);
+    }
+
+    /// <summary>
+    /// Content-space position of a whole or fractional offset between page centres. Offsets
+    /// beyond either end extend past the end page by its own pitch, which is how a page taller
+    /// than the viewport has its outer edge reached.
+    /// </summary>
     private double ContentYFor(double offset)
     {
         if (_pageCentres.Count == 0)
             return 0;
 
-        var lower = (int)Math.Clamp(Math.Floor(offset), 0, LastIndex);
-        var upper = (int)Math.Clamp(Math.Ceiling(offset), 0, LastIndex);
+        if (offset <= 0)
+            return _pageCentres[0] + offset * EndPitch(0);
 
-        if (lower == upper)
-            return _pageCentres[lower];
+        if (offset >= LastIndex)
+            return _pageCentres[LastIndex] + (offset - LastIndex) * EndPitch(LastIndex);
 
-        return _pageCentres[lower] + (_pageCentres[upper] - _pageCentres[lower]) * (offset - lower);
+        var lower = (int)Math.Floor(offset);
+
+        return _pageCentres[lower] + (_pageCentres[lower + 1] - _pageCentres[lower]) * (offset - lower);
     }
+
+    /// <summary>Inverse of <see cref="ContentYFor"/>.</summary>
+    private double OffsetForContentY(double contentY)
+    {
+        if (_pageCentres.Count == 0)
+            return 0;
+
+        if (contentY <= _pageCentres[0])
+            return (contentY - _pageCentres[0]) / EndPitch(0);
+
+        if (contentY >= _pageCentres[LastIndex])
+            return LastIndex + (contentY - _pageCentres[LastIndex]) / EndPitch(LastIndex);
+
+        var lower = 0;
+        while (_pageCentres[lower + 1] < contentY)
+        {
+            lower++;
+        }
+
+        return lower + (contentY - _pageCentres[lower]) / (_pageCentres[lower + 1] - _pageCentres[lower]);
+    }
+
+    private double EndPitch(int index) => Math.Max(1, _pageSizes[index].Height + _pageGap);
 
     /// <summary>
     /// Pixels between the centred page and its neighbour. Pages vary in height, so this is the
@@ -272,13 +388,65 @@ public class TablatureCarouselControl : Control
         get
         {
             if (_pageCentres.Count < 2)
-                return Math.Max(1, Bounds.Height * PageHeightRatio + _pageGap);
+                return Math.Max(1, Bounds.Height * PageHeightRatio * Zoom + _pageGap);
 
-            var index = (int)Math.Clamp(Math.Round(_displayOffset), 0, LastIndex);
+            var index = PageIndexAt(ContentYFor(_displayOffset));
             var neighbour = index > 0 ? index - 1 : index + 1;
 
             return Math.Max(1, Math.Abs(_pageCentres[index] - _pageCentres[neighbour]));
         }
+    }
+
+    // --- Zoom ---
+
+    /// <summary>
+    /// Relays the strip out at a new zoom while keeping the point under <paramref name="anchor"/>
+    /// fixed. Only the pages scale (the gaps between them don't), so the anchor is held as a
+    /// position within its page rather than as a content-space coordinate.
+    /// </summary>
+    private void RescaleAround(Point anchor, double scale)
+    {
+        if (_layoutDirty || _layoutBounds != Bounds.Size || _pageCentres.Count == 0)
+        {
+            _layoutDirty = true;
+            InvalidateVisual();
+            return;
+        }
+
+        var fromCentre = anchor - ViewportCentre;
+        var anchorY = ContentYFor(_displayOffset) + fromCentre.Y;
+        var page = PageIndexAt(anchorY);
+        var fractionDown = (anchorY - PageTop(page)) / Math.Max(1, _pageSizes[page].Height);
+
+        _layoutDirty = true;
+        EnsureLayout();
+
+        var newAnchorY = PageTop(page) + fractionDown * _pageSizes[page].Height;
+
+        _displayOffset = _targetOffset = ClampToRange(OffsetForContentY(newAnchorY - fromCentre.Y));
+        _displayPanX = _targetPanX = ClampPanX(fromCentre.X - (fromCentre.X - _displayPanX) * scale);
+
+        PublishSelection(_targetOffset);
+        InvalidateVisual();
+    }
+
+    private bool ZoomByWheelDelta(double delta, Point anchor)
+    {
+        if (delta == 0)
+            return false;
+
+        _zoomAnchor = anchor;
+
+        try
+        {
+            Zoom = TablatureZoom.ByWheelDelta(Zoom, delta);
+        }
+        finally
+        {
+            _zoomAnchor = null;
+        }
+
+        return true;
     }
 
     // --- Motion ---
@@ -287,13 +455,17 @@ public class TablatureCarouselControl : Control
     /// Settle in screen pixels rather than page units. The exponential's tail is asymptotic, so
     /// a threshold in pages keeps redrawing sub-pixel movement for hundreds of milliseconds.
     /// </summary>
-    private bool IsSettled => Math.Abs(_targetOffset - _displayOffset) * Pitch < _settlePixels;
+    private bool IsSettled =>
+        Math.Abs(ContentYFor(_targetOffset) - ContentYFor(_displayOffset)) < _settlePixels &&
+        Math.Abs(_targetPanX - _displayPanX) < _settlePixels;
 
     private void AnimateTo(double offset)
     {
         _targetOffset = ClampToRange(offset);
         RequestFrame();
     }
+
+    private void SnapToCentredPage() => AnimateTo(RestingOffsetFor(PageIndexAt(ContentYFor(_targetOffset))));
 
     /// <summary>
     /// Queues exactly one render-loop callback. Everything that moves the strip routes through
@@ -309,6 +481,7 @@ public class TablatureCarouselControl : Control
         {
             // No render loop to drive the ease, so land on the target rather than stall there.
             _displayOffset = _targetOffset;
+            _displayPanX = _targetPanX;
             InvalidateVisual();
             return;
         }
@@ -320,6 +493,7 @@ public class TablatureCarouselControl : Control
     private void OnFrame(TimeSpan frameTime)
     {
         _frameRequested = false;
+        EnsureLayout();
 
         // The render loop hands us its own frame timestamp, so the ease advances by the time the
         // compositor actually spent rather than by what a timer guessed it would be.
@@ -349,22 +523,24 @@ public class TablatureCarouselControl : Control
 
     private void AdvanceEase(double elapsedMs)
     {
+        if (!IsSettled)
+        {
+            // Exponential ease: frame-rate independent, and settles without overshooting.
+            var progress = 1 - Math.Exp(-elapsedMs / _easeTimeConstantMs);
+            _displayOffset += (_targetOffset - _displayOffset) * progress;
+            _displayPanX += (_targetPanX - _displayPanX) * progress;
+        }
+
         if (IsSettled)
         {
             _displayOffset = _targetOffset;
-            return;
+            _displayPanX = _targetPanX;
         }
-
-        // Exponential ease: frame-rate independent, and settles without overshooting.
-        _displayOffset += (_targetOffset - _displayOffset) * (1 - Math.Exp(-elapsedMs / _easeTimeConstantMs));
-
-        if (IsSettled)
-            _displayOffset = _targetOffset;
     }
 
     private void PublishSelection(double offset)
     {
-        var index = (int)ClampToRange(Math.Round(offset));
+        var index = PageIndexAt(ContentYFor(offset));
         if (index == SelectedIndex)
             return;
 
@@ -379,24 +555,68 @@ public class TablatureCarouselControl : Control
     {
         base.OnPointerWheelChanged(e);
 
-        if (ScrollByWheelDelta(e.Delta.Y))
+        if (HandleWheel(e.Delta, e.KeyModifiers, e.GetPosition(this)))
             e.Handled = true;
     }
 
     /// <summary>
-    /// Advances the strip by a wheel delta in pages, returning whether it did anything. Public
-    /// so the hosting view can forward wheel input that landed anywhere else in the tab.
+    /// Applies wheel input, returning whether it did anything: Ctrl zooms, otherwise it scrolls
+    /// and, when zoomed past the viewport's width, pans. Public so the hosting view can forward
+    /// wheel input that landed anywhere else in the tab; that input has no point on the pages to
+    /// zoom around, so it zooms around the viewport centre.
     /// </summary>
-    public bool ScrollByWheelDelta(double delta)
+    public bool HandleWheel(Vector delta, KeyModifiers modifiers, Point? zoomAnchor = null)
     {
-        if (_items.Count < 2 || IsReordering || delta == 0)
+        if (_items.Count == 0 || IsReordering)
             return false;
 
-        // Wheel down advances, as it would in any vertically scrolled document. A whole notch
-        // is a whole page, but fractional trackpad deltas glide between them.
-        _targetOffset = ClampToRange(_targetOffset - delta);
+        EnsureLayout();
+
+        if (modifiers.HasFlag(KeyModifiers.Control))
+            return ZoomByWheelDelta(delta.Y, zoomAnchor ?? ViewportCentre);
+
+        // Mice without a tilt wheel scroll sideways with Shift held.
+        if (modifiers.HasFlag(KeyModifiers.Shift) && delta.X == 0)
+            delta = new Vector(delta.Y, 0);
+
+        var panned = PanByWheelDelta(delta.X);
+        var scrolled = ScrollByWheelDelta(delta.Y);
+
+        return panned || scrolled;
+    }
+
+    private bool PanByWheelDelta(double delta)
+    {
+        if (delta == 0 || _maxPanX <= 0)
+            return false;
+
+        _targetPanX = ClampPanX(_targetPanX + delta * WheelStepPixels);
+        RequestFrame();
+
+        return true;
+    }
+
+    private bool ScrollByWheelDelta(double delta)
+    {
+        if (delta == 0)
+            return false;
+
+        // Wheel down advances, as it would in any vertically scrolled document.
+        if (IsFreeScrolling)
+        {
+            _targetOffset = ClampToRange(OffsetForContentY(ContentYFor(_targetOffset) - delta * WheelStepPixels));
+        }
+        else
+        {
+            if (_items.Count < 2)
+                return false;
+
+            // A whole notch is a whole page, but fractional trackpad deltas glide between them.
+            _targetOffset = ClampToRange(_targetOffset - delta);
+            RestartWheelSettleTimer();
+        }
+
         PublishSelection(_targetOffset);
-        RestartWheelSettleTimer();
         RequestFrame();
 
         return true;
@@ -418,9 +638,11 @@ public class TablatureCarouselControl : Control
     private void OnWheelSettled(object? sender, EventArgs e)
     {
         _wheelSettleTimer!.Stop();
+        EnsureLayout();
 
         // Fractional deltas can park the glide between two pages.
-        AnimateTo(Math.Round(_targetOffset));
+        if (!IsFreeScrolling)
+            SnapToCentredPage();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -430,10 +652,13 @@ public class TablatureCarouselControl : Control
         if (_items.Count == 0 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
+        EnsureLayout();
+
         _isPointerDown = true;
         _isDragging = false;
         _pressPoint = e.GetPosition(this);
-        _pressOffset = _displayOffset;
+        _pressContentY = ContentYFor(_displayOffset);
+        _pressPanX = _displayPanX;
         e.Pointer.Capture(this);
     }
 
@@ -446,11 +671,14 @@ public class TablatureCarouselControl : Control
 
         EnsureLayout();
 
-        var deltaY = e.GetPosition(this).Y - _pressPoint.Y;
+        var delta = e.GetPosition(this) - _pressPoint;
 
         if (!_isDragging)
         {
-            if (Math.Abs(deltaY) < _dragThreshold)
+            // Sideways movement only counts once there is somewhere to pan to, so a slightly
+            // shaky click on an unzoomed page still lands as a click.
+            var panDistance = _maxPanX > 0 ? Math.Abs(delta.X) : 0;
+            if (Math.Abs(delta.Y) < _dragThreshold && panDistance < _dragThreshold)
                 return;
 
             _isDragging = true;
@@ -461,19 +689,19 @@ public class TablatureCarouselControl : Control
 
         if (IsReordering)
         {
-            _reorderDeltaY = deltaY;
+            _reorderDeltaY = delta.Y;
 
             // The strip stays put while a page is carried, so the drop target is measured from
             // the page's own slot and can only land somewhere that is still on screen.
             _reorderHoverIndex = Math.Clamp(
-                _reorderSourceIndex + (int)Math.Round(deltaY / Pitch),
+                _reorderSourceIndex + (int)Math.Round(delta.Y / Pitch),
                 Math.Max(0, _reorderSourceIndex - _renderWindow),
                 Math.Min(LastIndex, _reorderSourceIndex + _renderWindow));
         }
         else
         {
-            _displayOffset = ClampToRange(_pressOffset - deltaY / Pitch);
-            _targetOffset = _displayOffset;
+            _displayOffset = _targetOffset = ClampToRange(OffsetForContentY(_pressContentY - delta.Y));
+            _displayPanX = _targetPanX = ClampPanX(_pressPanX + delta.X);
             PublishSelection(_displayOffset);
         }
 
@@ -486,6 +714,8 @@ public class TablatureCarouselControl : Control
 
         if (!_isPointerDown)
             return;
+
+        EnsureLayout();
 
         // Releasing capture raises PointerCaptureLost synchronously, so the gesture has to be
         // read and torn down before that call or the drop is lost.
@@ -509,18 +739,16 @@ public class TablatureCarouselControl : Control
         }
 
         if (wasDragging)
-        {
-            AnimateTo(Math.Round(_displayOffset));
             return;
-        }
 
-        // A press that never became a drag is a click: bring whichever page was hit to centre.
+        // A press that never became a drag is a click: bring whichever page was hit to rest.
+        // Zoomed in, the page being read stays where the user left it.
         var clickedIndex = HitTestIndex(releasePoint);
-        if (clickedIndex < 0)
+        if (clickedIndex < 0 || (IsFreeScrolling && clickedIndex == SelectedIndex))
             return;
 
-        PublishSelection(clickedIndex);
-        AnimateTo(clickedIndex);
+        PublishSelection(RestingOffsetFor(clickedIndex));
+        AnimateTo(RestingOffsetFor(clickedIndex));
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
@@ -535,7 +763,9 @@ public class TablatureCarouselControl : Control
         _isPointerDown = false;
         _isDragging = false;
         CancelReorder();
-        AnimateTo(Math.Round(_displayOffset));
+        EnsureLayout();
+
+        InvalidateVisual();
     }
 
     private void BeginReorder()
@@ -543,8 +773,9 @@ public class TablatureCarouselControl : Control
         // Freeze the strip: while a page is carried, only that page moves. Leaving a glide
         // running would slide the row out from under the drop target.
         _targetOffset = _displayOffset;
+        _targetPanX = _displayPanX;
 
-        _reorderSourceIndex = (int)ClampToRange(Math.Round(_displayOffset));
+        _reorderSourceIndex = PageIndexAt(ContentYFor(_displayOffset));
         _reorderHoverIndex = _reorderSourceIndex;
         _reorderPressCentreY = SlotCentreY(_reorderSourceIndex);
         _reorderDeltaY = 0;
@@ -598,11 +829,11 @@ public class TablatureCarouselControl : Control
 
         foreach (var (index, slot) in visible)
         {
-            DrawPage(ctx, borderPen, index, SlotCentreY(slot), slot - _displayOffset);
+            DrawPage(ctx, borderPen, index, SlotCentreY(slot));
         }
 
         if (IsReordering)
-            DrawPage(ctx, borderPen, _reorderSourceIndex, _reorderPressCentreY + _reorderDeltaY, 0, isCarried: true);
+            DrawPage(ctx, borderPen, _reorderSourceIndex, _reorderPressCentreY + _reorderDeltaY, isCarried: true);
     }
 
     /// <summary>
@@ -626,13 +857,12 @@ public class TablatureCarouselControl : Control
     private double SlotCentreY(int slot) =>
         Bounds.Height / 2 + (_pageCentres[slot] - ContentYFor(_displayOffset));
 
-    private void DrawPage(DrawingContext ctx, IPen? borderPen, int index, double centreY, double distance,
-        bool isCarried = false)
+    private void DrawPage(DrawingContext ctx, IPen? borderPen, int index, double centreY, bool isCarried = false)
     {
         var size = _pageSizes[index];
 
         var pageRect = new Rect(
-            (Bounds.Width - size.Width) / 2,
+            (Bounds.Width - size.Width) / 2 + _displayPanX,
             centreY - size.Height / 2,
             size.Width,
             size.Height);
@@ -640,7 +870,7 @@ public class TablatureCarouselControl : Control
         if (pageRect.Bottom < 0 || pageRect.Top > Bounds.Height)
             return;
 
-        var opacity = isCarried ? 1 : 1 - (1 - _neighbourOpacity) * Math.Min(Math.Abs(distance), 1);
+        var opacity = TablatureZoom.PageOpacity(pageRect, Bounds.Height, Zoom, isCarried);
         var image = _items[index].Image;
 
         using (ctx.PushOpacity(opacity))
