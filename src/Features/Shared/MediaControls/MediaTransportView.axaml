@@ -14,16 +14,18 @@
     </UserControl.Styles>
 
     <!-- Single row so the timeline spans the remaining width without adding bar height -->
-    <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" ClipToBounds="False">
+    <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Stretch" ClipToBounds="False">
 
         <StackPanel Grid.Column="0"
                     Orientation="Horizontal"
-                    VerticalAlignment="Center"
+                    VerticalAlignment="Stretch"
                     Spacing="10">
 
-            <!-- Playback Controls -->
-            <StackPanel VerticalAlignment="Center" Spacing="6">
-                <StackPanel Orientation="Horizontal"
+            <!-- Playback Controls: symmetric */Auto/* rows keep the buttons vertically centered
+                 whether or not the status notice below them is visible. -->
+            <Grid RowDefinitions="*,Auto,*" VerticalAlignment="Stretch">
+                <StackPanel Grid.Row="1"
+                            Orientation="Horizontal"
                             VerticalAlignment="Center"
                             Spacing="4">
                     <Button Classes="toolbarIcon"
@@ -60,12 +62,15 @@
                 </StackPanel>
 
                 <!-- Conditional status notice: only visible for non-routine states (Loading, Buffering, Errors) -->
-                <Border Background="{DynamicResource DeepBackground}"
+                <Border Grid.Row="2"
+                        Background="{DynamicResource DeepBackground}"
                         BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="1"
                         CornerRadius="4"
                         Padding="8,2"
+                        Margin="0,6,0,0"
                         HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
                         IsVisible="{Binding IsStatusNoticeVisible}">
                     <TextBlock Text="{Binding StatusText}"
                                Foreground="{DynamicResource AccentBrush}"
@@ -75,7 +80,7 @@
                                TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding StatusText}"/>
                 </Border>
-            </StackPanel>
+            </Grid>
 
             <Border Classes="dividerVertical" Margin="2,10"/>
 
