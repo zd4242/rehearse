@@ -435,7 +435,7 @@ public class SongDetailViewModel : ViewModelBase
 
         var homeTab = new SongTabViewModel
         {
-            Title = "+",
+            Title = "Home",
             Media = null,
             ViewModel = _homeTabVmFactory(addNewTabSubject)
         };

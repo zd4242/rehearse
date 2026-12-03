@@ -39,6 +39,7 @@ public class SongTabViewModel : ReactiveObject, IInlineRenamable, IDisposable
     // Content for the main content area — null while docked, so only the split pane builds its view.
     [ObservableAsProperty] public ViewModelBase? PrimaryContent { get; }
 
+    public bool IsHome => Media == null;
     public bool IsClosable => CloseCommand != null;
     public bool IsVideo => ViewModel is IVideoPlayerViewModel;
     public MediaControlsViewModel? MediaControls => (ViewModel as IVideoPlayerViewModel)?.MediaControlsViewModel;

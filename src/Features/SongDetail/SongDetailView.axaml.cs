@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Windows.Input;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -43,13 +42,6 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
     private void OnSplitPaneResizerDragCompleted(object? sender, VectorEventArgs e)
     {
         ViewModel?.CommitSplitPaneWidth();
-    }
-
-    // The home tab has no media, so none of the tab actions apply to it.
-    private void OnTabContextMenuOpening(object? sender, CancelEventArgs e)
-    {
-        if (sender is ContextMenu { DataContext: SongTabViewModel { Media: null } })
-            e.Cancel = true;
     }
 
     // Tunnels so it runs before any child handles the press. Clicks on the native video surface
@@ -265,27 +257,32 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
     }
 
     // Positions the single overlay drop indicator so it visually straddles the gap between
-    // the indicator-carrying tab and its neighbour (or sits on the leading edge of the first
-    // tab when there is no predecessor). The indicator is 2px wide, so a left margin of
-    // (gap-centre - 1) centres it exactly on the boundary.
+    // the indicator-carrying tab and its neighbour. The indicator is 2px wide, so a left
+    // margin of (gap-centre - 1) centres it exactly in the 6px gap.
     private void PositionTabDropIndicator(Control anchorControl, bool showAfter)
     {
         var indicator = this.FindControl<Border>("TabDropIndicator");
         if (indicator?.Parent is not Control overlayHost)
             return;
 
-        var topLeft = anchorControl.TranslatePoint(new Point(0, 0), overlayHost);
+        // Always measure the outer TabStripItem (not the inner DataTemplate Border, which is
+        // inset by the 1px tab border) so the coordinates align with the visual tab edges.
+        var tabItem = anchorControl as TabStripItem
+            ?? anchorControl.FindAncestorOfType<TabStripItem>()
+            ?? anchorControl;
+
+        var topLeft = tabItem.TranslatePoint(new Point(0, 0), overlayHost);
         if (topLeft == null)
             return;
 
-        // TabStripItem.Margin is "0,0,4,0", so the visible gap to the right of each tab
-        // is 4px. Half of that (2px) is the gap centre relative to the tab's right edge.
-        const double GapHalf = 2.0;
+        // TabStripItem.Margin is "0,0,6,0", so the visible gap between tabs is 6px.
+        // Half of that (3px) is the gap centre relative to either adjacent tab's edge.
+        const double GapHalf = 3.0;
         const double IndicatorHalfWidth = 1.0;
 
         double centreX = showAfter
-            ? topLeft.Value.X + anchorControl.Bounds.Width + GapHalf
-            : topLeft.Value.X; // leading edge of the first tab
+            ? topLeft.Value.X + tabItem.Bounds.Width + GapHalf
+            : topLeft.Value.X - GapHalf;
         indicator.Margin = new Thickness(centreX - IndicatorHalfWidth, 0, 0, 0);
         indicator.IsVisible = true;
     }
