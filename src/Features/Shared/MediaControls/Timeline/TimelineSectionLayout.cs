@@ -1,0 +1,280 @@
+using Rehearse.Models;
+
+namespace Rehearse.Features.Shared.MediaControls.Timeline;
+
+public readonly record struct TimelineSectionPlacement(
+    LoopSection Section,
+    int Lane,
+    double X0,
+    double X1,
+    double Top,
+    double Height)
+{
+    public Rect Bounds => new(X0, Top, Math.Max(0, X1 - X0), Height);
+}
+
+public readonly record struct TimelineTrackMetrics(
+    int LaneCount,
+    double BaseTrackHeight,
+    double TrackTop,
+    double TrackHeight,
+    double LaneHeight,
+    double LaneGap);
+
+/// <summary>
+/// Assigns loop sections to adaptive swimlanes and computes non-muddy segment geometry with
+/// YouTube-style divider gaps between touching segments.
+/// </summary>
+public static class TimelineSectionLayout
+{
+    public const int MaxLanes = 3;
+    public const double AdjacentGapPx = 2.0;
+    public const double MinWidthForGapInsetPx = 3.0;
+    private const double _touchEpsilonSeconds = 1e-4;
+
+    /// <summary>
+    /// Greedy interval packing over all valid sections so lane identity stays stable while
+    /// zooming or panning. Longer sections sort first at identical start times so container loops
+    /// remain consistently anchored on Lane 0 while nested sub-loops stack above/below cleanly.
+    /// </summary>
+    public static (Dictionary<LoopSection, int> Lanes, int LaneCount) AssignLanes(IReadOnlyList<LoopSection> sections)
+    {
+        var lanes = new Dictionary<LoopSection, int>(sections.Count);
+        var valid = new List<LoopSection>(sections.Count);
+
+        for (int i = 0; i < sections.Count; i++)
+        {
+            var s = sections[i];
+            if (s.StartTime.HasValue && s.EndTime.HasValue && s.EndTime.Value > s.StartTime.Value)
+                valid.Add(s);
+        }
+
+        if (valid.Count == 0)
+            return (lanes, 1);
+
+        valid.Sort((a, b) =>
+        {
+            var startCmp = a.StartTime!.Value.CompareTo(b.StartTime!.Value);
+            if (startCmp != 0)
+                return startCmp;
+
+            var durA = a.EndTime!.Value - a.StartTime.Value;
+            var durB = b.EndTime!.Value - b.StartTime.Value;
+            return durB.CompareTo(durA);
+        });
+
+        var laneEndTimes = new List<double>(MaxLanes);
+
+        for (int i = 0; i < valid.Count; i++)
+        {
+            var section = valid[i];
+            var startSec = section.StartTime!.Value.TotalSeconds;
+            var endSec = section.EndTime!.Value.TotalSeconds;
+
+            int assignedLane = -1;
+            for (int l = 0; l < laneEndTimes.Count; l++)
+            {
+                if (laneEndTimes[l] <= startSec + _touchEpsilonSeconds)
+                {
+                    assignedLane = l;
+                    laneEndTimes[l] = endSec;
+                    break;
+                }
+            }
+
+            if (assignedLane < 0)
+            {
+                if (laneEndTimes.Count < MaxLanes)
+                {
+                    assignedLane = laneEndTimes.Count;
+                    laneEndTimes.Add(endSec);
+                }
+                else
+                {
+                    // Beyond MaxLanes, place on whichever lane finishes earliest to minimize overlap.
+                    int bestLane = 0;
+                    for (int l = 1; l < laneEndTimes.Count; l++)
+                    {
+                        if (laneEndTimes[l] < laneEndTimes[bestLane])
+                            bestLane = l;
+                    }
+
+                    assignedLane = bestLane;
+                    laneEndTimes[bestLane] = Math.Max(laneEndTimes[bestLane], endSec);
+                }
+            }
+
+            lanes[section] = assignedLane;
+        }
+
+        return (lanes, Math.Max(1, laneEndTimes.Count));
+    }
+
+    public static TimelineTrackMetrics ComputeTrackMetrics(int laneCount, double trackCenterY, double hoverT)
+    {
+        laneCount = Math.Clamp(laneCount, 1, MaxLanes);
+        hoverT = Math.Clamp(hoverT, 0, 1);
+
+        double laneH;
+        double laneGap;
+        double baseH;
+
+        switch (laneCount)
+        {
+            case 1:
+                laneH = Lerp(6.0, 11.0, hoverT);
+                laneGap = 0.0;
+                baseH = laneH;
+                break;
+            case 2:
+                laneH = Lerp(4.0, 6.5, hoverT);
+                laneGap = Lerp(2.0, 2.5, hoverT);
+                baseH = laneH * 2 + laneGap;
+                break;
+            default:
+                laneH = Lerp(3.0, 5.0, hoverT);
+                laneGap = Lerp(1.5, 2.0, hoverT);
+                baseH = laneH * 3 + laneGap * 2;
+                break;
+        }
+
+        var trackTop = trackCenterY - baseH / 2.0;
+        return new TimelineTrackMetrics(laneCount, baseH, trackTop, baseH, laneH, laneGap);
+    }
+
+    public static double HoverPopAmount(int laneCount) => laneCount switch
+    {
+        1 => 3.0,
+        2 => 2.0,
+        _ => 1.5
+    };
+
+    /// <summary>
+    /// Computes pixel rectangles for all visible sections across their assigned lanes, applying
+    /// subtle YouTube-style 2px gaps where consecutive segments touch on the same lane.
+    /// </summary>
+    public static List<TimelineSectionPlacement> ComputePlacements(
+        IReadOnlyList<LoopSection> sections,
+        Dictionary<LoopSection, int> laneMap,
+        TimelineTrackMetrics metrics,
+        in TimelineProjection projection,
+        double minBarWidth = 1.0)
+    {
+        var result = new List<TimelineSectionPlacement>(sections.Count);
+        if (projection.Span <= 1e-6 || sections.Count == 0)
+            return result;
+
+        var byLane = new List<(LoopSection Section, double X0, double X1)>[metrics.LaneCount];
+        for (int l = 0; l < metrics.LaneCount; l++)
+            byLane[l] = [];
+
+        for (int i = 0; i < sections.Count; i++)
+        {
+            var s = sections[i];
+            if (!laneMap.TryGetValue(s, out int lane))
+                continue;
+
+            if (!s.StartTime.HasValue || !s.EndTime.HasValue)
+                continue;
+
+            if (!projection.Intersects(s.StartTime.Value, s.EndTime.Value))
+                continue;
+
+            var (x0, x1) = projection.BarExtent(s.StartTime.Value, s.EndTime.Value, minBarWidth);
+            byLane[Math.Clamp(lane, 0, metrics.LaneCount - 1)].Add((s, x0, x1));
+        }
+
+        var halfGap = AdjacentGapPx / 2.0;
+
+        for (int lane = 0; lane < metrics.LaneCount; lane++)
+        {
+            var list = byLane[lane];
+            if (list.Count == 0)
+                continue;
+
+            list.Sort((a, b) => a.X0.CompareTo(b.X0));
+            var laneTop = metrics.TrackTop + lane * (metrics.LaneHeight + metrics.LaneGap);
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                var (section, x0, x1) = list[i];
+                var adjX0 = x0;
+                var adjX1 = x1;
+
+                if (i > 0 && x0 - list[i - 1].X1 < AdjacentGapPx)
+                {
+                    if (adjX1 - (adjX0 + halfGap) >= MinWidthForGapInsetPx)
+                        adjX0 += halfGap;
+                }
+
+                if (i < list.Count - 1 && list[i + 1].X0 - x1 < AdjacentGapPx)
+                {
+                    if ((adjX1 - halfGap) - adjX0 >= MinWidthForGapInsetPx)
+                        adjX1 -= halfGap;
+                }
+
+                result.Add(new TimelineSectionPlacement(section, lane, adjX0, adjX1, laneTop, metrics.LaneHeight));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Resolves which section is directly under the pointer. Checks exact lane Y first (with a
+    /// generous vertical capture zone above/below the track), falling back to the nearest lane
+    /// covering X when the pointer is in the hover margin above or below the ribbons.
+    /// </summary>
+    public static LoopSection? HitTestSection(
+        IReadOnlyList<TimelineSectionPlacement> placements,
+        Point pointerPos,
+        double verticalMargin = 10.0)
+    {
+        LoopSection? exactMatch = null;
+        LoopSection? nearestLaneMatch = null;
+        double bestCenterDist = double.MaxValue;
+
+        for (int i = 0; i < placements.Count; i++)
+        {
+            var p = placements[i];
+            if (pointerPos.X < p.X0 || pointerPos.X > p.X1)
+                continue;
+
+            if (pointerPos.Y >= p.Top - 1.0 && pointerPos.Y <= p.Top + p.Height + 1.0)
+            {
+                exactMatch = p.Section;
+                break;
+            }
+
+            if (pointerPos.Y >= p.Top - verticalMargin && pointerPos.Y <= p.Top + p.Height + verticalMargin)
+            {
+                var dist = Math.Abs(pointerPos.Y - (p.Top + p.Height / 2.0));
+                if (dist < bestCenterDist)
+                {
+                    bestCenterDist = dist;
+                    nearestLaneMatch = p.Section;
+                }
+            }
+        }
+
+        return exactMatch ?? nearestLaneMatch;
+    }
+
+    public static List<LoopSection> GetSectionsAtTime(IReadOnlyList<LoopSection> sections, TimeSpan time)
+    {
+        var matches = new List<LoopSection>();
+        for (int i = 0; i < sections.Count; i++)
+        {
+            var s = sections[i];
+            if (s.StartTime.HasValue && s.EndTime.HasValue
+                && time >= s.StartTime.Value && time <= s.EndTime.Value)
+            {
+                matches.Add(s);
+            }
+        }
+
+        return matches;
+    }
+
+    private static double Lerp(double a, double b, double t) => a + (b - a) * t;
+}

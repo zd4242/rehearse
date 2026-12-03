@@ -2,6 +2,7 @@ using System.IO;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Threading;
 using Avalonia.Threading;
 using LibVLCSharp.Shared;
 using ReactiveUI;
@@ -17,8 +18,10 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 {
     private readonly IVlcInitializationService _vlcInitializationService;
     private readonly IVideoStorageService _videoStorageService;
+    private readonly IVideoStoryboardService _storyboardService;
     private readonly ILoggingService _loggingService;
     private LibVLC? _libVlc;
+    private CancellationTokenSource? _storyboardCts;
 
     private bool _isDisposed;
 
@@ -37,12 +40,14 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         ISettingsService settingsService,
         IVlcInitializationService vlcInitializationService,
         IVideoStorageService videoStorageService,
+        IVideoStoryboardService storyboardService,
         ILoggingService loggingService,
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, settingsService, mediaControlsFactory)
     {
         _vlcInitializationService = vlcInitializationService;
         _videoStorageService = videoStorageService;
+        _storyboardService = storyboardService;
         _loggingService = loggingService;
 
         this.WhenAnyValue(x => x.Media, x => x.MediaPlayer)
@@ -150,11 +155,54 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             // making loop section markers visible on the timeline immediately.
             await vlcMedia.Parse(MediaParseOptions.ParseLocal);
             if (vlcMedia.Duration >= 0)
-                InternalDuration = TimeSpan.FromMilliseconds(vlcMedia.Duration);
+            {
+                var duration = TimeSpan.FromMilliseconds(vlcMedia.Duration);
+                InternalDuration = duration;
+                _ = LoadStoryboardAsync(media.VideoId, videoPath, duration);
+            }
         }
         catch (Exception ex)
         {
             _loggingService.Error($"Failed to load local video {videoPath}", ex);
+        }
+    }
+
+    private async Task LoadStoryboardAsync(Guid videoId, string videoPath, TimeSpan duration)
+    {
+        CancelStoryboardLoad();
+        if (_isDisposed)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _storyboardCts = cts;
+        var storyboard = await _storyboardService.GetLocalStoryboardAsync(videoId, videoPath, duration, cts.Token);
+
+        if (_isDisposed || cts.IsCancellationRequested)
+        {
+            storyboard?.Dispose();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_isDisposed || cts.IsCancellationRequested)
+            {
+                storyboard?.Dispose();
+                return;
+            }
+
+            MediaControlsViewModel.SetStoryboard(storyboard);
+        });
+    }
+
+    private void CancelStoryboardLoad()
+    {
+        var cts = _storyboardCts;
+        _storyboardCts = null;
+        if (cts != null)
+        {
+            cts.Cancel();
+            cts.Dispose();
         }
     }
 
@@ -196,6 +244,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
         if (disposing)
         {
+            CancelStoryboardLoad();
             var playerToDispose = MediaPlayer;
             MediaPlayer = null;
 

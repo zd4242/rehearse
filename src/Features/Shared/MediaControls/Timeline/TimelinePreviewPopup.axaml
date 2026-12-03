@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:timeline="clr-namespace:Rehearse.Features.Shared.MediaControls.Timeline"
+             x:Class="Rehearse.Features.Shared.MediaControls.Timeline.TimelinePreviewPopup"
+             IsHitTestVisible="False"
+             Focusable="False">
+    <Popup x:Name="PreviewPopup"
+           Placement="TopEdgeAlignedLeft"
+           IsLightDismissEnabled="False"
+           OverlayDismissEventPassThrough="True"
+           WindowManagerAddShadowHint="False"
+           IsHitTestVisible="False"
+           Focusable="False">
+        <Border x:Name="CardBorder"
+                Background="#F01A1715"
+                BorderBrush="#40FFFFFF"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="5"
+                Margin="0,0,0,6"
+                BoxShadow="0 4 16 0 #99000000"
+                IsHitTestVisible="False">
+            <StackPanel Spacing="4" HorizontalAlignment="Center" IsHitTestVisible="False">
+                <!-- Video Frame Thumbnail (collapses cleanly when unavailable) -->
+                <Border x:Name="ThumbnailContainer"
+                        IsVisible="False"
+                        CornerRadius="5"
+                        Background="#FF0E0D0C"
+                        BorderBrush="#22FFFFFF"
+                        BorderThickness="1"
+                        ClipToBounds="True"
+                        HorizontalAlignment="Center">
+                    <timeline:StoryboardFrameView x:Name="FrameView"
+                                                  Width="176"
+                                                  Height="99"
+                                                  CornerRadius="4"/>
+                </Border>
+
+                <!-- Timestamp + Boundary Drag Tag -->
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Spacing="5"
+                            Margin="4,1,4,0">
+                    <TextBlock x:Name="DragPrefixText"
+                               IsVisible="False"
+                               Foreground="{DynamicResource AccentBrush}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TimestampText"
+                               Foreground="White"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Primary Section Label -->
+                <StackPanel x:Name="PrimarySectionRow"
+                            IsVisible="False"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Spacing="5"
+                            Margin="4,0,4,1">
+                    <Ellipse x:Name="PrimarySectionDot"
+                             Width="7"
+                             Height="7"
+                             VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PrimarySectionName"
+                               Foreground="#E6F0ECE8"
+                               FontSize="11"
+                               FontWeight="Medium"
+                               MaxWidth="168"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Additional Overlapping Sections -->
+                <StackPanel x:Name="SecondarySectionsRow"
+                            IsVisible="False"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Spacing="4"
+                            Margin="4,-1,4,1">
+                    <TextBlock x:Name="SecondarySectionsText"
+                               Foreground="#99B8B3AE"
+                               FontSize="10"
+                               MaxWidth="172"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Popup>
+</UserControl>

@@ -60,6 +60,7 @@ public class MediaControlsViewModel : ViewModelBase
     [Reactive] public bool IsLastTickFired { get; private set; }
 
     [Reactive] public bool IsAudioPreviewEnabled { get; set; }
+    [Reactive] public VideoStoryboard? CurrentStoryboard { get; private set; }
 
     // --- Commands ---
     public ReactiveCommand<Unit, Unit> PlayPauseCommand { get; }
@@ -420,6 +421,22 @@ public class MediaControlsViewModel : ViewModelBase
             .DisposeWith(Disposables);
 
         SetUpHotkeys(hotkeyService);
+
+        Disposables.Add(Disposable.Create(() =>
+        {
+            CurrentStoryboard?.Dispose();
+            CurrentStoryboard = null;
+        }));
+    }
+
+    public void SetStoryboard(VideoStoryboard? storyboard)
+    {
+        if (ReferenceEquals(CurrentStoryboard, storyboard))
+            return;
+
+        var previous = CurrentStoryboard;
+        CurrentStoryboard = storyboard;
+        previous?.Dispose();
     }
 
     private void SetUpHotkeys(IHotkeyService hotkeyService)
@@ -506,6 +523,20 @@ public class MediaControlsViewModel : ViewModelBase
                 ZoomToSelectedLoopCommand,
                 scope
             ).DisposeWith(d);
+
+            // '[' -> set selected loop start to current time
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.OemOpenBrackets),
+                SetLoopStartCommand,
+                scope
+            ).DisposeWith(d);
+
+            // ']' -> set selected loop end to current time
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.OemCloseBrackets),
+                SetLoopEndCommand,
+                scope
+            ).DisposeWith(d);
         });
     }
 
@@ -574,6 +605,12 @@ public class MediaControlsViewModel : ViewModelBase
         _audioPreviewController.EndAudioPreviewIfActive();
         if (section.StartTime.HasValue)
             _player.SeekTo(section.StartTime.Value);
+    }
+
+    public void SelectAndSeekToLoopSection(LoopSection section)
+    {
+        SetSelectedLoopSection(section, isProgrammatic: false);
+        SeekToLoopSection(section);
     }
 
     private async Task RestartLoopAsync()
@@ -725,7 +762,7 @@ public class MediaControlsViewModel : ViewModelBase
         LoopingManager.Items.Remove(section);
     }
 
-    public async Task AdjustActiveLoopStartTime(double delta)
+    public async Task AdjustActiveLoopStartTime(double delta, bool save = true)
     {
         if (IsLocked)
             return;
@@ -735,11 +772,12 @@ public class MediaControlsViewModel : ViewModelBase
             (section, time) => section.StartTime = time,
             (section, clampedTime) => section.EndTime.HasValue
                 ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds - LoopSection.MinDuration.TotalSeconds)
-                : clampedTime);
+                : clampedTime,
+            save);
         TryRequestActiveBoundaryAudioPreview(BoundaryEdge.Start);
     }
 
-    public async Task AdjustActiveLoopEndTime(double delta)
+    public async Task AdjustActiveLoopEndTime(double delta, bool save = true)
     {
         if (IsLocked)
             return;
@@ -749,8 +787,42 @@ public class MediaControlsViewModel : ViewModelBase
             (section, time) => section.EndTime = time,
             (section, clampedTime) => section.StartTime.HasValue
                 ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds + LoopSection.MinDuration.TotalSeconds)
-                : clampedTime);
+                : clampedTime,
+            save);
         TryRequestActiveBoundaryAudioPreview(BoundaryEdge.End);
+    }
+
+    public async Task SetActiveLoopStartTimeAsync(TimeSpan targetTime, bool save = true)
+    {
+        if (IsLocked || LoopingManager.SelectedLoopSections.Count != 1)
+            return;
+
+        var section = LoopingManager.SelectedLoopSections[0];
+        var clampedSeconds = Math.Clamp(targetTime.TotalSeconds, 0, Math.Max(0, Duration.TotalSeconds));
+        if (section.EndTime.HasValue)
+            clampedSeconds = Math.Min(clampedSeconds, section.EndTime.Value.TotalSeconds - LoopSection.MinDuration.TotalSeconds);
+        clampedSeconds = Math.Max(0, clampedSeconds);
+
+        section.StartTime = TimeSpan.FromSeconds(clampedSeconds);
+        TryRequestActiveBoundaryAudioPreview(BoundaryEdge.Start);
+        if (save)
+            await SaveChangesAsync();
+    }
+
+    public async Task SetActiveLoopEndTimeAsync(TimeSpan targetTime, bool save = true)
+    {
+        if (IsLocked || LoopingManager.SelectedLoopSections.Count != 1)
+            return;
+
+        var section = LoopingManager.SelectedLoopSections[0];
+        var clampedSeconds = Math.Clamp(targetTime.TotalSeconds, 0, Math.Max(0, Duration.TotalSeconds));
+        if (section.StartTime.HasValue)
+            clampedSeconds = Math.Max(clampedSeconds, section.StartTime.Value.TotalSeconds + LoopSection.MinDuration.TotalSeconds);
+
+        section.EndTime = TimeSpan.FromSeconds(clampedSeconds);
+        TryRequestActiveBoundaryAudioPreview(BoundaryEdge.End);
+        if (save)
+            await SaveChangesAsync();
     }
 
     private void TryRequestActiveBoundaryAudioPreview(BoundaryEdge edge)
@@ -897,7 +969,8 @@ public class MediaControlsViewModel : ViewModelBase
         double delta,
         Func<LoopSection, TimeSpan?> timeGetter,
         Action<LoopSection, TimeSpan> timeSetter,
-        Func<LoopSection, double, double> boundaryConstraint)
+        Func<LoopSection, double, double> boundaryConstraint,
+        bool save = true)
     {
         if (LoopingManager.SelectedLoopSections.Count != 1)
             return;
@@ -917,7 +990,8 @@ public class MediaControlsViewModel : ViewModelBase
         if (clampedTimeSeconds != currentTime.Value.TotalSeconds)
         {
             timeSetter(loopSection, TimeSpan.FromSeconds(clampedTimeSeconds));
-            await SaveChangesAsync();
+            if (save)
+                await SaveChangesAsync();
         }
     }
 

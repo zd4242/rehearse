@@ -53,6 +53,7 @@ public partial class App : Application
         services.AddSingleton<IYouTubeVideoDownloaderService, YouTubeVideoDownloaderService>();
         services.AddSingleton<IHotkeyService, HotkeyService>();
         services.AddSingleton<IVlcInitializationService, VlcInitializationService>();
+        services.AddSingleton<IVideoStoryboardService, VideoStoryboardService>();
         services.AddSingleton<IVideoStorageService, FileVideoStorageService>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
         services.AddSingleton<IMediaLinkService, MediaLinkService>();

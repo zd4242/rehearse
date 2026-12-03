@@ -4,8 +4,10 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Windows.Input;
 using Avalonia.Input;
+using Avalonia.Threading;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Enums;
@@ -21,6 +23,9 @@ namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideoMedia>
 {
     private readonly ILoggingService _loggingService;
+    private readonly IVideoStoryboardService _storyboardService;
+    private CancellationTokenSource? _storyboardCts;
+    private string? _storyboardLoadedVideoId;
 
     private bool _isInitializing = false;
     private bool _isDisposed = false;
@@ -60,12 +65,14 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
         ISongDataService songDataService,
         ISettingsService settingsService,
         IHotkeyService hotkeyService,
+        IVideoStoryboardService storyboardService,
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, settingsService, mediaControlsFactory)
     {
         InternalVolume = PlaybackDefaults.Volume;
 
         _loggingService = loggingService;
+        _storyboardService = storyboardService;
 
         SaveUrlCommand = ReactiveCommand.CreateFromTask(SaveUrlAsync);
 
@@ -162,7 +169,18 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
                 // Sync Duration
                 controller.WhenAnyValue(x => x.Duration)
-                    .Subscribe(dur => InternalDuration = TimeSpan.FromSeconds(dur))
+                    .Subscribe(dur =>
+                    {
+                        var ts = TimeSpan.FromSeconds(dur);
+                        InternalDuration = ts;
+                        if (ts.TotalSeconds > 0.5
+                            && !string.IsNullOrWhiteSpace(ParsedVideoId)
+                            && _storyboardLoadedVideoId != ParsedVideoId)
+                        {
+                            _storyboardLoadedVideoId = ParsedVideoId;
+                            _ = LoadStoryboardAsync(ParsedVideoId, ts);
+                        }
+                    })
                     .DisposeWith(d);
 
                 // Sync Playback Status (IsPlaying)
@@ -257,6 +275,10 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
             HasInitializedPlayer = false;
         }
 
+        CancelStoryboardLoad();
+        _storyboardLoadedVideoId = null;
+        MediaControlsViewModel.SetStoryboard(null);
+
         InputUrl = url;
 
         if (string.IsNullOrWhiteSpace(newVideoId))
@@ -344,6 +366,45 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
         }
     }
 
+    private async Task LoadStoryboardAsync(string videoId, TimeSpan duration)
+    {
+        CancelStoryboardLoad();
+        if (_isDisposed)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _storyboardCts = cts;
+        var storyboard = await _storyboardService.GetYouTubeStoryboardAsync(videoId, duration, cts.Token);
+
+        if (_isDisposed || cts.IsCancellationRequested)
+        {
+            storyboard?.Dispose();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_isDisposed || cts.IsCancellationRequested)
+            {
+                storyboard?.Dispose();
+                return;
+            }
+
+            MediaControlsViewModel.SetStoryboard(storyboard);
+        });
+    }
+
+    private void CancelStoryboardLoad()
+    {
+        var cts = _storyboardCts;
+        _storyboardCts = null;
+        if (cts != null)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (_isDisposed)
@@ -351,6 +412,7 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
         if (disposing)
         {
+            CancelStoryboardLoad();
             // The view outlives this VM while the page transition fades it out, and the native WebView
             // can't fade with it, so hide it before its content is cleared to a blank white page.
             CurrentState = VideoPlayerDisplayState.Closed;

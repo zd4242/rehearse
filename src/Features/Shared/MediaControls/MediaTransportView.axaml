@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:Rehearse.Features.Shared.MediaControls"
+             xmlns:timeline="clr-namespace:Rehearse.Features.Shared.MediaControls.Timeline"
              xmlns:converters="clr-namespace:Rehearse.Converters"
              x:Class="Rehearse.Features.Shared.MediaControls.MediaTransportView"
              x:DataType="controls:MediaControlsViewModel">
@@ -162,23 +163,141 @@
             </StackPanel>
         </StackPanel>
 
-        <!-- Video Timeline Scrubber -->
-        <controls:VideoTimelineControl
-            Grid.Column="1"
-            x:Name="Timeline"
-            CurrentTime="{Binding CurrentTime}"
-            Duration="{Binding Duration}"
-            LoopSections="{Binding LoopingManager.AllLoopSections}"
-            LoopGroups="{Binding LoopingManager.LoopGroups}"
-            SelectedLoopSections="{Binding LoopingManager.SelectedLoopSections}"
-            ExternalPreviewedLoopSections="{Binding LoopingManager.PreviewedLoopSections}"
-            TickFiredCount="{Binding TickFiredCount}"
-            IsLastTickFired="{Binding IsLastTickFired}"
-            IsLocked="{Binding IsLocked}"
-            IsPlaying="{Binding IsPlaying}"
-            PlaybackRate="{Binding PlaybackRate}"
-            IsEnabled="{Binding AreControlsEnabled}"
-            Height="110"
-            Margin="14,0,0,0"/>
+        <!-- Video Timeline + YouTube-style Footer Bar -->
+        <Grid Grid.Column="1"
+              RowDefinitions="Auto,Auto"
+              VerticalAlignment="Center"
+              Margin="14,0,0,0"
+              ClipToBounds="False">
+
+            <Panel Grid.Row="0" ClipToBounds="False">
+                <controls:VideoTimelineControl
+                    x:Name="Timeline"
+                    CurrentTime="{Binding CurrentTime}"
+                    Duration="{Binding Duration}"
+                    LoopSections="{Binding LoopingManager.AllLoopSections}"
+                    LoopGroups="{Binding LoopingManager.LoopGroups}"
+                    SelectedLoopSections="{Binding LoopingManager.SelectedLoopSections}"
+                    ExternalPreviewedLoopSections="{Binding LoopingManager.PreviewedLoopSections}"
+                    TickFiredCount="{Binding TickFiredCount}"
+                    IsLastTickFired="{Binding IsLastTickFired}"
+                    IsLocked="{Binding IsLocked}"
+                    IsPlaying="{Binding IsPlaying}"
+                    PlaybackRate="{Binding PlaybackRate}"
+                    LoopingActive="{Binding LoopingManager.LoopingActive}"
+                    IsAudioPreviewingBoundary="{Binding LoopingManager.IsAudioPreviewingBoundary}"
+                    AudioPreviewWindowStart="{Binding LoopingManager.AudioPreviewWindowStart}"
+                    AudioPreviewWindowEnd="{Binding LoopingManager.AudioPreviewWindowEnd}"
+                    IsEnabled="{Binding AreControlsEnabled}"
+                    Height="66"/>
+
+                <timeline:TimelinePreviewPopup x:Name="PreviewPopupHost"/>
+            </Panel>
+
+            <!-- Compact Footer Row: Timecode · Active Section | Stationary Boundary Capsule | Zoom Reset -->
+            <Grid Grid.Row="1"
+                  ColumnDefinitions="*,Auto,Auto"
+                  Margin="12,2,12,0"
+                  MinHeight="24"
+                  IsEnabled="{Binding AreControlsEnabled}">
+
+                <!-- Left: Time readout + Active section name -->
+                <StackPanel Grid.Column="0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Spacing="8">
+                    <TextBlock x:Name="FooterTimeText"
+                               Text="0:00 / 0:00"
+                               Foreground="#E6F0ECE8"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="6"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding LoopingManager.SingleActiveLoopSection}">
+                        <TextBlock Text="·"
+                                   Foreground="{DynamicResource SubtleForeground}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"/>
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Fill="{Binding LoopingManager.SingleSelectedSection?.ColorBrush}"
+                                 VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding LoopingManager.SingleSelectedSection?.Name}"
+                                   Foreground="{DynamicResource MutedForeground}"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   MaxWidth="180"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Center/Right: Stationary Loop Boundary Adjustment Capsule -->
+                <Border Grid.Column="1"
+                        Classes="loopBoundaryCapsule"
+                        Margin="8,0,0,0"
+                        IsVisible="{Binding LoopingManager.SingleActiveLoopSection}">
+                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <Button Classes="boundarySetButton"
+                                Command="{Binding SetLoopStartCommand}"
+                                IsEnabled="{Binding !IsLocked}"
+                                ToolTip.Tip="Set loop start to current time ([)">
+                            <PathIcon Data="M6,5H8V19H6V5M10,12L18,6V18L10,12Z"
+                                      Width="10"
+                                      Height="10"/>
+                        </Button>
+
+                        <timeline:ScrubbableTimecodeControl
+                            x:Name="StartTimecode"
+                            Time="{Binding LoopingManager.SingleSelectedSection?.StartTime}"
+                            IsLocked="{Binding IsLocked}"
+                            ToolTip.Tip="Loop Start — scroll to nudge (±0.05s, Shift ±0.01s, Ctrl ±0.25s), drag horizontally to scrub, or click to type"/>
+
+                        <TextBlock Text="–"
+                                   Foreground="{DynamicResource SubtleForeground}"
+                                   FontSize="11"
+                                   VerticalAlignment="Center"
+                                   Margin="1,0"/>
+
+                        <timeline:ScrubbableTimecodeControl
+                            x:Name="EndTimecode"
+                            Time="{Binding LoopingManager.SingleSelectedSection?.EndTime}"
+                            IsLocked="{Binding IsLocked}"
+                            ToolTip.Tip="Loop End — scroll to nudge (±0.05s, Shift ±0.01s, Ctrl ±0.25s), drag horizontally to scrub, or click to type"/>
+
+                        <Button Classes="boundarySetButton"
+                                Command="{Binding SetLoopEndCommand}"
+                                IsEnabled="{Binding !IsLocked}"
+                                ToolTip.Tip="Set loop end to current time (])">
+                            <PathIcon Data="M16,5H18V19H16V5M6,6L14,12L6,18V6Z"
+                                      Width="10"
+                                      Height="10"/>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- Far Right: Clickable Zoom Reset Pill (visible only when zoomed) -->
+                <Button Grid.Column="2"
+                        x:Name="ZoomResetButton"
+                        Classes="zoomResetPill"
+                        Margin="8,0,0,0"
+                        IsVisible="False"
+                        Click="OnZoomResetClick"
+                        ToolTip.Tip="Reset timeline zoom (Z)">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock x:Name="ZoomResetLabel"
+                                   Text="2.0×"
+                                   VerticalAlignment="Center"/>
+                        <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"
+                                  Width="8"
+                                  Height="8"
+                                  VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Grid>
     </Grid>
 </UserControl>
