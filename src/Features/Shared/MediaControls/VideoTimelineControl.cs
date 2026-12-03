@@ -163,8 +163,8 @@ public class VideoTimelineControl : Control
 
     // --- Layout constants ---
     private const double _trackPadX = 12.0;
-    private const double _groupBracketGap = 5.0;
-    private const double _groupBracketHeight = 3.5;
+    private const double _groupBracketGap = 9.5;
+    private const double _groupBracketHeight = 4.5;
 
     private const double _overviewHeight = 11.0;
     private const double _overviewGap = 6.0;
@@ -1255,6 +1255,7 @@ public class VideoTimelineControl : Control
             return;
 
         var top = trackBottom + _groupBracketGap;
+        var bottom = top + _groupBracketHeight;
         foreach (var group in groups)
         {
             var members = group.Sections.Where(s => s.StartTime.HasValue && s.EndTime.HasValue).ToList();
@@ -1267,15 +1268,49 @@ public class VideoTimelineControl : Control
                 continue;
 
             var (xs, xe) = p.BarExtent(minStart, maxEnd, _minBarWidth);
+            // Slight inward inset keeps back-to-back group brackets visually separated.
+            if (xe - xs > 4.0)
+            {
+                xs += 1.0;
+                xe -= 1.0;
+            }
+
             bool isActive = members.All(selectedSet.Contains);
-            byte alpha = isActive ? (byte)230 : (byte)135;
+            byte alpha = isActive ? (byte)225 : (byte)130;
+            double strokeThickness = isActive ? 2.0 : 1.6;
 
             var baseColor = group.BaseColor;
-            ctx.DrawRectangle(
+            var pen = new Pen(
                 new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B)),
-                null,
-                new Rect(xs, top, xe - xs, _groupBracketHeight),
-                _groupBracketHeight / 2.0, _groupBracketHeight / 2.0);
+                strokeThickness,
+                lineCap: PenLineCap.Round,
+                lineJoin: PenLineJoin.Round);
+
+            var startVisible = p.ContainsX(p.XFromTime(minStart));
+            var endVisible = p.ContainsX(p.XFromTime(maxEnd));
+
+            var geometry = new StreamGeometry();
+            using (var sgc = geometry.Open())
+            {
+                if (startVisible)
+                {
+                    sgc.BeginFigure(new Point(xs, top), isFilled: false);
+                    sgc.LineTo(new Point(xs, bottom));
+                }
+                else
+                {
+                    sgc.BeginFigure(new Point(xs, bottom), isFilled: false);
+                }
+
+                sgc.LineTo(new Point(xe, bottom));
+
+                if (endVisible)
+                    sgc.LineTo(new Point(xe, top));
+
+                sgc.EndFigure(isClosed: false);
+            }
+
+            ctx.DrawGeometry(null, pen, geometry);
         }
     }
 

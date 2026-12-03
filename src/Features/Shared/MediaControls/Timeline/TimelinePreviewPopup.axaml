@@ -36,58 +36,56 @@
                                                   CornerRadius="4"/>
                 </Border>
 
-                <!-- Timestamp + Boundary Drag Tag -->
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            Spacing="5"
-                            Margin="4,1,4,0">
-                    <TextBlock x:Name="DragPrefixText"
-                               IsVisible="False"
-                               Foreground="{DynamicResource AccentBrush}"
-                               FontSize="11"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center"/>
-                    <TextBlock x:Name="TimestampText"
-                               Foreground="White"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
+                <!-- Fixed-height single metadata row so popup height never stutters across section boundaries -->
+                <Grid Height="20"
+                      HorizontalAlignment="Center"
+                      Margin="3,0"
+                      IsHitTestVisible="False">
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="5">
+                        <TextBlock x:Name="DragPrefixText"
+                                   IsVisible="False"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TimestampText"
+                                   Foreground="White"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
 
-                <!-- Primary Section Label -->
-                <StackPanel x:Name="PrimarySectionRow"
-                            IsVisible="False"
-                            Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            Spacing="5"
-                            Margin="4,0,4,1">
-                    <Ellipse x:Name="PrimarySectionDot"
-                             Width="7"
-                             Height="7"
-                             VerticalAlignment="Center"/>
-                    <TextBlock x:Name="PrimarySectionName"
-                               Foreground="#E6F0ECE8"
-                               FontSize="11"
-                               FontWeight="Medium"
-                               MaxWidth="168"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
-
-                <!-- Additional Overlapping Sections -->
-                <StackPanel x:Name="SecondarySectionsRow"
-                            IsVisible="False"
-                            Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            Spacing="4"
-                            Margin="4,-1,4,1">
-                    <TextBlock x:Name="SecondarySectionsText"
-                               Foreground="#99B8B3AE"
-                               FontSize="10"
-                               MaxWidth="172"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
+                        <StackPanel x:Name="SectionBadge"
+                                    IsVisible="False"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Spacing="4">
+                            <TextBlock Text="·"
+                                       Foreground="#77B8B3AE"
+                                       FontSize="11"
+                                       VerticalAlignment="Center"/>
+                            <Ellipse x:Name="PrimarySectionDot"
+                                     Width="7"
+                                     Height="7"
+                                     VerticalAlignment="Center"/>
+                            <TextBlock x:Name="PrimarySectionName"
+                                       Foreground="#E6F0ECE8"
+                                       FontSize="11"
+                                       FontWeight="Medium"
+                                       MaxWidth="104"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="OverlapCountText"
+                                       IsVisible="False"
+                                       Foreground="#99B8B3AE"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
             </StackPanel>
         </Border>
     </Popup>

@@ -187,7 +187,7 @@
                     AudioPreviewWindowStart="{Binding LoopingManager.AudioPreviewWindowStart}"
                     AudioPreviewWindowEnd="{Binding LoopingManager.AudioPreviewWindowEnd}"
                     IsEnabled="{Binding AreControlsEnabled}"
-                    Height="66"/>
+                    Height="72"/>
 
                 <timeline:TimelinePreviewPopup x:Name="PreviewPopupHost"/>
             </Panel>

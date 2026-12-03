@@ -12,6 +12,7 @@ namespace Rehearse.Features.Shared.MediaControls.Timeline;
 public partial class TimelinePreviewPopup : UserControl
 {
     private const double _targetThumbWidth = 176.0;
+    private const double _fixedThumbCardWidth = _targetThumbWidth + 14.0;
     private const double _minThumbHeight = 64.0;
     private const double _maxThumbHeight = 132.0;
 
@@ -59,7 +60,6 @@ public partial class TimelinePreviewPopup : UserControl
 
         EnsureHostWindowHook();
 
-        // Update text content
         if (state.IsBoundaryDrag && state.DragEdge.HasValue)
         {
             DragPrefixText.Text = state.DragEdge.Value == BoundaryEdge.Start ? "Start" : "End";
@@ -78,26 +78,23 @@ public partial class TimelinePreviewPopup : UserControl
         {
             PrimarySectionDot.Fill = new SolidColorBrush(primary.SectionColor);
             PrimarySectionName.Text = string.IsNullOrWhiteSpace(primary.Name) ? "Loop Section" : primary.Name;
-            PrimarySectionRow.IsVisible = true;
-        }
-        else
-        {
-            PrimarySectionRow.IsVisible = false;
-        }
+            SectionBadge.IsVisible = true;
 
-        var others = state.OverlappingSections
-            .Where(s => !ReferenceEquals(s, state.PrimarySection))
-            .ToList();
-        if (others.Count > 0)
-        {
-            var names = others.Take(2).Select(s => string.IsNullOrWhiteSpace(s.Name) ? "Section" : s.Name);
-            var suffix = others.Count > 2 ? $" +{others.Count - 2}" : string.Empty;
-            SecondarySectionsText.Text = $"Also: {string.Join(", ", names)}{suffix}";
-            SecondarySectionsRow.IsVisible = true;
+            var extraCount = state.OverlappingSections.Count(s => !ReferenceEquals(s, primary));
+            if (extraCount > 0)
+            {
+                OverlapCountText.Text = $"+{extraCount}";
+                OverlapCountText.IsVisible = true;
+            }
+            else
+            {
+                OverlapCountText.IsVisible = false;
+            }
         }
         else
         {
-            SecondarySectionsRow.IsVisible = false;
+            SectionBadge.IsVisible = false;
+            OverlapCountText.IsVisible = false;
         }
 
         ApplyFrame(state.Time);
@@ -128,11 +125,13 @@ public partial class TimelinePreviewPopup : UserControl
             FrameView.Sheet = sheet;
             FrameView.SourceRect = srcRect;
             ThumbnailContainer.IsVisible = true;
+            CardBorder.Width = _fixedThumbCardWidth;
         }
         else
         {
             FrameView.Sheet = null;
             ThumbnailContainer.IsVisible = false;
+            CardBorder.Width = double.NaN;
         }
     }
 
@@ -141,11 +140,16 @@ public partial class TimelinePreviewPopup : UserControl
         if (_placementTarget == null)
             return;
 
-        // Measure the card so clamping stays accurate even on the very first frame before opening.
-        CardBorder.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var cardWidth = CardBorder.DesiredSize.Width;
-        if (cardWidth <= 0)
-            cardWidth = ThumbnailContainer.IsVisible ? _targetThumbWidth + 14 : 96;
+        double cardWidth;
+        if (ThumbnailContainer.IsVisible)
+        {
+            cardWidth = _fixedThumbCardWidth;
+        }
+        else
+        {
+            CardBorder.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            cardWidth = CardBorder.DesiredSize.Width > 0 ? CardBorder.DesiredSize.Width : 96;
+        }
 
         // PlacementTarget sits inside MainWindow's LayoutTransformControl (UiScale), whereas
         // Popup offsets operate in TopLevel DIPs, so scale local X coordinates accordingly.
