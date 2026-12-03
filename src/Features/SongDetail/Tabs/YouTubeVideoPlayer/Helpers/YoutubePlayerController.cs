@@ -111,11 +111,12 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                                 videoId: '{_videoId}',
                                 events: {{
                                     'onReady': onPlayerReady,
-                                    'onStateChange': onPlayerStateChange
+                                    'onStateChange': onPlayerStateChange,
+                                    'onApiChange': onPlayerApiChange
                                 }},
+                                // Playback is started from onPlayerReady rather than through autoplay,
+                                // since starting before the volume is applied would briefly play at full volume.
                                 playerVars: {{
-                                    'autoplay': 1,
-                                    'mute': 1,
                                     'controls': 0,
                                     'enablejsapi': 1,
                                     'rel': 0,
@@ -129,7 +130,6 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                         function onPlayerReady(event) {{
                             {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
 
-                            event.target.unMute();
                             event.target.setVolume({PlaybackDefaults.Volume});
                             event.target.playVideo();
                             updatePlayerInfo();
@@ -137,6 +137,16 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                             // Start polling only after the player is ready and volume is set,
                             // so the interval never reports the player's default volume of 100.
                             setInterval(updatePlayerInfo, 250);
+                        }}
+
+                        // YouTube can enable captions on its own (e.g. auto-generated '[Music]' tracks) and the
+                        // embed has no parameter to prevent it. Selecting an empty track is the API equivalent of
+                        // choosing 'Off' in the CC menu; onApiChange fires once the captions module has loaded.
+                        function onPlayerApiChange() {{
+                            if (player.getOptions().indexOf('captions') === -1)
+                                return;
+
+                            player.setOption('captions', 'track', {{}});
                         }}
 
                         function onPlayerStateChange(event) {{
