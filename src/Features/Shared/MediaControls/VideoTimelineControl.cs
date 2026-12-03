@@ -199,7 +199,7 @@ public class VideoTimelineControl : Control
     // --- Colors ---
     private static readonly Color _trackBaseColor = Color.FromRgb(0x3B, 0x37, 0x34);
     private static readonly Color _trackHoverBaseColor = Color.FromRgb(0x47, 0x42, 0x3F);
-    private static readonly Color _playedAccentColor = Color.FromRgb(0xD4, 0x92, 0x48);
+    private static readonly Color _playedFillColor = Color.FromArgb(88, 224, 216, 208);
     private static readonly Color _multiSelectColor = Color.FromArgb(255, 64, 196, 255);
     private static readonly Color _normalGlowColor = Colors.White;
     private static readonly Color _downbeatGlowColor = Color.FromRgb(0xE8, 0xA8, 0x56);
@@ -832,7 +832,7 @@ public class VideoTimelineControl : Control
                 using (ctx.PushClip(new RoundedRect(trackRect, trackCornerR)))
                 {
                     ctx.DrawRectangle(
-                        new SolidColorBrush(_playedAccentColor),
+                        new SolidColorBrush(_playedFillColor),
                         null,
                         new Rect(p.X, metrics.TrackTop, playedX - p.X, metrics.TrackHeight));
                 }
@@ -1005,7 +1005,7 @@ public class VideoTimelineControl : Control
             if (hx > playedX + 0.5)
             {
                 // Hovering ahead of playhead: crisp YouTube-style left-to-right preview highlight.
-                var previewColor = Color.FromArgb((byte)Math.Round(84 * alpha), 255, 255, 255);
+                var previewColor = Color.FromArgb((byte)Math.Round(60 * alpha), 255, 255, 255);
                 ctx.DrawRectangle(
                     new SolidColorBrush(previewColor),
                     null,
