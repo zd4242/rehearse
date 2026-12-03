@@ -54,6 +54,10 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public string? StatusText { get; }
     [ObservableAsProperty] public bool IsStatusNoticeVisible { get; }
     [ObservableAsProperty] public bool AreControlsEnabled { get; }
+    public bool SupportsFinePlaybackRate => _player.SupportsFinePlaybackRate;
+    public string SpeedControlTooltip => SupportsFinePlaybackRate
+        ? "Playback Speed — drag horizontally to adjust (Shift for fine), double-click to reset to 1.00x, or scroll"
+        : "Playback Speed — drag horizontally to adjust, double-click to reset to 1.00x, or scroll";
 
     // --- Intro tick signals (bound to VideoTimelineControl for glow animation) ---
     [Reactive] public int TickFiredCount { get; private set; }
@@ -1080,7 +1084,13 @@ public class MediaControlsViewModel : ViewModelBase
 
     public void AdjustPlaybackRate(double delta)
     {
-        _player.SetPlaybackRate(Math.Clamp(PlaybackRate + delta, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate));
+        SetPlaybackRate(PlaybackRate + delta);
+    }
+
+    public void SetPlaybackRate(double rate)
+    {
+        var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        _player.SetPlaybackRate(Math.Round(clamped, 2, MidpointRounding.AwayFromZero));
     }
 
     public void AdjustVolume(double delta)

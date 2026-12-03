@@ -42,6 +42,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     public IObservable<string> PlaybackStatusText => this.WhenAnyValue(x => x.InternalStatusText);
     public IObservable<double> Volume => this.WhenAnyValue(x => x.InternalVolume);
     public virtual IObservable<bool> CanControlPlayer => IsReady;
+    public virtual bool SupportsFinePlaybackRate => false;
 
     // Compensates for the window-level LayoutTransformControl so native video controls
     // (WebView, VideoView) are sized to their correct physical bounds at any zoom level.

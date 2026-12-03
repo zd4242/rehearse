@@ -90,7 +90,7 @@
                 <!-- Speed stepper capsule -->
                 <Border Classes="stepperCapsule"
                         PointerWheelChanged="OnPlaybackRateWheelChanged"
-                        ToolTip.Tip="Playback Speed (Shift+, / Shift+. or scroll)">
+                        ToolTip.Tip="Playback Speed (drag, scroll, or Shift+, / Shift+.)">
                     <Grid ColumnDefinitions="Auto,*,Auto">
                         <Button Grid.Column="0"
                                 Classes="stepperButton"
@@ -99,13 +99,11 @@
                             <Path Data="M0,5 H10"/>
                         </Button>
 
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"
-                                   Foreground="#F0ECE8"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"/>
+                        <controls:ScrubbableSpeedControl Grid.Column="1"
+                                                         x:Name="SpeedScrubControl"
+                                                         PlaybackRate="{Binding PlaybackRate}"
+                                                         SupportsFineAdjustment="{Binding SupportsFinePlaybackRate}"
+                                                         ToolTip.Tip="{Binding SpeedControlTooltip}"/>
 
                         <Button Grid.Column="2"
                                 Classes="stepperButton"

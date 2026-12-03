@@ -13,7 +13,8 @@ public interface IMediaPlayerAdapter
     IObservable<double> PlaybackRate { get; }
     IObservable<string> PlaybackStatusText { get; }  // e.g. "Buffering", "Playing", "0.5x"
     IObservable<bool> CanControlPlayer { get; } 
-    IObservable<double> Volume { get; } 
+    IObservable<double> Volume { get; }
+    bool SupportsFinePlaybackRate { get; }
 
     void Play();
     void Pause();

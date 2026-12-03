@@ -207,6 +207,8 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     }
 
     // --- IMediaPlayerAdapter Methods ---
+    public override bool SupportsFinePlaybackRate => true;
+
     public override void Play() => MediaPlayer?.Play();
     public override void Pause() => MediaPlayer?.Pause();
 

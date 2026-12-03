@@ -30,6 +30,9 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
         _zoomResetLabel = this.FindControl<TextBlock>("ZoomResetLabel")!;
         var startTimecode = this.FindControl<ScrubbableTimecodeControl>("StartTimecode")!;
         var endTimecode = this.FindControl<ScrubbableTimecodeControl>("EndTimecode")!;
+        var speedScrubControl = this.FindControl<ScrubbableSpeedControl>("SpeedScrubControl")!;
+
+        speedScrubControl.RateChanged += (_, rate) => ViewModel?.SetPlaybackRate(rate);
 
         _previewPopup.AttachTo(_timeline);
 
