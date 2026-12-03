@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Diagnostics;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -107,8 +108,17 @@ public class TablatureCarouselControl : Control
     private const double _maxFrameStepMs = 64; // Clamp after a stall so the ease steps, not jumps
     private const double _settlePixels = 0.5;
     private const double _dragThreshold = 4.0;
+    private const double _catchCoastThresholdPixels = 4.0;
     private const int _wheelSettleMs = 140;
     private const double _wheelStepViewportFraction = 0.2;
+
+    // --- Cursors & indicator brushes ---
+    private static readonly Cursor _defaultCursor = new(StandardCursorType.Hand);
+    private static readonly Cursor _autoScrollVerticalCursor = new(StandardCursorType.SizeNorthSouth);
+    private static readonly Cursor _autoScrollAllCursor = new(StandardCursorType.SizeAll);
+    private static readonly IBrush _autoScrollFillBrush = new SolidColorBrush(Color.FromArgb(185, 24, 24, 28));
+    private static readonly IBrush _autoScrollGlyphBrush = new SolidColorBrush(Color.FromArgb(220, 240, 236, 232));
+    private static readonly IPen _autoScrollBorderPen = new Pen(new SolidColorBrush(Color.FromArgb(180, 240, 236, 232)), 1.5);
 
     // --- State ---
     private readonly List<TablatureImage> _items = [];
@@ -141,9 +151,16 @@ public class TablatureCarouselControl : Control
 
     private bool _isPointerDown;
     private bool _isDragging;
+    private bool _isCoasting;
+    private bool _caughtCoast;
     private Point _pressPoint;
     private double _pressContentY;
     private double _pressPanX;
+    private readonly TablatureDragMomentum _dragMomentum = new();
+
+    private bool _isAutoScrolling;
+    private Point _autoScrollOrigin;
+    private Point _autoScrollPointer;
 
     private int _reorderSourceIndex = -1;
     private int _reorderHoverIndex = -1;
@@ -157,6 +174,7 @@ public class TablatureCarouselControl : Control
     private bool IsFreeScrolling => TablatureZoom.IsZoomed(Zoom);
     private Point ViewportCentre => new(Bounds.Width / 2, Bounds.Height / 2);
     private double WheelStepPixels => Bounds.Height * _wheelStepViewportFraction;
+    private static double NowMs => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
 
     static TablatureCarouselControl()
     {
@@ -166,7 +184,7 @@ public class TablatureCarouselControl : Control
 
         FocusableProperty.OverrideDefaultValue<TablatureCarouselControl>(false);
         ClipToBoundsProperty.OverrideDefaultValue<TablatureCarouselControl>(true);
-        CursorProperty.OverrideDefaultValue<TablatureCarouselControl>(new Cursor(StandardCursorType.Hand));
+        CursorProperty.OverrideDefaultValue<TablatureCarouselControl>(_defaultCursor);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -215,6 +233,9 @@ public class TablatureCarouselControl : Control
 
         _wheelSettleTimer?.Stop();
         _hasLastFrame = false;
+        _isCoasting = false;
+        _dragMomentum.Clear();
+        StopAutoScroll();
     }
 
     // --- Item collection management ---
@@ -244,7 +265,10 @@ public class TablatureCarouselControl : Control
         // A page added, deleted or reordered mid-glide invalidates both the strip layout and
         // the offset, which can be left pointing past the end. Laying out again re-clamps it.
         _layoutDirty = true;
+        _isCoasting = false;
         CancelReorder();
+        if (_items.Count == 0)
+            StopAutoScroll();
         EnsureLayout();
         InvalidateVisual();
     }
@@ -425,6 +449,7 @@ public class TablatureCarouselControl : Control
 
         _displayOffset = _targetOffset = ClampToRange(OffsetForContentY(newAnchorY - fromCentre.Y));
         _displayPanX = _targetPanX = ClampPanX(fromCentre.X - (fromCentre.X - _displayPanX) * scale);
+        _isCoasting = false;
 
         PublishSelection(_targetOffset);
         InvalidateVisual();
@@ -451,16 +476,32 @@ public class TablatureCarouselControl : Control
 
     // --- Motion ---
 
+    private double RemainingVerticalPixels => Math.Abs(ContentYFor(_targetOffset) - ContentYFor(_displayOffset));
+
+    private double RemainingHorizontalPixels => Math.Abs(_targetPanX - _displayPanX);
+
     /// <summary>
     /// Settle in screen pixels rather than page units. The exponential's tail is asymptotic, so
     /// a threshold in pages keeps redrawing sub-pixel movement for hundreds of milliseconds.
     /// </summary>
     private bool IsSettled =>
-        Math.Abs(ContentYFor(_targetOffset) - ContentYFor(_displayOffset)) < _settlePixels &&
-        Math.Abs(_targetPanX - _displayPanX) < _settlePixels;
+        RemainingVerticalPixels < _settlePixels &&
+        RemainingHorizontalPixels < _settlePixels;
+
+    private bool IsVisiblyCoasting =>
+        _isCoasting &&
+        (RemainingVerticalPixels >= _catchCoastThresholdPixels ||
+         RemainingHorizontalPixels >= _catchCoastThresholdPixels);
+
+    private Vector CurrentAutoScrollVelocity =>
+        TablatureAutoScroll.ComputeVelocityPxPerSecond(_autoScrollOrigin, _autoScrollPointer, _maxPanX > 0);
+
+    private bool ShouldContinueFrames =>
+        _isAutoScrolling ? CurrentAutoScrollVelocity != default : !IsSettled;
 
     private void AnimateTo(double offset)
     {
+        _isCoasting = false;
         _targetOffset = ClampToRange(offset);
         RequestFrame();
     }
@@ -482,6 +523,7 @@ public class TablatureCarouselControl : Control
             // No render loop to drive the ease, so land on the target rather than stall there.
             _displayOffset = _targetOffset;
             _displayPanX = _targetPanX;
+            _isCoasting = false;
             InvalidateVisual();
             return;
         }
@@ -504,25 +546,34 @@ public class TablatureCarouselControl : Control
         _lastFrameTime = frameTime;
         _hasLastFrame = true;
 
-        // While scrubbing, the pointer owns the offset outright; there is nothing to ease.
-        if (!_isDragging || IsReordering)
+        if (_isAutoScrolling)
+        {
+            AdvanceAutoScroll(elapsedMs);
+        }
+        else if (!_isDragging || IsReordering)
+        {
+            // While scrubbing, the pointer owns the offset outright; there is nothing to ease.
             AdvanceEase(elapsedMs);
+        }
 
         InvalidateVisual();
 
         // A drag holds its target at the live offset, so it settles immediately here and the
-        // next pointer move asks for the next frame. Only an easing glide drives itself.
-        if (!IsSettled)
+        // next pointer move asks for the next frame. Only an easing glide or active autoscroll drives itself.
+        if (ShouldContinueFrames)
         {
             RequestFrame();
             return;
         }
 
+        _isCoasting = false;
         _hasLastFrame = false;
     }
 
     private void AdvanceEase(double elapsedMs)
     {
+        var wasCoasting = _isCoasting;
+
         if (!IsSettled)
         {
             // Exponential ease: frame-rate independent, and settles without overshooting.
@@ -535,7 +586,24 @@ public class TablatureCarouselControl : Control
         {
             _displayOffset = _targetOffset;
             _displayPanX = _targetPanX;
+            _isCoasting = false;
         }
+
+        if (wasCoasting)
+            PublishSelection(_displayOffset);
+    }
+
+    private void AdvanceAutoScroll(double elapsedMs)
+    {
+        var velocity = CurrentAutoScrollVelocity;
+        if (velocity == default)
+            return;
+
+        var elapsedSeconds = elapsedMs / 1000.0;
+        _displayOffset = _targetOffset = ClampToRange(
+            OffsetForContentY(ContentYFor(_displayOffset) + velocity.Y * elapsedSeconds));
+        _displayPanX = _targetPanX = ClampPanX(_displayPanX - velocity.X * elapsedSeconds);
+        PublishSelection(_displayOffset);
     }
 
     private void PublishSelection(double offset)
@@ -567,7 +635,7 @@ public class TablatureCarouselControl : Control
     /// </summary>
     public bool HandleWheel(Vector delta, KeyModifiers modifiers, Point? zoomAnchor = null)
     {
-        if (_items.Count == 0 || IsReordering)
+        if (_items.Count == 0 || IsReordering || _isAutoScrolling)
             return false;
 
         EnsureLayout();
@@ -590,6 +658,7 @@ public class TablatureCarouselControl : Control
         if (delta == 0 || _maxPanX <= 0)
             return false;
 
+        _isCoasting = false;
         _targetPanX = ClampPanX(_targetPanX + delta * WheelStepPixels);
         RequestFrame();
 
@@ -600,6 +669,8 @@ public class TablatureCarouselControl : Control
     {
         if (delta == 0)
             return false;
+
+        _isCoasting = false;
 
         // Wheel down advances, as it would in any vertically scrolled document.
         if (IsFreeScrolling)
@@ -649,16 +720,42 @@ public class TablatureCarouselControl : Control
     {
         base.OnPointerPressed(e);
 
-        if (_items.Count == 0 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (_items.Count == 0)
+            return;
+
+        var properties = e.GetCurrentPoint(this).Properties;
+
+        if (properties.IsMiddleButtonPressed)
+        {
+            if (_isPointerDown || _isAutoScrolling)
+                return;
+
+            EnsureLayout();
+            BeginAutoScroll(e.GetPosition(this), e.Pointer);
+            e.Handled = true;
+            return;
+        }
+
+        if (!properties.IsLeftButtonPressed || _isAutoScrolling || _isPointerDown)
             return;
 
         EnsureLayout();
+
+        _caughtCoast = IsVisiblyCoasting;
+        if (_isCoasting)
+        {
+            _targetOffset = _displayOffset;
+            _targetPanX = _displayPanX;
+            _isCoasting = false;
+            PublishSelection(_displayOffset);
+        }
 
         _isPointerDown = true;
         _isDragging = false;
         _pressPoint = e.GetPosition(this);
         _pressContentY = ContentYFor(_displayOffset);
         _pressPanX = _displayPanX;
+        _dragMomentum.Reset(_pressPoint, NowMs);
         e.Pointer.Capture(this);
     }
 
@@ -666,12 +763,21 @@ public class TablatureCarouselControl : Control
     {
         base.OnPointerMoved(e);
 
+        if (_isAutoScrolling)
+        {
+            EnsureLayout();
+            _autoScrollPointer = e.GetPosition(this);
+            RequestFrame();
+            return;
+        }
+
         if (!_isPointerDown)
             return;
 
         EnsureLayout();
 
-        var delta = e.GetPosition(this) - _pressPoint;
+        var position = e.GetPosition(this);
+        var delta = position - _pressPoint;
 
         if (!_isDragging)
         {
@@ -700,6 +806,7 @@ public class TablatureCarouselControl : Control
         }
         else
         {
+            _dragMomentum.Record(position, NowMs);
             _displayOffset = _targetOffset = ClampToRange(OffsetForContentY(_pressContentY - delta.Y));
             _displayPanX = _targetPanX = ClampPanX(_pressPanX + delta.X);
             PublishSelection(_displayOffset);
@@ -712,6 +819,17 @@ public class TablatureCarouselControl : Control
     {
         base.OnPointerReleased(e);
 
+        if (_isAutoScrolling)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsMiddleButtonPressed)
+            {
+                StopAutoScroll(e.Pointer);
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (!_isPointerDown)
             return;
 
@@ -721,16 +839,20 @@ public class TablatureCarouselControl : Control
         // read and torn down before that call or the drop is lost.
         var releasePoint = e.GetPosition(this);
         var wasDragging = _isDragging;
+        var caughtCoast = _caughtCoast;
         var reorderSource = _reorderSourceIndex;
         var reorderTarget = _reorderHoverIndex;
 
         _isPointerDown = false;
         _isDragging = false;
+        _caughtCoast = false;
         CancelReorder();
         e.Pointer.Capture(null);
 
         if (reorderSource >= 0)
         {
+            _dragMomentum.Clear();
+
             if (reorderTarget != reorderSource)
                 ReorderRequested?.Invoke(this, new ReorderEventArgs(reorderSource, reorderTarget));
 
@@ -739,6 +861,25 @@ public class TablatureCarouselControl : Control
         }
 
         if (wasDragging)
+        {
+            var coast = _dragMomentum.ProjectCoast(releasePoint, NowMs, _easeTimeConstantMs);
+            _dragMomentum.Clear();
+
+            _targetOffset = ClampToRange(OffsetForContentY(ContentYFor(_displayOffset) - coast.Y));
+            _targetPanX = ClampPanX(_displayPanX + coast.X);
+
+            if (!IsSettled)
+            {
+                _isCoasting = true;
+                RequestFrame();
+            }
+
+            return;
+        }
+
+        _dragMomentum.Clear();
+
+        if (caughtCoast)
             return;
 
         // A press that never became a drag is a click: bring whichever page was hit to rest.
@@ -755,6 +896,12 @@ public class TablatureCarouselControl : Control
     {
         base.OnPointerCaptureLost(e);
 
+        if (_isAutoScrolling)
+        {
+            StopAutoScroll();
+            return;
+        }
+
         // A normal release resolves itself in OnPointerReleased; this only handles capture
         // being taken away mid-gesture, which abandons the drag.
         if (!_isPointerDown)
@@ -762,9 +909,35 @@ public class TablatureCarouselControl : Control
 
         _isPointerDown = false;
         _isDragging = false;
+        _caughtCoast = false;
+        _dragMomentum.Clear();
         CancelReorder();
         EnsureLayout();
 
+        InvalidateVisual();
+    }
+
+    private void BeginAutoScroll(Point origin, IPointer pointer)
+    {
+        _targetOffset = _displayOffset;
+        _targetPanX = _displayPanX;
+        _isCoasting = false;
+        _isAutoScrolling = true;
+        _autoScrollOrigin = origin;
+        _autoScrollPointer = origin;
+        Cursor = _maxPanX > 0 ? _autoScrollAllCursor : _autoScrollVerticalCursor;
+        pointer.Capture(this);
+        InvalidateVisual();
+    }
+
+    private void StopAutoScroll(IPointer? pointer = null)
+    {
+        if (!_isAutoScrolling)
+            return;
+
+        _isAutoScrolling = false;
+        Cursor = _defaultCursor;
+        pointer?.Capture(null);
         InvalidateVisual();
     }
 
@@ -834,6 +1007,9 @@ public class TablatureCarouselControl : Control
 
         if (IsReordering)
             DrawPage(ctx, borderPen, _reorderSourceIndex, _reorderPressCentreY + _reorderDeltaY, isCarried: true);
+
+        if (_isAutoScrolling)
+            DrawAutoScrollIndicator(ctx);
     }
 
     /// <summary>
@@ -881,6 +1057,57 @@ public class TablatureCarouselControl : Control
         }
 
         _itemHits.Add((pageRect, index));
+    }
+
+    private void DrawAutoScrollIndicator(DrawingContext ctx)
+    {
+        const double outerRadius = 14;
+        const double dotRadius = 2.2;
+        const double arrowTipOffset = 10.5;
+        const double arrowBaseOffset = 6.5;
+        const double arrowHalfWidth = 3.2;
+
+        var c = _autoScrollOrigin;
+
+        ctx.DrawEllipse(_autoScrollFillBrush, _autoScrollBorderPen, c, outerRadius, outerRadius);
+        ctx.DrawEllipse(_autoScrollGlyphBrush, null, c, dotRadius, dotRadius);
+
+        DrawArrowTriangle(ctx,
+            new Point(c.X, c.Y - arrowTipOffset),
+            new Point(c.X - arrowHalfWidth, c.Y - arrowBaseOffset),
+            new Point(c.X + arrowHalfWidth, c.Y - arrowBaseOffset));
+
+        DrawArrowTriangle(ctx,
+            new Point(c.X, c.Y + arrowTipOffset),
+            new Point(c.X - arrowHalfWidth, c.Y + arrowBaseOffset),
+            new Point(c.X + arrowHalfWidth, c.Y + arrowBaseOffset));
+
+        if (_maxPanX > 0)
+        {
+            DrawArrowTriangle(ctx,
+                new Point(c.X - arrowTipOffset, c.Y),
+                new Point(c.X - arrowBaseOffset, c.Y - arrowHalfWidth),
+                new Point(c.X - arrowBaseOffset, c.Y + arrowHalfWidth));
+
+            DrawArrowTriangle(ctx,
+                new Point(c.X + arrowTipOffset, c.Y),
+                new Point(c.X + arrowBaseOffset, c.Y - arrowHalfWidth),
+                new Point(c.X + arrowBaseOffset, c.Y + arrowHalfWidth));
+        }
+    }
+
+    private static void DrawArrowTriangle(DrawingContext ctx, Point tip, Point left, Point right)
+    {
+        var geometry = new StreamGeometry();
+        using (var geoCtx = geometry.Open())
+        {
+            geoCtx.BeginFigure(tip, isFilled: true);
+            geoCtx.LineTo(left);
+            geoCtx.LineTo(right);
+            geoCtx.EndFigure(isClosed: true);
+        }
+
+        ctx.DrawGeometry(_autoScrollGlyphBrush, null, geometry);
     }
 
     private static Size FitUniform(Size source, Size box)
