@@ -13,7 +13,7 @@
         <Border x:Name="playerCard"
                 Background="Black"
                 IsVisible="{Binding CanShowPlayer}"
-                CornerRadius="10"
+                CornerRadius="8"
                 ClipToBounds="True">
             <!-- Counter-transform: cancels the window-level LayoutTransformControl so the native
                  VideoView HWND is placed at its correct physical bounds at any zoom level. -->

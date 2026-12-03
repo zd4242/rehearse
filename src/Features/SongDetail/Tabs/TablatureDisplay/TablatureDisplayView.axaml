@@ -1,156 +1,204 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Rehearse.Features.SongDetail.Tabs.TablatureDisplay"
-             xmlns:converters="clr-namespace:Rehearse.Converters"
              xmlns:tablatureDisplay="clr-namespace:Rehearse.Features.SongDetail.Tabs.TablatureDisplay"
              x:Class="Rehearse.Features.SongDetail.Tabs.TablatureDisplay.TablatureDisplayView"
              x:DataType="tablatureDisplay:TablatureDisplayViewModel">
 
-    <UserControl.Resources>
-        <converters:ImageManagementModeTextConverter x:Key="ImageManagementModeTextConverter"/>
-    </UserControl.Resources>
-
     <UserControl.Styles>
-        <Style Selector="Button.danger">
-            <Setter Property="Background" Value="{DynamicResource DangerBackground}"/>
-        </Style>
-
-        <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource DangerHoverBackground}"/>
-        </Style>
-
-        <Style Selector="Button.danger PathIcon">
-            <Setter Property="Foreground" Value="{DynamicResource DangerForeground}"/>
-        </Style>
-
-        <Style Selector="Button.navigationButton">
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
-            <Setter Property="CornerRadius" Value="16"/>
-        </Style>
-
-        <Style Selector="Button.navigationButton PathIcon">
-            <Setter Property="Width" Value="16"/>
-            <Setter Property="Height" Value="16"/>
-        </Style>
-
-        <Style Selector="Button.navigationButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
-        </Style>
-
-        <Style Selector="Button.navigationButton:disabled /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
-            <Setter Property="Opacity" Value="0.5"/>
-        </Style>
-
-        <Style Selector="Button.managementButton">
+        <Style Selector="Button.manageToggle">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Padding" Value="8,4"/>
-        </Style>
-
-        <Style Selector="Button.managementButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
-        </Style>
-
-        <Style Selector="Separator.vertical">
-            <Setter Property="Width" Value="1"/>
-            <Setter Property="Height" Value="20"/>
-            <Setter Property="Margin" Value="4,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style Selector="Button.carouselZoomButton">
-            <Setter Property="MinWidth" Value="0"/>
-            <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="Width" Value="28"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="Height" Value="28"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="#CCFFFFFF"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
-
-        <Style Selector="Button.carouselZoomButton.level">
-            <Setter Property="Width" Value="48"/>
-            <Setter Property="FontSize" Value="13"/>
+        <Style Selector="Button.manageToggle PathIcon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
         </Style>
-
-        <Style Selector="Button.carouselZoomButton Path">
-            <Setter Property="Stroke" Value="#CCFFFFFF"/>
-            <Setter Property="StrokeThickness" Value="1.5"/>
-            <Setter Property="Width" Value="10"/>
-            <Setter Property="Height" Value="10"/>
+        <Style Selector="Button.manageToggle:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
         </Style>
-
-        <Style Selector="Button.carouselZoomButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource HoverOverlayBrush}"/>
-        </Style>
-
-        <Style Selector="Button.carouselZoomButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource PressedOverlayBrush}"/>
-        </Style>
-
-        <Style Selector="Button.carouselZoomButton:pointerover">
+        <Style Selector="Button.manageToggle:pointerover">
             <Setter Property="Foreground" Value="White"/>
         </Style>
-
-        <Style Selector="Button.carouselZoomButton:pointerover Path">
-            <Setter Property="Stroke" Value="White"/>
+        <Style Selector="Button.manageToggle:pointerover PathIcon">
+            <Setter Property="Foreground" Value="White"/>
         </Style>
-
-        <Style Selector="Button.carouselZoomButton:disabled">
-            <Setter Property="Opacity" Value="0.35"/>
+        <Style Selector="Button.manageToggle.active /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
-
-        <Style Selector="Button.carouselZoomButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
+        <Style Selector="Button.manageToggle.active">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         </Style>
-
-        <!-- At 100% there is nothing to reset, but the percentage still reads as normal text rather than a dead button. -->
-        <Style Selector="Button.carouselZoomButton.level:disabled">
-            <Setter Property="Opacity" Value="1"/>
-        </Style>
-
-        <Style Selector="Button.carouselZoomButton.level:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Foreground" Value="#CCFFFFFF"/>
-            <Setter Property="Background" Value="Transparent"/>
+        <Style Selector="Button.manageToggle.active PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="*,Auto">
-        <!-- Image Display or Empty State -->
-        <Border Grid.Row="0"
-                Background="{DynamicResource ImageAreaBackground}"
-                CornerRadius="4"
-                Margin="0,0,0,16"
-                MinHeight="400">
-            <Panel>
+    <Border Classes="workspaceCard"
+            Background="{DynamicResource DeepBackground}"
+            ClipToBounds="True">
+        <Grid RowDefinitions="Auto,*">
+
+            <!-- Slim Top Utility Bar -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource CardBackground}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Height="40"
+                    Padding="10,0"
+                    IsVisible="{Binding HasImages}">
+                <Grid ColumnDefinitions="*,Auto,*">
+
+                    <!-- Left: Manage toggle + inline reorder/delete actions when active -->
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Spacing="4">
+                        <Button Classes="manageToggle"
+                                Classes.active="{Binding IsManagingImages}"
+                                Command="{Binding ToggleImageManagementCommand}"
+                                ToolTip.Tip="Manage Pages (reorder or delete)">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <PathIcon Data="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z"/>
+                                <TextBlock Text="Manage"
+                                           FontSize="12"
+                                           FontWeight="Medium"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !IsManagingImages}"/>
+                                <TextBlock Text="Done"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding IsManagingImages}"/>
+                            </StackPanel>
+                        </Button>
+
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Spacing="2"
+                                    IsVisible="{Binding IsManagingImages}">
+                            <Border Classes="dividerVertical" Height="18" Margin="4,0"/>
+                            <Button Classes="toolbarIcon compact"
+                                    Command="{Binding MoveImageUpCommand}"
+                                    ToolTip.Tip="Move Page Up">
+                                <PathIcon Data="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z"/>
+                            </Button>
+                            <Button Classes="toolbarIcon compact"
+                                    Command="{Binding MoveImageDownCommand}"
+                                    ToolTip.Tip="Move Page Down">
+                                <PathIcon Data="M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z"/>
+                            </Button>
+                            <Button Classes="toolbarIcon compact danger"
+                                    Command="{Binding DeleteCurrentImageCommand}"
+                                    ToolTip.Tip="Delete Current Page">
+                                <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Center: Page Navigator -->
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="6">
+                        <Button Classes="toolbarIcon compact"
+                                Command="{Binding PreviousImageCommand}"
+                                IsEnabled="{Binding CanGoToPrevious}"
+                                ToolTip.Tip="Previous Page">
+                            <PathIcon Data="M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z"/>
+                        </Button>
+
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Spacing="3">
+                            <TextBlock Text="{Binding CurrentPageNumber}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="#F0ECE8"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="/"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubtleForeground}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding TotalImageCount}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource MutedForeground}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <Button Classes="toolbarIcon compact"
+                                Command="{Binding NextImageCommand}"
+                                IsEnabled="{Binding CanGoToNext}"
+                                ToolTip.Tip="Next Page">
+                            <PathIcon Data="M7.41,8.59L12,13.17L16.59,8.59L18,10L12,16L6,10L7.41,8.59Z"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Right: Zoom Stepper Capsule -->
+                    <Border Grid.Column="2"
+                            x:Name="ZoomStepper"
+                            Classes="stepperCapsule"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent">
+                            <Button Classes="stepperButton"
+                                    AutomationProperties.Name="Zoom out"
+                                    ToolTip.Tip="Zoom out (Ctrl+-)"
+                                    Command="{Binding ZoomOutCommand}">
+                                <Path Data="M0,5 H10"/>
+                            </Button>
+
+                            <Button Classes="stepperButton level"
+                                    Content="{Binding ZoomText}"
+                                    AutomationProperties.Name="{Binding ZoomText, StringFormat='Zoom {0}, reset to 100%'}"
+                                    ToolTip.Tip="Zoom: click for 100% (Ctrl+0), scroll to change"
+                                    Command="{Binding ResetZoomCommand}"/>
+
+                            <Button Classes="stepperButton"
+                                    AutomationProperties.Name="Zoom in"
+                                    ToolTip.Tip="Zoom in (Ctrl+=)"
+                                    Command="{Binding ZoomInCommand}">
+                                <Path Data="M0,5 H10 M5,0 V10"/>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Image Display or Empty State -->
+            <Panel Grid.Row="1" Background="{DynamicResource ImageAreaBackground}" MinHeight="200">
                 <!-- Empty State -->
                 <Grid IsVisible="{Binding !HasImages}"
                       VerticalAlignment="Stretch"
                       HorizontalAlignment="Stretch">
                     <StackPanel VerticalAlignment="Center"
-                              HorizontalAlignment="Center"
-                              Spacing="16">
+                                HorizontalAlignment="Center"
+                                Spacing="16">
                         <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
-                                 Width="48"
-                                 Height="48"
-                                 Opacity="0.3"/>
+                                  Width="48"
+                                  Height="48"
+                                  Opacity="0.3"/>
                         <StackPanel Spacing="8"
-                                  HorizontalAlignment="Center">
+                                    HorizontalAlignment="Center">
                             <TextBlock Text="No images added yet"
-                                     FontSize="18"
-                                     FontWeight="SemiBold"
-                                     HorizontalAlignment="Center"/>
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center"/>
                             <TextBlock Text="Press Ctrl + V to paste an image"
-                                     Opacity="0.7"
-                                     HorizontalAlignment="Center"/>
+                                       Foreground="{DynamicResource SubtleForeground}"
+                                       HorizontalAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -163,7 +211,7 @@
                                                            Zoom="{Binding Zoom, Mode=TwoWay}"
                                                            IsVisible="{Binding HasImages}"
                                                            PageBackground="{DynamicResource CardBackground}"
-                                                           PageBorderBrush="{DynamicResource MediumGrayBrush}">
+                                                           PageBorderBrush="{DynamicResource BorderBrush}">
                     <!-- The carousel is hidden while there are no images, so the menu cannot be
                          reached from the empty state. -->
                     <tablatureDisplay:TablatureCarouselControl.ContextMenu>
@@ -193,118 +241,7 @@
                         </ContextMenu>
                     </tablatureDisplay:TablatureCarouselControl.ContextMenu>
                 </tablatureDisplay:TablatureCarouselControl>
-
-                <!-- Management Overlay -->
-                <Grid IsVisible="{Binding IsManagingImages}"
-                      VerticalAlignment="Top"
-                      HorizontalAlignment="Right"
-                      Margin="8">
-                    <Border Background="{DynamicResource ManagementOverlayBackground}"
-                            CornerRadius="4"
-                            Padding="8">
-                        <StackPanel Orientation="Horizontal"
-                                  Spacing="8">
-                            <TextBlock Text="Drag a page to reorder"
-                                       VerticalAlignment="Center"
-                                       Opacity="0.7"
-                                       Margin="4,0"/>
-                            <Button Command="{Binding MoveImageUpCommand}"
-                                    ToolTip.Tip="Move Up">
-                                <PathIcon Data="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z"/>
-                            </Button>
-                            <Button Command="{Binding MoveImageDownCommand}"
-                                    ToolTip.Tip="Move Down">
-                                <PathIcon Data="M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z"/>
-                            </Button>
-                            <Button Command="{Binding DeleteCurrentImageCommand}"
-                                    Classes="danger"
-                                    ToolTip.Tip="Delete Image">
-                                <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
-                            </Button>
-                        </StackPanel>
-                    </Border>
-                </Grid>
             </Panel>
-        </Border>
-
-        <!-- Navigation Controls -->
-        <Border Grid.Row="1"
-                Background="{DynamicResource CardBackground}"
-                Padding="12,8"
-                CornerRadius="4"
-                Margin="0,0,0,12"
-                IsVisible="{Binding HasImages}">
-            <StackPanel Orientation="Horizontal" 
-                        HorizontalAlignment="Center"
-                        Spacing="12">
-                        
-                <!-- Management Button -->
-                <Button Classes="managementButton"
-                        Command="{Binding ToggleImageManagementCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon Data="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z"
-                                Width="16"
-                                Height="16"/>
-                        <TextBlock Text="{Binding IsManagingImages, Converter={StaticResource ImageManagementModeTextConverter}}"/>
-                    </StackPanel>
-                </Button>
-
-                <Separator Classes="vertical"/>
-
-                <Button Classes="navigationButton"
-                        Command="{Binding PreviousImageCommand}"
-                        IsEnabled="{Binding CanGoToPrevious}"
-                        ToolTip.Tip="Previous Image">
-                    <PathIcon Data="M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z"/>
-                </Button>
-
-                <StackPanel Orientation="Horizontal" 
-                           VerticalAlignment="Center"
-                           Spacing="4">
-                    <TextBlock Text="{Binding CurrentPageNumber, StringFormat='{}Page {0}'}"
-                             VerticalAlignment="Center"/>
-                    <TextBlock Text="of"
-                             VerticalAlignment="Center"
-                             Opacity="0.7"/>
-                    <TextBlock Text="{Binding TotalImageCount}"
-                             VerticalAlignment="Center"/>
-                </StackPanel>
-
-                <Button Classes="navigationButton"
-                        Command="{Binding NextImageCommand}"
-                        IsEnabled="{Binding CanGoToNext}"
-                        ToolTip.Tip="Next Image">
-                    <PathIcon Data="M7.41,8.59L12,13.17L16.59,8.59L18,10L12,16L6,10L7.41,8.59Z"/>
-                </Button>
-
-                <Separator Classes="vertical"/>
-
-                <!-- Zoom Controls (transparent background so wheel events still land here over a disabled button) -->
-                <StackPanel x:Name="ZoomStepper"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Background="Transparent">
-                    <Button Classes="carouselZoomButton"
-                            AutomationProperties.Name="Zoom out"
-                            ToolTip.Tip="Zoom out (Ctrl+-)"
-                            Command="{Binding ZoomOutCommand}">
-                        <Path Data="M0,5 H10"/>
-                    </Button>
-
-                    <Button Classes="carouselZoomButton level"
-                            Content="{Binding ZoomText}"
-                            AutomationProperties.Name="{Binding ZoomText, StringFormat='Zoom {0}, reset to 100%'}"
-                            ToolTip.Tip="Zoom: click for 100% (Ctrl+0), scroll to change"
-                            Command="{Binding ResetZoomCommand}"/>
-
-                    <Button Classes="carouselZoomButton"
-                            AutomationProperties.Name="Zoom in"
-                            ToolTip.Tip="Zoom in (Ctrl+=)"
-                            Command="{Binding ZoomInCommand}">
-                        <Path Data="M0,5 H10 M5,0 V10"/>
-                    </Button>
-                </StackPanel>
-            </StackPanel>
-        </Border>
-    </Grid>
+        </Grid>
+    </Border>
 </UserControl>

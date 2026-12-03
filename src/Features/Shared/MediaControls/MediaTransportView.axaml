@@ -11,119 +11,119 @@
 
     <UserControl.Styles>
         <StyleInclude Source="avares://Rehearse/src/Features/Shared/MediaControls/MediaControlsStyles.axaml"/>
-
-        <Style Selector="Button.transportButton">
-            <Setter Property="Width" Value="36"/>
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="Padding" Value="5"/>
-        </Style>
-        <Style Selector="Button.transportButton PathIcon">
-            <Setter Property="Width" Value="14"/>
-            <Setter Property="Height" Value="14"/>
-        </Style>
-
-        <Style Selector="Button.adjustButton">
-            <Setter Property="Width" Value="26"/>
-            <Setter Property="Height" Value="26"/>
-            <Setter Property="Padding" Value="5"/>
-        </Style>
-        <Style Selector="Button.adjustButton PathIcon">
-            <Setter Property="Width" Value="12"/>
-            <Setter Property="Height" Value="12"/>
-        </Style>
-
-        <Style Selector="Border.valuePill">
-            <Setter Property="Height" Value="26"/>
-            <Setter Property="Padding" Value="6,0"/>
-        </Style>
-        <Style Selector="Border.valuePill TextBlock">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
     </UserControl.Styles>
 
-    <!-- Single row so the timeline is the only element spanning the full width -->
+    <!-- Single row so the timeline spans the remaining width without adding bar height -->
     <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" ClipToBounds="False">
 
         <StackPanel Grid.Column="0"
                     Orientation="Horizontal"
                     VerticalAlignment="Center"
-                    Spacing="8">
+                    Spacing="10">
 
-            <!-- Playback -->
+            <!-- Playback Controls -->
             <StackPanel VerticalAlignment="Center" Spacing="6">
-                <TextBlock Text="{Binding StatusText}"
-                           Foreground="White"
-                           FontSize="12"
-                           Opacity="0.8"
-                           HorizontalAlignment="Center"/>
-
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Classes="transportButton"
+                <StackPanel Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Spacing="4">
+                    <Button Classes="toolbarIcon"
                             Command="{Binding SkipBackwardCommand}"
                             ToolTip.Tip="Skip Back (J / Left)">
-                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3ZM14,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,14,10Z"/>
+                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3ZM14,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,14,10Z"
+                                  Width="13"
+                                  Height="13"/>
                     </Button>
 
-                    <Button Classes="transportButton"
+                    <Button Classes="transportPrimary"
                             Command="{Binding PlayPauseCommand}"
                             ToolTip.Tip="Play / Pause (Space / K)">
                         <PathIcon Data="{Binding IsPlaying, Converter={StaticResource PlayPauseIconConverter}}"/>
                     </Button>
 
-                    <Button Classes="transportButton"
+                    <Button Classes="toolbarIcon"
                             Command="{Binding SkipForwardCommand}"
                             ToolTip.Tip="Skip Forward (L / Right)">
-                        <PathIcon Data="M34,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,34,10ZM15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z"/>
+                        <PathIcon Data="M34,10a2,2,0,0,0-2,2V36a2,2,0,0,0,4,0V12A2,2,0,0,0,34,10ZM15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z"
+                                  Width="13"
+                                  Height="13"/>
+                    </Button>
+
+                    <Button Classes="toolbarIcon"
+                            Classes.active="{Binding LoopingManager.LoopingActive}"
+                            Command="{Binding ToggleLoopingCommand}"
+                            Margin="2,0,0,0"
+                            ToolTip.Tip="Toggle Looping">
+                        <PathIcon Data="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"
+                                  Width="15"
+                                  Height="15"/>
                     </Button>
                 </StackPanel>
+
+                <!-- Conditional status notice: only visible for non-routine states (Loading, Buffering, Errors) -->
+                <Border Background="{DynamicResource DeepBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="8,2"
+                        HorizontalAlignment="Center"
+                        IsVisible="{Binding IsStatusNoticeVisible}">
+                    <TextBlock Text="{Binding StatusText}"
+                               Foreground="{DynamicResource AccentBrush}"
+                               FontSize="11"
+                               FontWeight="Medium"
+                               MaxWidth="148"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding StatusText}"/>
+                </Border>
             </StackPanel>
 
-            <Border Classes="vertical-separator"/>
+            <Border Classes="dividerVertical" Margin="2,10"/>
 
-            <!-- Speed and Volume: both rows share flush left and right edges -->
-            <StackPanel Width="176" VerticalAlignment="Center" Spacing="8">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                    <Button Grid.Column="0"
-                            Classes="adjustButton"
-                            Command="{Binding DecreasePlaybackRateCommand}"
-                            ToolTip.Tip="Decrease Speed (Shift+,)">
-                        <PathIcon Data="M24.8,24,35.4,13.4a1.9,1.9,0,0,0-.2-3,2.1,2.1,0,0,0-2.7.2l-11.9,12a1.9,1.9,0,0,0,0,2.8l11.9,12a2.1,2.1,0,0,0,2.7.2,1.9,1.9,0,0,0,.2-3Z"/>
-                    </Button>
+            <!-- Speed and Volume -->
+            <StackPanel Width="188" VerticalAlignment="Center" Spacing="8">
+                <!-- Speed stepper capsule -->
+                <Border Classes="stepperCapsule"
+                        PointerWheelChanged="OnPlaybackRateWheelChanged"
+                        ToolTip.Tip="Playback Speed (Shift+, / Shift+. or scroll)">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Button Grid.Column="0"
+                                Classes="stepperButton"
+                                Command="{Binding DecreasePlaybackRateCommand}"
+                                ToolTip.Tip="Decrease Speed (Shift+,)">
+                            <Path Data="M0,5 H10"/>
+                        </Button>
 
-                    <Border Grid.Column="1"
-                            Classes="InteractiveBorder valuePill"
-                            HorizontalAlignment="Stretch"
-                            Margin="6,0"
-                            ToolTip.Tip="Playback Speed (scroll to adjust)"
-                            PointerWheelChanged="OnPlaybackRateWheelChanged">
-                        <TextBlock Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"/>
-                    </Border>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding PlaybackRate, StringFormat='{}{0:N2}x'}"
+                                   Foreground="#F0ECE8"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
 
-                    <Button Grid.Column="2"
-                            Classes="adjustButton"
-                            Command="{Binding IncreasePlaybackRateCommand}"
-                            ToolTip.Tip="Increase Speed (Shift+.)">
-                        <PathIcon Data="M15.5,10.6a2.1,2.1,0,0,0-2.7-.2,1.9,1.9,0,0,0-.2,3L23.2,24,12.6,34.6a1.9,1.9,0,0,0,.2,3,2.1,2.1,0,0,0,2.7-.2l11.9-12a1.9,1.9,0,0,0,0-2.8Z"/>
-                    </Button>
-                </Grid>
+                        <Button Grid.Column="2"
+                                Classes="stepperButton"
+                                Command="{Binding IncreasePlaybackRateCommand}"
+                                ToolTip.Tip="Increase Speed (Shift+.)">
+                            <Path Data="M0,5 H10 M5,0 V10"/>
+                        </Button>
+                    </Grid>
+                </Border>
 
+                <!-- Volume row -->
                 <Grid ColumnDefinitions="Auto,*,Auto"
                       Background="Transparent"
                       PointerWheelChanged="OnVolumeWheelChanged"
                       ToolTip.Tip="Volume (Up / Down, or scroll)">
                     <Button Grid.Column="0"
-                            Classes="adjustButton"
+                            Classes="toolbarIcon compact"
                             Command="{Binding ToggleMuteCommand}"
                             ToolTip.Tip="Mute (M)">
                         <Panel>
                             <PathIcon Data="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z"
-                                      Foreground="LightGray"
                                       IsVisible="{Binding !IsMuted}"/>
                             <PathIcon Data="M12,4L7,9H3V15H7L12,20V4M23,10L21.6,8.6L19,11.2L16.4,8.6L15,10L17.6,12.6L15,15.2L16.4,16.6L19,14L21.6,16.6L23,15.2L20.4,12.6L23,10Z"
-                                      Foreground="Gray"
+                                      Foreground="{DynamicResource SubtleForeground}"
                                       IsVisible="{Binding IsMuted}"/>
                         </Panel>
                     </Button>
@@ -132,24 +132,27 @@
                             Orientation="Horizontal"
                             Margin="6,0"
                             VerticalAlignment="Center"
-                            Minimum="0" Maximum="100"
+                            Minimum="0"
+                            Maximum="100"
                             Value="{Binding SliderPosition}"
                             IsSnapToTickEnabled="False"
                             TickFrequency="1">
                         <Slider.Resources>
-                            <x:Double x:Key="SliderHorizontalThumbWidth">5</x:Double>
-                            <x:Double x:Key="SliderHorizontalThumbHeight">16</x:Double>
-                            <CornerRadius x:Key="SliderThumbCornerRadius">2</CornerRadius>
-                            <x:Double x:Key="SliderTrackThemeHeight">5</x:Double>
+                            <x:Double x:Key="SliderHorizontalThumbWidth">12</x:Double>
+                            <x:Double x:Key="SliderHorizontalThumbHeight">12</x:Double>
+                            <CornerRadius x:Key="SliderThumbCornerRadius">6</CornerRadius>
+                            <x:Double x:Key="SliderTrackThemeHeight">4</x:Double>
                         </Slider.Resources>
                     </Slider>
 
-                    <Border Grid.Column="2"
-                            Classes="InteractiveBorder valuePill"
-                            MinWidth="40">
-                        <TextBlock Text="{Binding Volume, StringFormat='{}{0:0}%'}"
-                                   FontSize="11"/>
-                    </Border>
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding Volume, StringFormat='{}{0:0}%'}"
+                               Foreground="{DynamicResource MutedForeground}"
+                               FontSize="11"
+                               FontWeight="Medium"
+                               MinWidth="32"
+                               TextAlignment="Right"
+                               VerticalAlignment="Center"/>
                 </Grid>
             </StackPanel>
         </StackPanel>
@@ -170,7 +173,7 @@
             IsPlaying="{Binding IsPlaying}"
             PlaybackRate="{Binding PlaybackRate}"
             IsEnabled="{Binding AreControlsEnabled}"
-            Height="116"
-            Margin="16,0,0,0"/>
+            Height="110"
+            Margin="14,0,0,0"/>
     </Grid>
 </UserControl>

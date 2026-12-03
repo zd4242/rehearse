@@ -7,6 +7,7 @@ using Rehearse.Core;
 using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
+using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models.Media;
 
 namespace Rehearse.Features.SongDetail.Tabs;
@@ -42,6 +43,8 @@ public class SongTabViewModel : ReactiveObject, IInlineRenamable, IDisposable
     public bool IsHome => Media == null;
     public bool IsClosable => CloseCommand != null;
     public bool IsVideo => ViewModel is IVideoPlayerViewModel;
+    public bool IsYouTube => ViewModel is YouTubeVideoPlayerViewModel;
+    public ICommand? DownloadCommand => (ViewModel as YouTubeVideoPlayerViewModel)?.RequestDownloadCommand;
     public MediaControlsViewModel? MediaControls => (ViewModel as IVideoPlayerViewModel)?.MediaControlsViewModel;
 
     // Only tablature can dock: video players host native HWNDs that must never be re-parented.

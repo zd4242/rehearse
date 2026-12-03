@@ -52,6 +52,7 @@ public class MediaControlsViewModel : ViewModelBase
     [Reactive] public double SliderPosition { get; set; }
     [ObservableAsProperty] public bool IsMuted { get; }
     [ObservableAsProperty] public string? StatusText { get; }
+    [ObservableAsProperty] public bool IsStatusNoticeVisible { get; }
     [ObservableAsProperty] public bool AreControlsEnabled { get; }
 
     // --- Intro tick signals (bound to VideoTimelineControl for glow animation) ---
@@ -71,6 +72,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> DecreaseVolumeCommand { get; }
 
     // Looping Commands
+    public ReactiveCommand<Unit, Unit> ToggleLoopingCommand { get; }
     public ReactiveCommand<Unit, Unit> SetLoopStartCommand { get; }
     public ReactiveCommand<Unit, Unit> SetLoopEndCommand { get; }
     public ReactiveCommand<Unit, Unit> RestartLoopCommand { get; }
@@ -112,6 +114,19 @@ public class MediaControlsViewModel : ViewModelBase
     private bool _syncingVolume;
 
     public Action<Action>? AutoTrackSelectionWrapper { get; set; }
+
+    private static bool IsNonRoutineStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+            return false;
+
+        return !status.Equals("Playing", StringComparison.OrdinalIgnoreCase)
+            && !status.Equals("Paused", StringComparison.OrdinalIgnoreCase)
+            && !status.Equals("Ready", StringComparison.OrdinalIgnoreCase)
+            && !status.Equals("Stopped", StringComparison.OrdinalIgnoreCase)
+            && !status.Equals("Unstarted", StringComparison.OrdinalIgnoreCase)
+            && !status.Equals("Ended", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static double VolumeToSlider(double vol) => Math.Pow(Math.Max(vol, 0) / 100.0, 0.5) * 100.0;
     private static double SliderToVolume(double pos)
@@ -253,6 +268,11 @@ public class MediaControlsViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.StatusText)
             .DisposeWith(Disposables);
 
+        this.WhenAnyValue(x => x.StatusText)
+            .Select(IsNonRoutineStatus)
+            .ToPropertyEx(this, x => x.IsStatusNoticeVisible)
+            .DisposeWith(Disposables);
+
         _player.CanControlPlayer
             .ToPropertyEx(this, x => x.AreControlsEnabled)
             .DisposeWith(Disposables);
@@ -293,6 +313,10 @@ public class MediaControlsViewModel : ViewModelBase
              x => x.LoopingManager.SingleActiveLoopSection)
              .ObserveOn(RxApp.MainThreadScheduler);
 
+        ToggleLoopingCommand = ReactiveCommand.Create(() =>
+        {
+            LoopingManager.LoopingActive = !LoopingManager.LoopingActive;
+        });
         SetLoopStartCommand = ReactiveCommand.CreateFromTask(SetLoopStartAsync, singleSectionSelected);
         SetLoopEndCommand = ReactiveCommand.CreateFromTask(SetLoopEndAsync, singleSectionSelected);
         RestartLoopCommand = ReactiveCommand.CreateFromTask(RestartLoopAsync);

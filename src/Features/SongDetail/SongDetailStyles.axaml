@@ -1,0 +1,328 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Scoped warm-amber Fluent control overrides for the Song Detail workspace -->
+    <Styles.Resources>
+        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#C4843A"/>
+        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#D49248"/>
+        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#B07430"/>
+        <SolidColorBrush x:Key="SliderTrackFill" Color="#4A4540"/>
+        <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#5C5550"/>
+        <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#5C5550"/>
+        <SolidColorBrush x:Key="SliderThumbBackground" Color="#F0ECE8"/>
+        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#D49248"/>
+
+        <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#C4843A"/>
+        <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#D49248"/>
+        <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#B07430"/>
+        <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#C4843A"/>
+        <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#D49248"/>
+        <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#B07430"/>
+
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#C4843A"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#D49248"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#B07430"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#C4843A"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#D49248"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#B07430"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminate" Color="#C4843A"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminatePointerOver" Color="#D49248"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminatePressed" Color="#B07430"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeIndeterminate" Color="#C4843A"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeIndeterminatePointerOver" Color="#D49248"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeIndeterminatePressed" Color="#B07430"/>
+
+        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C4843A"/>
+    </Styles.Resources>
+
+    <!-- Primary bordered card surface shared across workspace panes and transport dock -->
+    <Style Selector="Border.workspaceCard">
+        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+
+    <!-- Segmented toggle pill matching the 36px top-left tab strip geometry -->
+    <Style Selector="Border.segmentedGroup">
+        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+
+    <Style Selector="Button.segmentedToggle">
+        <Setter Property="Width" Value="38"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}">
+                    <Grid>
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Padding="{TemplateBinding Padding}"/>
+                        <Border x:Name="PART_ActivePipe"
+                                Height="2.5"
+                                VerticalAlignment="Bottom"
+                                HorizontalAlignment="Stretch"
+                                Background="{DynamicResource AccentBrush}"
+                                IsVisible="False"
+                                IsHitTestVisible="False"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.segmentedToggle PathIcon">
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+    </Style>
+    <Style Selector="Button.segmentedToggle:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+    </Style>
+    <Style Selector="Button.segmentedToggle:pointerover PathIcon">
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.segmentedToggle:pressed">
+        <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+    </Style>
+    <Style Selector="Button.segmentedToggle.active">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
+    </Style>
+    <Style Selector="Button.segmentedToggle.active /template/ Border#PART_ActivePipe">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="Button.segmentedToggle.active PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Button.segmentedToggle.active:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+    </Style>
+
+    <!-- Header action buttons (Back, Download, Edit Song) -->
+    <Style Selector="Button.headerAction">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Width" Value="36"/>
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.headerAction PathIcon">
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+    </Style>
+    <Style Selector="Button.headerAction:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+    </Style>
+    <Style Selector="Button.headerAction:pointerover PathIcon">
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.headerAction:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+    </Style>
+
+    <!-- Compact toolbar icon buttons used in transport, tablature bar, and panel headers -->
+    <Style Selector="Button.toolbarIcon">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Width" Value="32"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon.compact">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon PathIcon">
+        <Setter Property="Width" Value="15"/>
+        <Setter Property="Height" Value="15"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon.compact PathIcon">
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Height" Value="14"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon:pointerover PathIcon">
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon:disabled">
+        <Setter Property="Opacity" Value="0.35"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon:disabled /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon.active /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon.active PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon.active:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
+    </Style>
+
+    <!-- Warm-amber primary action button (e.g. Save Changes) -->
+    <Style Selector="Button.primaryAction">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.primaryAction:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.primaryAction:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}"/>
+    </Style>
+    <Style Selector="Button.primaryAction:disabled">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+
+    <!-- Hero circular Play/Pause transport button -->
+    <Style Selector="Button.transportPrimary">
+        <Setter Property="Width" Value="40"/>
+        <Setter Property="Height" Value="40"/>
+        <Setter Property="MinWidth" Value="40"/>
+        <Setter Property="MinHeight" Value="40"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.transportPrimary PathIcon">
+        <Setter Property="Width" Value="15"/>
+        <Setter Property="Height" Value="15"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.transportPrimary:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.transportPrimary:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}"/>
+    </Style>
+    <Style Selector="Button.transportPrimary:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+
+    <!-- Recessed stepper capsule shared by Speed (- 1.00x +) and Tablature Zoom (- 100% +) -->
+    <Style Selector="Border.stepperCapsule">
+        <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+
+    <Style Selector="Button.stepperButton">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.stepperButton.level">
+        <Setter Property="Width" Value="46"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="#F0ECE8"/>
+    </Style>
+    <Style Selector="Button.stepperButton Path">
+        <Setter Property="Stroke" Value="{DynamicResource MutedForeground}"/>
+        <Setter Property="StrokeThickness" Value="1.5"/>
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Height" Value="10"/>
+    </Style>
+    <Style Selector="Button.stepperButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+    </Style>
+    <Style Selector="Button.stepperButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+    </Style>
+    <Style Selector="Button.stepperButton:pointerover">
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.stepperButton:pointerover Path">
+        <Setter Property="Stroke" Value="White"/>
+    </Style>
+    <Style Selector="Button.stepperButton:disabled">
+        <Setter Property="Opacity" Value="0.35"/>
+    </Style>
+    <Style Selector="Button.stepperButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.stepperButton.level:disabled">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.stepperButton.level:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+
+    <!-- Danger icon button -->
+    <Style Selector="Button.toolbarIcon.danger /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DangerBackground}"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon.danger:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DangerHoverBackground}"/>
+    </Style>
+    <Style Selector="Button.toolbarIcon.danger PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource DangerForeground}"/>
+    </Style>
+
+    <!-- Hairline vertical divider -->
+    <Style Selector="Border.dividerVertical">
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="Width" Value="1"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+    </Style>
+
+</Styles>

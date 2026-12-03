@@ -57,6 +57,7 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public double SidebarWidth { get; set; }
     [ObservableAsProperty] public bool IsLoopsPanelVisible { get; }
     [ObservableAsProperty] public bool IsNotesPanelVisible { get; }
+    [ObservableAsProperty] public bool IsSelectedTabYouTube { get; }
 
     // Tablature tab shown in the split pane beside the selected tab.
     [Reactive] public SongTabViewModel? SecondaryTab { get; set; }
@@ -68,11 +69,13 @@ public class SongDetailViewModel : ViewModelBase
 
     public ICommand NavigateBackCommand { get; }
     public ICommand SelectSidebarPanelCommand { get; }
+    public ICommand CloseSidebarCommand { get; }
     public ICommand DockTabCommand { get; }
     public ICommand CloseSplitCommand { get; }
     public ICommand ToggleSplitCommand { get; }
     public ICommand SaveNotesCommand { get; }
     public ICommand EditSongCommand { get; }
+    public ICommand DownloadSelectedYouTubeCommand { get; }
 
     private readonly Subject<Unit> _navigateBackSubject;
     public IObservable<Unit> NavigateBack => _navigateBackSubject;
@@ -152,6 +155,25 @@ public class SongDetailViewModel : ViewModelBase
                 (open, panel) => open && panel == SidebarPanel.Notes)
             .ToPropertyEx(this, x => x.IsNotesPanelVisible)
             .DisposeWith(Disposables);
+
+        CloseSidebarCommand = ReactiveCommand.Create(() =>
+        {
+            if (!IsSidebarOpen)
+                return;
+            IsSidebarOpen = false;
+            _settingsService.Update(s => s.IsSidebarOpen = false);
+        });
+
+        this.WhenAnyValue(x => x.SelectedTab)
+            .Select(tab => tab?.IsYouTube == true)
+            .ToPropertyEx(this, x => x.IsSelectedTabYouTube)
+            .DisposeWith(Disposables);
+
+        DownloadSelectedYouTubeCommand = ReactiveCommand.Create(() =>
+        {
+            if (SelectedTab?.DownloadCommand is { } command && command.CanExecute(null))
+                command.Execute(null);
+        });
 
         SplitPaneWidth = Math.Clamp(layout.SplitPaneWidth, _minSplitPaneWidth, _maxSplitPaneWidth);
 

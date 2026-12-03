@@ -31,7 +31,7 @@
 
     <Panel Background="{DynamicResource DeepBackground}">
         <Border x:Name="playerCard"
-                CornerRadius="10"
+                CornerRadius="8"
                 ClipToBounds="True">
             <Panel>
                 <!-- WebView player. Counter-transform: cancels the window-level LayoutTransformControl
