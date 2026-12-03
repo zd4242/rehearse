@@ -23,8 +23,12 @@ mc:Ignorable="d"
         <KeyBinding Gesture="Ctrl+OemComma"       Command="{Binding OpenSettingsCommand}"/>
         <KeyBinding Gesture="Ctrl+OemPlus"        Command="{Binding ZoomInCommand}"/>
         <KeyBinding Gesture="Ctrl+Shift+OemPlus"  Command="{Binding ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add"            Command="{Binding ZoomInCommand}"/>
         <KeyBinding Gesture="Ctrl+OemMinus"       Command="{Binding ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Shift+OemMinus" Command="{Binding ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract"       Command="{Binding ZoomOutCommand}"/>
         <KeyBinding Gesture="Ctrl+D0"             Command="{Binding ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0"        Command="{Binding ResetZoomCommand}"/>
     </Window.KeyBindings>
 
     <Window.Styles>
@@ -49,6 +53,63 @@ mc:Ignorable="d"
             <Setter Property="Height" Value="11"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
+
+        <!-- Zoom stepper in the title bar: compact flat buttons that stay steady while hovered. -->
+        <Style Selector="Button.ZoomButton">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#CCFFFFFF"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.ZoomButton.Level">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style Selector="Button.ZoomButton Path">
+            <Setter Property="Stroke" Value="#CCFFFFFF"/>
+            <Setter Property="StrokeThickness" Value="1.25"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+        </Style>
+        <Style Selector="Button.ZoomButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverOverlayBrush}"/>
+        </Style>
+        <Style Selector="Button.ZoomButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PressedOverlayBrush}"/>
+        </Style>
+        <Style Selector="Button.ZoomButton:pointerover">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.ZoomButton:pointerover Path">
+            <Setter Property="Stroke" Value="White"/>
+        </Style>
+        <Style Selector="Button.ZoomButton:disabled">
+            <Setter Property="Opacity" Value="0.35"/>
+        </Style>
+        <Style Selector="Button.ZoomButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <!-- At 100% there is nothing to reset, but the percentage still reads as normal text rather than a dead button. -->
+        <Style Selector="Button.ZoomButton.Level:disabled">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.ZoomButton.Level:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="#CCFFFFFF"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <!-- A tooltip that opens under the pointer would take the hover from the control it describes. -->
+        <Style Selector="ToolTip">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
     </Window.Styles>
 
     <LayoutTransformControl Margin="{Binding #RootWindow.OffScreenMargin}">
@@ -56,8 +117,8 @@ mc:Ignorable="d"
             <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}"/>
         </LayoutTransformControl.LayoutTransform>
     <Grid RowDefinitions="30,*">
-        <!-- Custom Title Bar -->
-        <Grid Grid.Row="0" Background="{DynamicResource TitleBarBackground}">
+        <!-- Custom Title Bar (ZIndex above main content so the held zoom corner stays clickable when larger than the bar) -->
+        <Grid Grid.Row="0" Background="{DynamicResource TitleBarBackground}" ZIndex="1">
             <Grid ColumnDefinitions="Auto,*,Auto" Height="30">
                 <!-- App Icon and Title -->
                 <StackPanel Grid.Column="0"
@@ -84,11 +145,50 @@ mc:Ignorable="d"
                       PointerPressed="OnTitleBarPointerPressed"
                       DoubleTapped="OnTitleBarDoubleTapped"/>
 
-                <!-- Window Controls -->
-                <StackPanel Grid.Column="2"
-                          Orientation="Horizontal"
-                          HorizontalAlignment="Right"
-                          VerticalAlignment="Center">
+                <!-- Zoom Stepper and Window Controls -->
+                <StackPanel x:Name="ZoomCorner"
+                            Grid.Column="2"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Stretch"
+                            Background="{DynamicResource TitleBarBackground}">
+                    <!-- Transparent so the wheel still lands here over a disabled button. -->
+                    <StackPanel x:Name="ZoomStepper"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="4,0,0,0"
+                                Background="Transparent">
+                        <Button Classes="ZoomButton"
+                                AutomationProperties.Name="Zoom out"
+                                ToolTip.Tip="Zoom out (Ctrl+-)"
+                                ToolTip.Placement="Bottom"
+                                ToolTip.VerticalOffset="6"
+                                Command="{Binding ZoomOutCommand}">
+                            <Path Data="M0,5 H10"/>
+                        </Button>
+                        <Button x:Name="ZoomLevel"
+                                Classes="ZoomButton Level"
+                                Content="{Binding ZoomText}"
+                                AutomationProperties.Name="{Binding ZoomText, StringFormat='Zoom {0}, reset to 100%'}"
+                                ToolTip.Tip="Zoom: click for 100% (Ctrl+0), scroll to change"
+                                ToolTip.Placement="Bottom"
+                                ToolTip.VerticalOffset="6"
+                                Command="{Binding ResetZoomCommand}"/>
+                        <Button Classes="ZoomButton"
+                                AutomationProperties.Name="Zoom in"
+                                ToolTip.Tip="Zoom in (Ctrl+=)"
+                                ToolTip.Placement="Bottom"
+                                ToolTip.VerticalOffset="6"
+                                Command="{Binding ZoomInCommand}">
+                            <Path Data="M0,5 H10 M5,0 V10"/>
+                        </Button>
+                    </StackPanel>
+                    <Border Width="1"
+                            Height="14"
+                            Margin="6,0,2,0"
+                            VerticalAlignment="Center"
+                            Background="#33FFFFFF"
+                            IsHitTestVisible="False"/>
                     <Button Classes="TitleBarButton"
                             Command="{Binding OpenSettingsCommand}"
                             ToolTip.Tip="Settings (Ctrl+,)">

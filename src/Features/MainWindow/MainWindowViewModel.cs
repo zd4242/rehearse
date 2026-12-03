@@ -28,6 +28,7 @@ public class MainWindowViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsSettingsOpen { get; }
     [Reactive] private bool SongDetailViewModelLoaded { get; set; }
     [Reactive] public double UiScale { get; private set; }
+    [Reactive] public string ZoomText { get; private set; } = "100%";
 
     private readonly ISettingsService _settingsService;
     private readonly SongSelectViewModel _songSelectViewModel;
@@ -41,9 +42,9 @@ public class MainWindowViewModel : ViewModelBase
     private readonly SerialDisposable _settingsNavigateBack = new();
 
     public ICommand OpenSettingsCommand { get; }
-    public ICommand ZoomInCommand { get; }
-    public ICommand ZoomOutCommand { get; }
-    public ICommand ResetZoomCommand { get; }
+    public ReactiveCommand<Unit, Unit> ZoomInCommand { get; }
+    public ReactiveCommand<Unit, Unit> ZoomOutCommand { get; }
+    public ReactiveCommand<Unit, Unit> ResetZoomCommand { get; }
 
     // Loads run one at a time: a selection made while a song is still loading is ignored.
     private ReactiveCommand<Song, Unit> LoadSongCommand { get; }
@@ -112,6 +113,7 @@ public class MainWindowViewModel : ViewModelBase
     private void ApplyScale(double scale)
     {
         UiScale = scale;
+        ZoomText = $"{Math.Round(scale * 100):0}%";
     }
 
     private void OpenSettings()

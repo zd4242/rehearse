@@ -20,7 +20,7 @@ public class AppearanceSettingsViewModel : ViewModelBase
     [Reactive] public AppTheme Theme { get; set; }
     [Reactive] public double UiScale { get; private set; }
 
-    public string UiScaleDisplay => $"{(int)(UiScale * 100)}%";
+    public string UiScaleDisplay => $"{Math.Round(UiScale * 100):0}%";
 
     public IReadOnlyList<AppTheme> ThemeOptions { get; } = [AppTheme.Dark, AppTheme.Light];
 

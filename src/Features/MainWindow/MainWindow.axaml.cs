@@ -5,6 +5,7 @@ using System.Reactive.Linq;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using ReactiveUI;
 using Rehearse.Core;
 using Rehearse.Features.Shared.Modals.Base;
 using Rehearse.Services.Contracts;
@@ -14,6 +15,8 @@ namespace Rehearse.Features.MainWindow;
 public partial class MainWindow : Window
 {
     private readonly PathIcon? _maximizeIcon;
+    private readonly ZoomCornerHold _zoomHold;
+    private IDisposable? _zoomSubscription;
     private ModalWindow? _modalWindow;
     private IDisposable? _modalBoundsSync;
 
@@ -30,6 +33,30 @@ public partial class MainWindow : Window
 
         this.GetObservable(WindowStateProperty)
             .Subscribe(x => UpdateMaximizeRestoreButton());
+
+        ZoomStepper.PointerWheelChanged += OnZoomStepperWheel;
+        _zoomHold = new ZoomCornerHold(ZoomCorner, ZoomStepper);
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _zoomSubscription?.Dispose();
+        _zoomSubscription = DataContext is MainWindowViewModel vm
+            ? vm.WhenAnyValue(v => v.UiScale).Subscribe(_zoomHold.ZoomChanged)
+            : null;
+    }
+
+    /// <summary>Over the title bar's zoom buttons the wheel zooms without Ctrl.</summary>
+    private void OnZoomStepperWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+        if (e.Delta.Y > 0)
+            vm.ZoomInCommand.Execute().Subscribe();
+        else if (e.Delta.Y < 0)
+            vm.ZoomOutCommand.Execute().Subscribe();
+        e.Handled = true;
     }
 
     public MainWindow(IModalService modalService) : this()
