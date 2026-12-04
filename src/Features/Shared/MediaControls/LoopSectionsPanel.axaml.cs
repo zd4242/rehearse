@@ -156,6 +156,26 @@ public partial class LoopSectionsPanel : ReactiveUserControl<MediaControlsViewMo
     private async void OnGroupHeaderPointerMoved(object? sender, PointerEventArgs e)
         => await TryStartDrag(e);
 
+    private void OnGroupHeaderPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (sender is not Control { DataContext: LoopSectionGroup group } control)
+            return;
+
+        if (!ReferenceEquals(_draggedItem, group))
+            return;
+
+        _draggedItem = null;
+
+        if (e.InitialPressMouseButton != MouseButton.Left || group.IsRenaming)
+            return;
+
+        if (!new Rect(control.Bounds.Size).Contains(e.GetPosition(control)))
+            return;
+
+        if (ViewModel is { } vm)
+            vm.ToggleGroupCollapsedCommand.Execute(group).Subscribe();
+    }
+
     private void OnGroupCheckBoxClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox { DataContext: LoopSectionGroup group } checkBox)

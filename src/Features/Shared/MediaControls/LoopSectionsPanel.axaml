@@ -89,6 +89,7 @@
             <Setter Property="Margin" Value="0,2,0,1"/>
             <Setter Property="CornerRadius" Value="5"/>
             <Setter Property="Background" Value="#0EFFFFFF"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Border.group-header:pointerover">
             <Setter Property="Background" Value="#1DFFFFFF"/>
@@ -463,6 +464,7 @@
                                                 Tag="{Binding}"
                                                 PointerPressed="OnGroupHeaderPointerPressed"
                                                 PointerMoved="OnGroupHeaderPointerMoved"
+                                                PointerReleased="OnGroupHeaderPointerReleased"
                                                 DragDrop.AllowDrop="True"
                                                 DragDrop.DragOver="OnGroupHeaderDragOver"
                                                 DragDrop.Drop="OnGroupHeaderDrop">
