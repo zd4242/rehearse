@@ -120,6 +120,7 @@ public class MediaControlsViewModel : ViewModelBase
     private bool _syncingVolume;
 
     public Action<Action>? AutoTrackSelectionWrapper { get; set; }
+    public bool SuppressAutoTrackSelection { get; set; }
 
     private static bool IsNonRoutineStatus(string? status)
     {
@@ -366,7 +367,8 @@ public class MediaControlsViewModel : ViewModelBase
 
         // Looping time check - Make selected loop section UI track the video's time (when looping not active)
         this.WhenAnyValue(x => x.CurrentTime)
-            .Where(_ => !LoopingManager.LoopingActive
+            .Where(_ => !SuppressAutoTrackSelection
+                        && !LoopingManager.LoopingActive
                         && !LoopingManager.MultiLoopSectionModeActive
                         && !LoopingManager.IsAudioPreviewingBoundary)
             .Where(time => LoopingManager.SelectedLoopSections.Count == 0
@@ -998,6 +1000,19 @@ public class MediaControlsViewModel : ViewModelBase
             timeSetter(loopSection, TimeSpan.FromSeconds(clampedTimeSeconds));
             if (save)
                 await SaveChangesAsync();
+        }
+    }
+
+    public void ApplyRestoredLoopSelection(IReadOnlyList<LoopSection> sections)
+    {
+        _isProgrammaticSelectionChange = true;
+        try
+        {
+            LoopingManager.SelectedLoopSections = new ObservableCollection<LoopSection>(sections);
+        }
+        finally
+        {
+            _isProgrammaticSelectionChange = false;
         }
     }
 

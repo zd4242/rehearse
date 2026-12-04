@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:practiceState="clr-namespace:Rehearse.Features.Settings.PracticeState"
+             x:Class="Rehearse.Features.Settings.PracticeState.PracticeStateSettingsView"
+             x:DataType="practiceState:PracticeStateSettingsViewModel"
+             mc:Ignorable="d">
+
+    <StackPanel Spacing="24">
+        <!-- Master Toggle -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Remember Where You Left Off"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Automatically save and restore your practice position and layout for each song. Turning this off pauses saving and restoring without deleting existing saved state."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ToggleSwitch IsChecked="{Binding RememberSongState}"
+                          OnContent="Enabled"
+                          OffContent="Disabled"
+                          Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Category Sub-toggles -->
+        <StackPanel Spacing="20"
+                    Margin="16,0,0,0"
+                    IsEnabled="{Binding RememberSongState}">
+            <StackPanel Spacing="6">
+                <TextBlock Text="Video Playback &amp; Looping"
+                           FontWeight="SemiBold"
+                           FontSize="13"/>
+                <TextBlock Text="Remember timestamp, playback speed, volume, looping status, selected loop sections, and intro ticks for each video tab."
+                           Opacity="0.6"
+                           FontSize="12"
+                           TextWrapping="Wrap"/>
+                <ToggleSwitch IsChecked="{Binding RememberVideoPlaybackState}"
+                              OnContent="On"
+                              OffContent="Off"
+                              Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="Tablature Page &amp; Zoom"
+                           FontWeight="SemiBold"
+                           FontSize="13"/>
+                <TextBlock Text="Remember the active carousel page and zoom level for each tablature tab."
+                           Opacity="0.6"
+                           FontSize="12"
+                           TextWrapping="Wrap"/>
+                <ToggleSwitch IsChecked="{Binding RememberTablatureState}"
+                              OnContent="On"
+                              OffContent="Off"
+                              Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="Tabs &amp; Layout"
+                           FontWeight="SemiBold"
+                           FontSize="13"/>
+                <TextBlock Text="Remember the active tab, docked split-pane tablature, and sidebar panel state for each song."
+                           Opacity="0.6"
+                           FontSize="12"
+                           TextWrapping="Wrap"/>
+                <ToggleSwitch IsChecked="{Binding RememberLayoutState}"
+                              OnContent="On"
+                              OffContent="Off"
+                              Margin="0,4,0,0"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Clear Saved States -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Reset Saved Song States"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Remove all remembered positions, speeds, tablature pages, and per-song layouts. Your songs, notes, media, and loop sections stay untouched."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <Button Content="Clear Saved Song States"
+                    Command="{Binding ClearSavedStatesCommand}"
+                    HorizontalAlignment="Left"
+                    Padding="14,8"
+                    Margin="0,4,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

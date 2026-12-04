@@ -10,6 +10,7 @@ using Rehearse.Core.Input;
 using Rehearse.Features.Settings.Appearance;
 using Rehearse.Features.Settings.Backup;
 using Rehearse.Features.Settings.Playback;
+using Rehearse.Features.Settings.PracticeState;
 using Rehearse.Features.Settings.SongList;
 using Rehearse.Services.Contracts;
 
@@ -21,6 +22,7 @@ public class SettingsViewModel : ViewModelBase
 
     public AppearanceSettingsViewModel Appearance { get; }
     public PlaybackSettingsViewModel Playback { get; }
+    public PracticeStateSettingsViewModel PracticeState { get; }
     public BackupSettingsViewModel Backup { get; }
     public SongListSettingsViewModel SongList { get; }
 
@@ -42,17 +44,25 @@ public class SettingsViewModel : ViewModelBase
     private readonly Subject<Unit> _navigateBack = new();
     public IObservable<Unit> NavigateBack => _navigateBack;
 
-    public SettingsViewModel(ISettingsService settingsService, IHotkeyService hotkeyService)
+    public SettingsViewModel(
+        ISettingsService settingsService,
+        ISongStateService songStateService,
+        IModalService modalService,
+        INotificationService notificationService,
+        IHotkeyService hotkeyService)
     {
-        Appearance = new AppearanceSettingsViewModel(settingsService);
-        Playback = new PlaybackSettingsViewModel(settingsService);
-        Backup = new BackupSettingsViewModel(settingsService);
-        SongList = new SongListSettingsViewModel(settingsService);
+        Appearance = new AppearanceSettingsViewModel(settingsService).DisposeWith(Disposables);
+        Playback = new PlaybackSettingsViewModel(settingsService).DisposeWith(Disposables);
+        PracticeState = new PracticeStateSettingsViewModel(
+            settingsService, songStateService, modalService, notificationService).DisposeWith(Disposables);
+        Backup = new BackupSettingsViewModel(settingsService).DisposeWith(Disposables);
+        SongList = new SongListSettingsViewModel(settingsService).DisposeWith(Disposables);
 
         Categories =
         [
             new SettingsCategoryItem("Appearance", Appearance),
             new SettingsCategoryItem("Playback", Playback),
+            new SettingsCategoryItem("Practice State", PracticeState),
             new SettingsCategoryItem("Data & Backup", Backup),
             new SettingsCategoryItem("Song List", SongList),
         ];

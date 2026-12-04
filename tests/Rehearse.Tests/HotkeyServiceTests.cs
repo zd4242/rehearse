@@ -83,7 +83,12 @@ public class HotkeyServiceTests
         service.RegisterKey(space, playCommand, scope: songScope);
         service.RegisterMouse(mouseBack, songBackCommand);
 
-        using (var settingsVm = new SettingsViewModel(settingsService, service))
+        using (var settingsVm = new SettingsViewModel(
+                   settingsService,
+                   new FakeSongStateService(),
+                   new FakeModalService(),
+                   new FakeNotificationService(),
+                   service))
         {
             Assert.Null(service.ResolveKeyCommand(space));
             Assert.Same(settingsVm.NavigateBackCommand, service.ResolveMouseCommand(mouseBack));

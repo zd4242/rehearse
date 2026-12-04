@@ -120,6 +120,47 @@ public class SongDataReaderTests
     }
 
     [Fact]
+    public async Task AssignsIdsToLegacyV3LoopSectionsWithoutOne()
+    {
+        var result = await ReadAsync($$"""
+            {
+              "Version": 3,
+              "Songs": [{
+                "Id": "{{_songId}}",
+                "Title": "Legacy V3",
+                "Media": [{
+                  "$type": "youtube",
+                  "Id": "{{Guid.NewGuid()}}",
+                  "YouTubeUrl": "https://youtu.be/Man4Xw8Xypo",
+                  "Items": [
+                    { "$type": "section", "Name": "Intro", "StartTime": "00:00:01", "EndTime": "00:00:05" },
+                    {
+                      "$type": "group",
+                      "Id": "{{Guid.NewGuid()}}",
+                      "Name": "Solo",
+                      "Sections": [
+                        { "Name": "Lick 1", "StartTime": "00:00:10", "EndTime": "00:00:15" }
+                      ]
+                    }
+                  ]
+                }]
+              }]
+            }
+            """);
+
+        Assert.Equal(SongVersion.V3, result.SourceVersion);
+        Assert.False(result.WasMigrated);
+        Assert.True(result.AssignedMissingLoopSectionIds);
+        Assert.True(result.NeedsSave);
+
+        var video = Assert.IsType<YouTubeVideoMedia>(Assert.Single(Assert.Single(result.Songs).Media));
+        var sections = video.AllLoopSections.ToList();
+        Assert.Equal(2, sections.Count);
+        Assert.All(sections, s => Assert.NotEqual(Guid.Empty, s.Id));
+        Assert.NotEqual(sections[0].Id, sections[1].Id);
+    }
+
+    [Fact]
     public async Task RejectsUnknownVersion()
     {
         await Assert.ThrowsAsync<NotSupportedException>(() => ReadAsync("""{ "Version": 99, "Songs": [] }"""));

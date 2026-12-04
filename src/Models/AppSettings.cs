@@ -14,6 +14,12 @@ public class AppSettings
     public double DefaultPlaybackSpeed { get; set; } = 1.0;
     public double LoopBoundaryAudioPreviewSeconds { get; set; } = 0.3;
 
+    // Practice State
+    public bool RememberSongState { get; set; } = true;
+    public bool RememberVideoPlaybackState { get; set; } = true;
+    public bool RememberTablatureState { get; set; } = true;
+    public bool RememberLayoutState { get; set; } = true;
+
     // Data & Backup
     public bool AutoBackupEnabled { get; set; } = true;
     public int AutoBackupIntervalDays { get; set; } = 7;

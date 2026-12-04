@@ -55,10 +55,17 @@ public class TablatureDisplayViewModel : ViewModelBase
     private readonly IImageStorageService _imageStorageService;
     private readonly ISongDataService _songDataService;
     private readonly IModalService _modalService;
+    private readonly ISongStateService _songStateService;
+    private readonly ISettingsService _settingsService;
 
     private Song? _song;
     private TablatureMedia? _media;
+    private TablatureMediaState? _pendingSavedState;
+    private bool _isStateRestored;
     private bool _isDisposed;
+
+    private bool ShouldPersistTablatureState =>
+        _settingsService.Current is { RememberSongState: true, RememberTablatureState: true };
 
     public TablatureDisplayViewModel(
         INotificationService notificationService,
@@ -66,13 +73,17 @@ public class TablatureDisplayViewModel : ViewModelBase
         IHotkeyService hotkeyService,
         IImageStorageService imageStorageService,
         ISongDataService songDataService,
-        IModalService modalService)
+        IModalService modalService,
+        ISongStateService songStateService,
+        ISettingsService settingsService)
     {
         _notificationService = notificationService;
         _loggingService = loggingService;
         _imageStorageService = imageStorageService;
         _songDataService = songDataService;
         _modalService = modalService;
+        _songStateService = songStateService;
+        _settingsService = settingsService;
 
         var imageCount = Observable
             .FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
@@ -143,6 +154,18 @@ public class TablatureDisplayViewModel : ViewModelBase
             () => { Zoom = TablatureZoom.Min; },
             zoom.CombineLatest(hasImages, (level, any) => any && TablatureZoom.IsZoomed(level)));
 
+        this.WhenAnyValue(x => x.SelectedIndex)
+            .Skip(1)
+            .DistinctUntilChanged()
+            .Subscribe(_ => PersistTablatureState())
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.Zoom)
+            .Skip(1)
+            .DistinctUntilChanged()
+            .Subscribe(_ => PersistTablatureState())
+            .DisposeWith(Disposables);
+
         SetUpHotkeys(hotkeyService);
     }
 
@@ -151,11 +174,40 @@ public class TablatureDisplayViewModel : ViewModelBase
     /// tracked by image id because ones whose file is missing or unreadable are not displayed, so
     /// display positions don't line up with the stored list.
     /// </summary>
-    public void Load(Song song, TablatureMedia media)
+    public void Load(Song song, TablatureMedia media, TablatureMediaState? savedState = null)
     {
         _song = song;
         _media = media;
+        _pendingSavedState = ShouldPersistTablatureState ? savedState : null;
+        _isStateRestored = false;
         _ = LoadStoredImagesAsync(media.ImageIds.ToList());
+    }
+
+    public void CaptureState(TablatureMediaState target)
+    {
+        if (!_isStateRestored)
+            return;
+
+        target.SelectedImageId = CurrentImage?.Id;
+        target.Zoom = Math.Round(Zoom, 3);
+    }
+
+    private void PersistTablatureState()
+    {
+        if (!_isStateRestored || _song == null || _media == null || !ShouldPersistTablatureState)
+            return;
+
+        var songId = _song.Id;
+        var mediaId = _media.Id;
+        var selectedImageId = CurrentImage?.Id;
+        var zoom = Math.Round(Zoom, 3);
+
+        _songStateService.UpdateSongState(songId, state =>
+        {
+            var tabState = state.GetOrCreateTablatureState(mediaId);
+            tabState.SelectedImageId = selectedImageId;
+            tabState.Zoom = zoom;
+        });
     }
 
     private async Task LoadStoredImagesAsync(IReadOnlyList<Guid> imageIds)
@@ -205,7 +257,32 @@ public class TablatureDisplayViewModel : ViewModelBase
             }
         }
 
-        SelectedIndex = 0;
+        var restoredIndex = 0;
+        var restoredZoom = TablatureZoom.Min;
+
+        if (_pendingSavedState != null)
+        {
+            if (_pendingSavedState.SelectedImageId is { } savedImageId)
+            {
+                for (var i = 0; i < Images.Count; i++)
+                {
+                    if (Images[i].Id == savedImageId)
+                    {
+                        restoredIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            if (_pendingSavedState.Zoom is { } savedZoom)
+                restoredZoom = TablatureZoom.Clamp(savedZoom);
+
+            _pendingSavedState = null;
+        }
+
+        SelectedIndex = restoredIndex;
+        Zoom = restoredZoom;
+        _isStateRestored = true;
     }
 
     public void ChangeImage(int direction)

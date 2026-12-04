@@ -31,6 +31,7 @@ public class MainWindowViewModel : ViewModelBase
     [Reactive] public string ZoomText { get; private set; } = "100%";
 
     private readonly ISettingsService _settingsService;
+    private readonly ISongStateService _songStateService;
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
     private readonly Func<SettingsViewModel> _settingsViewModelFactory;
@@ -55,9 +56,11 @@ public class MainWindowViewModel : ViewModelBase
         Func<SettingsViewModel> settingsViewModelFactory,
         NotificationOverlayViewModel notificationOverlay,
         ISettingsService settingsService,
+        ISongStateService songStateService,
         ILoggingService loggingService)
     {
         _settingsService = settingsService;
+        _songStateService = songStateService;
         _songSelectViewModel = songSelectViewModelFactory();
         _loggingService = loggingService;
         _songDetailViewModelFactory = songDetailViewModelFactory;
@@ -162,5 +165,13 @@ public class MainWindowViewModel : ViewModelBase
 
         _songDetailViewModel?.LoadSong(song);
         CurrentPage = _songDetailViewModel;
+    }
+
+    public void FlushPendingSongState()
+    {
+        if (CurrentPage == _songDetailViewModel)
+            _songDetailViewModel?.CaptureCurrentState();
+
+        _songStateService.FlushSynchronously();
     }
 }

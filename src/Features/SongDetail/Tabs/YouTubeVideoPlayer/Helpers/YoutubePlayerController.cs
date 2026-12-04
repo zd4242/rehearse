@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Threading;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -7,6 +8,12 @@ using WebViewControl;
 
 namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer.Helpers;
 
+public sealed record InitialYouTubePlayerOptions(
+    double StartSeconds,
+    double PlaybackRate,
+    double Volume,
+    bool Autoplay);
+
 public class YoutubePlayerController : ReactiveObject, IDisposable
 {
     private const string _bridgeName = "bridge";
@@ -15,6 +22,7 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
     private readonly ILoggingService _loggingService;
     private readonly string _videoId;
     private readonly WebView _webView;
+    private readonly InitialYouTubePlayerOptions _initialOptions;
 
     [Reactive] public double CurrentTime { get; set; }
     [Reactive] public double Duration { get; set; }
@@ -23,11 +31,20 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
     [Reactive] public double PlaybackRate { get; set; } = 1.0;
     [Reactive] public double Volume { get; set; } = PlaybackDefaults.Volume;
 
-    public YoutubePlayerController(WebView webView, string videoId, ILoggingService loggingService)
+    public YoutubePlayerController(
+        WebView webView,
+        string videoId,
+        ILoggingService loggingService,
+        InitialYouTubePlayerOptions? initialOptions = null)
     {
         _videoId = videoId;
         _loggingService = loggingService;
         _webView = webView;
+        _initialOptions = initialOptions ?? new InitialYouTubePlayerOptions(0, 1.0, PlaybackDefaults.Volume, Autoplay: false);
+
+        CurrentTime = _initialOptions.StartSeconds;
+        PlaybackRate = _initialOptions.PlaybackRate;
+        Volume = _initialOptions.Volume;
 
         // Bridge calls arrive on a browser thread. Every bridge method is a fire-and-forget
         // notification, so each is posted to the UI thread before it touches any state.
@@ -64,6 +81,13 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
         // Check if the request is for our fake origin
         if (resourceHandler.Url.StartsWith(_fakeOrigin))
         {
+            var initialStartStr = Math.Max(0, _initialOptions.StartSeconds).ToString(CultureInfo.InvariantCulture);
+            var initialRateStr = Math.Clamp(_initialOptions.PlaybackRate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate)
+                .ToString(CultureInfo.InvariantCulture);
+            var initialVolumeStr = Math.Clamp(_initialOptions.Volume, 0, 100)
+                .ToString(CultureInfo.InvariantCulture);
+            var autoplayStr = _initialOptions.Autoplay ? "true" : "false";
+
             var htmlContent = $@"
                 <!DOCTYPE html>
                 <html>
@@ -84,6 +108,13 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                     <div id='player'></div>
 
                     <script>
+                        const initialStartSeconds = {initialStartStr};
+                        let pendingPlaybackRate = {initialRateStr};
+                        let pendingVolume = {initialVolumeStr};
+                        const shouldAutoplay = {autoplayStr};
+                        let waitingForInitialPlay = !shouldAutoplay && initialStartSeconds > 0;
+                        let hasAppliedPlaybackSettingsOnPlay = false;
+
                         // Wait for bridge to be available
                         function waitForBridge(callback) {{
                             if (typeof {_bridgeName} !== 'undefined') {{
@@ -114,8 +145,8 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                                     'onStateChange': onPlayerStateChange,
                                     'onApiChange': onPlayerApiChange
                                 }},
-                                // Playback is started from onPlayerReady rather than through autoplay,
-                                // since starting before the volume is applied would briefly play at full volume.
+                                // Playback is controlled from onPlayerReady rather than playerVars.autoplay
+                                // so volume, playback rate, and saved position are applied before audio starts.
                                 playerVars: {{
                                     'controls': 0,
                                     'enablejsapi': 1,
@@ -128,10 +159,22 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                         }}
 
                         function onPlayerReady(event) {{
-                            {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
+                            event.target.setVolume(pendingVolume);
+                            event.target.setPlaybackRate(pendingPlaybackRate);
 
-                            event.target.setVolume({PlaybackDefaults.Volume});
-                            event.target.playVideo();
+                            if (shouldAutoplay) {{
+                                if (initialStartSeconds > 0) {{
+                                    event.target.seekTo(initialStartSeconds, true);
+                                }}
+                                event.target.playVideo();
+                            }} else if (initialStartSeconds > 0) {{
+                                event.target.cueVideoById({{
+                                    videoId: '{_videoId}',
+                                    startSeconds: initialStartSeconds
+                                }});
+                            }}
+
+                            {_bridgeName}.{nameof(JavascriptBridge.notifyPlayerReady)}();
                             updatePlayerInfo();
 
                             // Start polling only after the player is ready and volume is set,
@@ -153,6 +196,15 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                             if (typeof {_bridgeName} === 'undefined')
                                 return;
 
+                            if (event.data === 1) {{
+                                waitingForInitialPlay = false;
+                                if (!hasAppliedPlaybackSettingsOnPlay) {{
+                                    hasAppliedPlaybackSettingsOnPlay = true;
+                                    player.setVolume(pendingVolume);
+                                    player.setPlaybackRate(pendingPlaybackRate);
+                                }}
+                            }}
+
                             {_bridgeName}.{nameof(JavascriptBridge.notifyState)}(event.data);
                             updatePlayerInfo();
                         }}
@@ -163,9 +215,13 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
 
                             if (player && typeof player.getCurrentTime === 'function') {{
                                 let currentTime = player.getCurrentTime();
+                                if (waitingForInitialPlay && currentTime < 0.5) {{
+                                    currentTime = initialStartSeconds;
+                                }}
+
                                 let duration = player.getDuration();
-                                let rate = player.getPlaybackRate();
-                                let volume = player.getVolume();
+                                let rate = waitingForInitialPlay ? pendingPlaybackRate : player.getPlaybackRate();
+                                let volume = waitingForInitialPlay ? pendingVolume : player.getVolume();
 
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyTime)}(currentTime, duration);
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
@@ -175,7 +231,7 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
 
                         // --- Player Control Functions ---
                         window.playVideo = function() {{
-                            if (player) 
+                            if (player)
                                 player.playVideo();
                         }};
 
@@ -190,16 +246,29 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                         }};
 
                         window.seekTo = function(seconds) {{
+                            waitingForInitialPlay = false;
                             if (player)
                                 player.seekTo(seconds, true);
                         }};
 
+                        window.cueAt = function(seconds) {{
+                            waitingForInitialPlay = seconds > 0;
+                            if (player) {{
+                                player.cueVideoById({{
+                                    videoId: '{_videoId}',
+                                    startSeconds: seconds
+                                }});
+                            }}
+                        }};
+
                         window.setVolume = function(volume) {{
+                            pendingVolume = volume;
                             if (player)
                                 player.setVolume(volume);
                         }};
 
                         window.setPlaybackRate = function(rate) {{
+                            pendingPlaybackRate = rate;
                             if (player) {{
                                 player.setPlaybackRate(rate);
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyPlaybackRate)}(rate);
@@ -207,16 +276,16 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
                         }};
 
                         window.getPlaybackRate = function() {{
-                            if (player) 
+                            if (player)
                                 return player.getPlaybackRate();
-                           return 1.0;
+                            return 1.0;
                         }};
 
                         window.onerror = function(msg, url, line) {{
                             if (typeof {_bridgeName} !== 'undefined') {{
                                 {_bridgeName}.{nameof(JavascriptBridge.notifyError)}(msg + ' at line ' + line);
                             }}
-                            
+
                             return false;
                         }};
                     </script>
@@ -228,24 +297,28 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
         }
     }
 
-    public void PlayVideo()  => ExecutePlayerCommand("playVideo");
+    public void PlayVideo() => ExecutePlayerCommand("playVideo");
     public void PauseVideo() => ExecutePlayerCommand("pauseVideo");
-    public void StopVideo()  => ExecutePlayerCommand("stopVideo");
+    public void StopVideo() => ExecutePlayerCommand("stopVideo");
 
-    public void SeekTo(double seconds) => ExecutePlayerCommand("seekTo", $"{seconds}");
+    public void SeekTo(double seconds) =>
+        ExecutePlayerCommand("seekTo", Math.Max(0, seconds).ToString(CultureInfo.InvariantCulture));
+
+    public void CueAt(double seconds) =>
+        ExecutePlayerCommand("cueAt", Math.Max(0, seconds).ToString(CultureInfo.InvariantCulture));
 
     public void SetPlaybackRate(double rate)
     {
         rate = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
-
-        ExecutePlayerCommand("setPlaybackRate", $"{rate}");
+        PlaybackRate = rate;
+        ExecutePlayerCommand("setPlaybackRate", rate.ToString(CultureInfo.InvariantCulture));
     }
 
     public void SetVolume(double volume)
     {
         var clamped = Math.Clamp(volume, 0, 100);
         Volume = clamped;
-        ExecutePlayerCommand("setVolume", $"{clamped}");
+        ExecutePlayerCommand("setVolume", clamped.ToString(CultureInfo.InvariantCulture));
     }
 
     private void ExecutePlayerCommand(string functionName, string argsString = "")

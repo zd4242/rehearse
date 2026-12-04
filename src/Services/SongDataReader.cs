@@ -20,14 +20,18 @@ public static class SongDataReader
         PropertyNameCaseInsensitive = true
     };
 
-    public sealed record Result(List<Song> Songs, SongVersion SourceVersion, bool AssignedMissingMediaIds)
+    public sealed record Result(
+        List<Song> Songs,
+        SongVersion SourceVersion,
+        bool AssignedMissingMediaIds,
+        bool AssignedMissingLoopSectionIds = false)
     {
         public bool WasMigrated => SourceVersion != SongData.CurrentVersion;
 
         /// <summary>
         /// Whether the in-memory songs differ from what was read, so the source should be rewritten.
         /// </summary>
-        public bool NeedsSave => WasMigrated || AssignedMissingMediaIds;
+        public bool NeedsSave => WasMigrated || AssignedMissingMediaIds || AssignedMissingLoopSectionIds;
     }
 
     public static async Task<Result> ReadAsync(Stream stream)
@@ -36,6 +40,8 @@ public static class SongDataReader
                    ?? throw new JsonException("Song data file is empty.");
 
         var version = DetermineVersion(root);
+        var assignedSectionIds = version == SongVersion.V3 && EnsureV3LoopSectionIds(root);
+
         var songs = version switch
         {
             SongVersion.V1 => ReadV1(root),
@@ -44,8 +50,9 @@ public static class SongDataReader
             _ => throw new NotSupportedException($"Unsupported data format version: {version}")
         };
 
-        var assignedIds = AssignMissingMediaIds(songs);
-        return new Result(songs, version, assignedIds);
+        var assignedMediaIds = AssignMissingMediaIds(songs);
+        assignedSectionIds |= AssignMissingLoopSectionIds(songs);
+        return new Result(songs, version, assignedMediaIds, assignedSectionIds);
     }
 
     public static SongVersion DetermineVersion(JsonNode root)
@@ -185,6 +192,109 @@ public static class SongDataReader
             media.Id = Guid.NewGuid();
             changed = true;
         }
+        return changed;
+    }
+
+    // Legacy V3 files predate LoopSection.Id. Checking the JSON tree before deserialization
+    // detects omitted Ids (which would otherwise silently pick up a fresh random Guid on each launch).
+    private static bool EnsureV3LoopSectionIds(JsonNode root)
+    {
+        var changed = false;
+        foreach (var (_, _, value) in FindPropertiesNamed(root, "Items").ToList())
+        {
+            if (value is not JsonArray items)
+                continue;
+
+            foreach (var entry in items)
+            {
+                if (entry is not JsonObject obj)
+                    continue;
+
+                var typeDiscriminator = GetStringPropertyIgnoreCase(obj, "$type");
+                if (string.Equals(typeDiscriminator, "group", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (GetPropertyIgnoreCase(obj, "Sections") is not JsonArray groupSections)
+                        continue;
+
+                    foreach (var child in groupSections)
+                    {
+                        if (child is JsonObject sectionObj && EnsureObjectHasValidGuidId(sectionObj))
+                            changed = true;
+                    }
+                }
+                else if (string.Equals(typeDiscriminator, "section", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (EnsureObjectHasValidGuidId(obj))
+                        changed = true;
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    private static bool EnsureObjectHasValidGuidId(JsonObject obj)
+    {
+        string? existingKey = null;
+        JsonNode? idNode = null;
+        foreach (var (key, value) in obj)
+        {
+            if (string.Equals(key, "Id", StringComparison.OrdinalIgnoreCase))
+            {
+                existingKey = key;
+                idNode = value;
+                break;
+            }
+        }
+
+        if (idNode is JsonValue idValue
+            && idValue.TryGetValue<string>(out var idStr)
+            && Guid.TryParse(idStr, out var parsed)
+            && parsed != Guid.Empty)
+        {
+            return false;
+        }
+
+        if (existingKey != null)
+            obj.Remove(existingKey);
+
+        obj["Id"] = Guid.NewGuid().ToString();
+        return true;
+    }
+
+    private static JsonNode? GetPropertyIgnoreCase(JsonObject obj, string name)
+    {
+        foreach (var (key, value) in obj)
+        {
+            if (string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
+                return value;
+        }
+
+        return null;
+    }
+
+    private static string? GetStringPropertyIgnoreCase(JsonObject obj, string name)
+    {
+        return GetPropertyIgnoreCase(obj, name) is JsonValue value
+               && value.TryGetValue<string>(out var str)
+            ? str
+            : null;
+    }
+
+    private static bool AssignMissingLoopSectionIds(IEnumerable<Song> songs)
+    {
+        var changed = false;
+        var sections = songs
+            .SelectMany(s => s.Media.OfType<VideoMediaBase>())
+            .SelectMany(v => v.AllLoopSections)
+            .Where(s => s.Id == Guid.Empty);
+
+        foreach (var section in sections)
+        {
+            section.Id = Guid.NewGuid();
+            changed = true;
+        }
+
         return changed;
     }
 }

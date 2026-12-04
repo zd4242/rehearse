@@ -24,6 +24,7 @@ public class JsonSongDataService : ISongDataService
     private readonly ILoggingService _loggingService;
     private readonly IBackupService _backupService;
     private readonly IMediaLinkService _mediaLinkService;
+    private readonly ISongStateService _songStateService;
     private List<Song> _cachedSongs = [];
     private readonly object _songCacheLock = new();
     private readonly System.Threading.SemaphoreSlim _fileWriteLock = new(1, 1);
@@ -34,7 +35,8 @@ public class JsonSongDataService : ISongDataService
         INotificationService notificationService,
         ILoggingService loggingService,
         IBackupService backupService,
-        IMediaLinkService mediaLinkService)
+        IMediaLinkService mediaLinkService,
+        ISongStateService songStateService)
     {
         var appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -48,6 +50,7 @@ public class JsonSongDataService : ISongDataService
         _loggingService = loggingService;
         _backupService = backupService;
         _mediaLinkService = mediaLinkService;
+        _songStateService = songStateService;
     }
 
     public async Task<SongLoadResult> LoadSongsAsync()
@@ -72,6 +75,7 @@ public class JsonSongDataService : ISongDataService
         }
 
         _mediaLinkService.WireLinkedPairs(result.Songs);
+        _songStateService.PruneOrphans(result.Songs);
         NotifySongsUpdated();
 
         // The songs are usable either way, so a failed write here is left for the next save to report.
@@ -153,6 +157,7 @@ public class JsonSongDataService : ISongDataService
             _cachedSongs.RemoveAll(s => s.Id == song.Id);
         }
 
+        _songStateService.RemoveSongState(song.Id);
         NotifySongsUpdated();
         await WriteAndBackUpAsync();
     }

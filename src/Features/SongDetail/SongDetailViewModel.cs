@@ -11,6 +11,7 @@ using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Core.Input;
 using Rehearse.Enums;
+using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Features.Shared.Modals.EditSong;
 using Rehearse.Features.Shared.Modals.YouTubeDownload;
@@ -87,6 +88,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly IYouTubeVideoDownloaderService _youTubeVideoDownloaderService;
     private readonly IVideoStorageService _videoStorageService;
     private readonly ISettingsService _settingsService;
+    private readonly ISongStateService _songStateService;
     private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
     private readonly Func<YouTubeVideoPlayerViewModel> _youTubeVideoPlayerVmFactory;
     private readonly Func<LocalVideoPlayerViewModel> _localVideoPlayerVmFactory;
@@ -95,6 +97,10 @@ public class SongDetailViewModel : ViewModelBase
     private Song? _currentSong;
     private SongTabViewModel? _lastDockedTab;
     private bool _isReorderingTabs;
+    private bool _isLoadingSong;
+
+    private bool ShouldPersistLayoutState =>
+        _settingsService.Current is { RememberSongState: true, RememberLayoutState: true };
 
     public SongDetailViewModel(
         ISongDataService songDataService,
@@ -105,6 +111,7 @@ public class SongDetailViewModel : ViewModelBase
         IHotkeyService hotkeyService,
         IVideoStorageService videoStorageService,
         ISettingsService settingsService,
+        ISongStateService songStateService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<YouTubeVideoPlayerViewModel> youTubeVideoPlayerVmFactory,
         Func<LocalVideoPlayerViewModel> localVideoPlayerVmFactory,
@@ -117,6 +124,7 @@ public class SongDetailViewModel : ViewModelBase
         _youTubeVideoDownloaderService = youTubeVideoDownloaderService;
         _videoStorageService = videoStorageService;
         _settingsService = settingsService;
+        _songStateService = songStateService;
         _tablatureDisplayVmFactory = tablatureDisplayVmFactory;
         _youTubeVideoPlayerVmFactory = youTubeVideoPlayerVmFactory;
         _localVideoPlayerVmFactory = localVideoPlayerVmFactory;
@@ -126,6 +134,8 @@ public class SongDetailViewModel : ViewModelBase
         _navigateBackSubject.DisposeWith(Disposables);
         NavigateBackCommand = ReactiveCommand.Create(() =>
         {
+            CaptureCurrentState();
+            _ = _songStateService.FlushAsync();
             _navigateBackSubject.OnNext(Unit.Default);
         });
 
@@ -144,6 +154,7 @@ public class SongDetailViewModel : ViewModelBase
                 s.IsSidebarOpen = IsSidebarOpen;
                 s.SidebarPanel = panel;
             });
+            PersistSidebarState();
         });
 
         this.WhenAnyValue(x => x.IsSidebarOpen, x => x.ActiveSidebarPanel,
@@ -162,6 +173,7 @@ public class SongDetailViewModel : ViewModelBase
                 return;
             IsSidebarOpen = false;
             _settingsService.Update(s => s.IsSidebarOpen = false);
+            PersistSidebarState();
         });
 
         this.WhenAnyValue(x => x.SelectedTab)
@@ -253,6 +265,7 @@ public class SongDetailViewModel : ViewModelBase
                 }
 
                 ActivePane = SplitPane.Primary;
+                PersistSelectedTabState();
             })
             .DisposeWith(Disposables);
 
@@ -261,6 +274,8 @@ public class SongDetailViewModel : ViewModelBase
             {
                 foreach (var tab in VideoTabViewModels)
                     tab.IsActiveVideo = tab == active;
+
+                PersistSelectedTabState();
             })
             .DisposeWith(Disposables);
 
@@ -390,15 +405,99 @@ public class SongDetailViewModel : ViewModelBase
 
     private void PersistDockedTab()
     {
+        if (_currentSong == null || _isLoadingSong || !ShouldPersistLayoutState)
+            return;
+
+        var songId = _currentSong.Id;
+        var mediaId = SecondaryTab?.Media?.Id;
+        _songStateService.UpdateSongState(songId, state =>
+        {
+            state.HasExplicitDockedState = true;
+            state.DockedTablatureMediaId = mediaId;
+        });
+    }
+
+    private void PersistSidebarState()
+    {
+        if (_currentSong == null || _isLoadingSong || !ShouldPersistLayoutState)
+            return;
+
+        var songId = _currentSong.Id;
+        var isOpen = IsSidebarOpen;
+        var panel = ActiveSidebarPanel;
+        _songStateService.UpdateSongState(songId, state =>
+        {
+            state.IsSidebarOpen = isOpen;
+            state.SidebarPanel = panel;
+        });
+    }
+
+    private void PersistSelectedTabState()
+    {
+        if (_currentSong == null || _isLoadingSong || _isReorderingTabs || !ShouldPersistLayoutState)
+            return;
+
+        var songId = _currentSong.Id;
+        var selected = SelectedTab;
+        var activeVideoId = ActiveVideoTab?.Media?.Id;
+
+        _songStateService.UpdateSongState(songId, state =>
+        {
+            if (selected != null)
+            {
+                state.IsHomeTabSelected = selected.IsHome;
+                state.SelectedTabMediaId = selected.Media?.Id;
+            }
+
+            state.ActiveVideoMediaId = activeVideoId;
+        });
+    }
+
+    public void CaptureCurrentState()
+    {
         if (_currentSong == null)
             return;
 
-        var mediaId = SecondaryTab?.Media?.Id;
-        if (_currentSong.DockedTablatureMediaId == mediaId)
+        var settings = _settingsService.Current;
+        if (!settings.RememberSongState)
             return;
 
-        _currentSong.DockedTablatureMediaId = mediaId;
-        _ = SaveCurrentSongAsync();
+        var songId = _currentSong.Id;
+        _songStateService.UpdateSongState(songId, state =>
+        {
+            if (settings.RememberLayoutState)
+            {
+                if (SelectedTab != null)
+                {
+                    state.IsHomeTabSelected = SelectedTab.IsHome;
+                    state.SelectedTabMediaId = SelectedTab.Media?.Id;
+                }
+
+                state.ActiveVideoMediaId = ActiveVideoTab?.Media?.Id;
+                state.HasExplicitDockedState = true;
+                state.DockedTablatureMediaId = SecondaryTab?.Media?.Id;
+                state.IsSidebarOpen = IsSidebarOpen;
+                state.SidebarPanel = ActiveSidebarPanel;
+            }
+
+            if (settings.RememberVideoPlaybackState)
+            {
+                foreach (var tab in SongTabViewModels)
+                {
+                    if (tab.Media != null && tab.ViewModel is IVideoPlayerViewModel videoVm)
+                        videoVm.CaptureState(state.GetOrCreateVideoState(tab.Media.Id));
+                }
+            }
+
+            if (settings.RememberTablatureState)
+            {
+                foreach (var tab in SongTabViewModels)
+                {
+                    if (tab.Media != null && tab.ViewModel is TablatureDisplayViewModel tabVm)
+                        tabVm.CaptureState(state.GetOrCreateTablatureState(tab.Media.Id));
+                }
+            }
+        });
     }
 
     public void ResizeSplitPane(double delta)
@@ -439,42 +538,97 @@ public class SongDetailViewModel : ViewModelBase
 
     public void LoadSong(Song song)
     {
-        _currentSong = song;
-        Title = song.Title;
-        Artist = song.Artist ?? string.Empty;
-        LastPracticedText = $"Last practiced: {song.LastPracticed:MMMM d, yyyy}";
-        Notes = song.Notes;
-
-        DisposeSongTabViewModels();
-        SongTabViewModels.Clear();
-
-        var addNewTabSubject = new Subject<MediaBase>().DisposeWith(Disposables);
-        addNewTabSubject
-            .Select(media => Observable.FromAsync(() => AddMediaTabAsync(media)))
-            .Concat()
-            .Subscribe()
-            .DisposeWith(Disposables);
-
-        var homeTab = new SongTabViewModel
+        _isLoadingSong = true;
+        try
         {
-            Title = "Home",
-            Media = null,
-            ViewModel = _homeTabVmFactory(addNewTabSubject)
-        };
-        SongTabViewModels.Add(homeTab);
+            _currentSong = song;
+            Title = song.Title;
+            Artist = song.Artist ?? string.Empty;
+            LastPracticedText = $"Last practiced: {song.LastPracticed:MMMM d, yyyy}";
+            Notes = song.Notes;
 
-        foreach (var media in song.Media)
-        {
-            var tabVm = CreateSongTabViewModelFromMedia(media);
-            if (tabVm != null)
-                SongTabViewModels.Add(tabVm);
+            var settings = _settingsService.Current;
+            var savedState = settings.RememberSongState ? _songStateService.GetSongState(song.Id) : null;
+            var rememberLayout = settings.RememberSongState && settings.RememberLayoutState;
+            var rememberVideo = settings.RememberSongState && settings.RememberVideoPlaybackState;
+            var rememberTablature = settings.RememberSongState && settings.RememberTablatureState;
+
+            IsSidebarOpen = rememberLayout && savedState?.IsSidebarOpen is { } savedOpen
+                ? savedOpen
+                : settings.IsSidebarOpen;
+            ActiveSidebarPanel = rememberLayout && savedState?.SidebarPanel is { } savedPanel
+                ? savedPanel
+                : settings.SidebarPanel;
+
+            DisposeSongTabViewModels();
+            SongTabViewModels.Clear();
+
+            var addNewTabSubject = new Subject<MediaBase>().DisposeWith(Disposables);
+            addNewTabSubject
+                .Select(media => Observable.FromAsync(() => AddMediaTabAsync(media)))
+                .Concat()
+                .Subscribe()
+                .DisposeWith(Disposables);
+
+            var homeTab = new SongTabViewModel
+            {
+                Title = "Home",
+                Media = null,
+                ViewModel = _homeTabVmFactory(addNewTabSubject)
+            };
+            SongTabViewModels.Add(homeTab);
+
+            foreach (var media in song.Media)
+            {
+                TablatureMediaState? savedTabState = null;
+                if (rememberTablature && savedState?.Tablatures != null)
+                    savedState.Tablatures.TryGetValue(media.Id, out savedTabState);
+
+                var tabVm = CreateSongTabViewModelFromMedia(media, savedTabState);
+                if (tabVm != null)
+                    SongTabViewModels.Add(tabVm);
+            }
+
+            if (rememberLayout)
+            {
+                var dockedMediaId = savedState?.HasExplicitDockedState == true
+                    ? savedState.DockedTablatureMediaId
+                    : song.DockedTablatureMediaId;
+
+                var dockedTab = SongTabViewModels.FirstOrDefault(t => t.CanDock && t.Media?.Id == dockedMediaId);
+                if (dockedTab != null)
+                    SetSecondaryTab(dockedTab);
+            }
+
+            var initialSelectedTab = ResolveInitialSelectedTab(homeTab, savedState, rememberLayout, settings.DefaultVideoPlayer);
+
+            // Configure video players after deciding the initially selected tab so AutoplayOnSongOpen
+            // only starts the tab the user lands on.
+            foreach (var tab in SongTabViewModels)
+            {
+                if (tab.Media != null && tab.ViewModel is IVideoPlayerViewModel videoVm)
+                {
+                    VideoMediaState? savedVideoState = null;
+                    if (rememberVideo && savedState?.Videos != null)
+                        savedState.Videos.TryGetValue(tab.Media.Id, out savedVideoState);
+
+                    videoVm.ConfigureInitialState(savedVideoState, isInitiallySelectedTab: tab == initialSelectedTab);
+                }
+            }
+
+            SelectedTab = initialSelectedTab;
+
+            if (!SelectedTab.IsVideo && rememberLayout && savedState?.ActiveVideoMediaId is { } activeVideoId)
+            {
+                var restoredActiveVideo = VideoTabViewModels.FirstOrDefault(t => t.Media?.Id == activeVideoId);
+                if (restoredActiveVideo != null)
+                    ActiveVideoTab = restoredActiveVideo;
+            }
         }
-
-        var dockedTab = SongTabViewModels.FirstOrDefault(t => t.CanDock && t.Media?.Id == song.DockedTablatureMediaId);
-        if (dockedTab != null)
-            SetSecondaryTab(dockedTab);
-
-        SelectedTab = SongTabViewModels.FirstOrDefault(t => t != homeTab && !t.IsDocked) ?? homeTab;
+        finally
+        {
+            _isLoadingSong = false;
+        }
 
         // Only counts as practice once the song has been open a few seconds.
         Observable.Timer(TimeSpan.FromSeconds(_lastPracticedUpdateDelaySeconds), RxApp.MainThreadScheduler)
@@ -487,6 +641,37 @@ public class SongDetailViewModel : ViewModelBase
             .DisposeWith(Disposables);
     }
 
+    private SongTabViewModel ResolveInitialSelectedTab(
+        SongTabViewModel homeTab,
+        SongState? savedState,
+        bool rememberLayout,
+        VideoPlayerType defaultVideoPlayer)
+    {
+        if (rememberLayout && savedState != null)
+        {
+            if (savedState.IsHomeTabSelected == true)
+                return homeTab;
+
+            if (savedState.SelectedTabMediaId is { } savedMediaId)
+            {
+                var match = SongTabViewModels.FirstOrDefault(t => t.Media?.Id == savedMediaId && !t.IsDocked);
+                if (match != null)
+                    return match;
+            }
+        }
+
+        var preferredVideo = SongTabViewModels.FirstOrDefault(t => !t.IsDocked && defaultVideoPlayer switch
+        {
+            VideoPlayerType.YouTube => t.ViewModel is YouTubeVideoPlayerViewModel,
+            VideoPlayerType.Local => t.ViewModel is LocalVideoPlayerViewModel,
+            _ => false
+        });
+
+        return preferredVideo
+               ?? SongTabViewModels.FirstOrDefault(t => t != homeTab && !t.IsDocked)
+               ?? homeTab;
+    }
+
     private async Task AddMediaTabAsync(MediaBase media)
     {
         if (_currentSong == null)
@@ -494,9 +679,12 @@ public class SongDetailViewModel : ViewModelBase
 
         _currentSong.Media.Add(media);
 
-        var tabVm = CreateSongTabViewModelFromMedia(media);
+        var tabVm = CreateSongTabViewModelFromMedia(media, savedTablatureState: null);
         if (tabVm != null)
         {
+            if (tabVm.ViewModel is IVideoPlayerViewModel videoVm)
+                videoVm.ConfigureInitialState(savedState: null, isInitiallySelectedTab: true);
+
             SongTabViewModels.Add(tabVm);
             SelectedTab = tabVm;
         }
@@ -530,7 +718,7 @@ public class SongDetailViewModel : ViewModelBase
         return true;
     }
 
-    private SongTabViewModel? CreateSongTabViewModelFromMedia(MediaBase songMedia)
+    private SongTabViewModel? CreateSongTabViewModelFromMedia(MediaBase songMedia, TablatureMediaState? savedTablatureState)
     {
         if (_currentSong == null)
             return null;
@@ -547,7 +735,7 @@ public class SongDetailViewModel : ViewModelBase
         tabVm.ViewModel = songMedia switch
         {
             YouTubeVideoMedia videoMedia => CreateYouTubeVideoPlayerViewModel(videoMedia, tabVm),
-            TablatureMedia tablatureMedia => CreateTablatureDisplayViewModel(tablatureMedia),
+            TablatureMedia tablatureMedia => CreateTablatureDisplayViewModel(tablatureMedia, savedTablatureState),
             LocalVideoMedia localVideoMedia => CreateLocalVideoPlayerViewModel(localVideoMedia),
             _ => null
         };
@@ -583,10 +771,10 @@ public class SongDetailViewModel : ViewModelBase
         return ytVideoVm;
     }
 
-    private TablatureDisplayViewModel CreateTablatureDisplayViewModel(TablatureMedia tablatureMedia)
+    private TablatureDisplayViewModel CreateTablatureDisplayViewModel(TablatureMedia tablatureMedia, TablatureMediaState? savedState)
     {
         var tablatureVm = _tablatureDisplayVmFactory();
-        tablatureVm.Load(_currentSong!, tablatureMedia);
+        tablatureVm.Load(_currentSong!, tablatureMedia, savedState);
         return tablatureVm;
     }
 
@@ -714,6 +902,7 @@ public class SongDetailViewModel : ViewModelBase
             return;
 
         _currentSong.Media.Remove(media);
+        _songStateService.RemoveMediaState(_currentSong.Id, media.Id);
         var saved = await SaveCurrentSongAsync();
 
         var tabVm = SongTabViewModels.FirstOrDefault(t => t.Media == media);

@@ -42,6 +42,7 @@ public partial class App : Application
 
         // Register services
         services.AddSingleton<ISettingsService, JsonSettingsService>();
+        services.AddSingleton<ISongStateService, JsonSongStateService>();
         services.AddSingleton<ISongDataService, JsonSongDataService>();
         services.AddSingleton<IImageStorageService, FileImageStorageService>();
         services.AddSingleton<INotificationService, NotificationService>();
@@ -106,12 +107,18 @@ public partial class App : Application
                 settingsService.LoadAsync().GetAwaiter().GetResult();
                 ApplyTheme(settingsService.Current.Theme);
 
+                var songStateService = _serviceProvider!.GetRequiredService<ISongStateService>();
+                songStateService.LoadAsync().GetAwaiter().GetResult();
+
                 settingsService.SettingsChanged.Subscribe(s => ApplyTheme(s.Theme));
 
+                var mainWindowViewModel = _serviceProvider!.GetRequiredService<MainWindowViewModel>();
                 desktop.MainWindow = new MainWindow(_serviceProvider!.GetRequiredService<IModalService>())
                 {
-                    DataContext = _serviceProvider!.GetRequiredService<MainWindowViewModel>(),
+                    DataContext = mainWindowViewModel,
                 };
+
+                desktop.ShutdownRequested += (_, _) => mainWindowViewModel.FlushPendingSongState();
 
                 // Register hotkey service
                 if (_serviceProvider!.GetRequiredService<IHotkeyService>() is HotkeyService concreteHotkeyService)

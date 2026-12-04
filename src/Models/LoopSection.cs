@@ -13,6 +13,8 @@ public class LoopSection : ReactiveObject, ILoopItem, IInlineRenamable
     /// </summary>
     public static readonly TimeSpan MinDuration = TimeSpan.FromSeconds(0.5);
 
+    public Guid Id { get; set; } = Guid.NewGuid();
+
     [Reactive] public string? Name { get; set; }
     [Reactive] public TimeSpan? StartTime { get; set; }
     [Reactive] public TimeSpan? EndTime { get; set; }

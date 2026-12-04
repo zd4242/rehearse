@@ -180,6 +180,14 @@ public partial class MainWindow : Window
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.FlushPendingSongState();
+
+        base.OnClosing(e);
+    }
+
     private void CloseButton_Click(object? sender, RoutedEventArgs e)
     {
         Close();

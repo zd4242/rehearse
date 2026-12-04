@@ -30,11 +30,15 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
     private bool _isInitializing = false;
     private bool _isDisposed = false;
 
-    // Suppress stale poll-reported volume for this many ms after SetVolume is called.
+    // Suppress stale poll-reported volume/rate for this many ms after changing them.
     // The JS poll fires every 250ms and can return the old value before the player
-    // processes the change, which causes the slider to bounce back.
+    // processes the change, which causes the controls to bounce back.
     private long _lastVolumeSetMs;
-    private const long VolumeSettleMs = 600;
+    private long _lastPlaybackRateSetMs;
+    private const long ControlSettleMs = 600;
+    private bool _hasCheckedNearEndReset;
+
+    protected override double DefaultVolume => PlaybackDefaults.Volume;
 
     private readonly Subject<Unit> _downloadRequestedSubject = new();
     public IObservable<Unit> DownloadRequested => _downloadRequestedSubject.AsObservable();
@@ -64,10 +68,11 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
         ILoggingService loggingService,
         ISongDataService songDataService,
         ISettingsService settingsService,
+        ISongStateService songStateService,
         IHotkeyService hotkeyService,
         IVideoStoryboardService storyboardService,
         MediaControlsFactory mediaControlsFactory)
-        : base(songDataService, settingsService, mediaControlsFactory)
+        : base(songDataService, settingsService, songStateService, mediaControlsFactory)
     {
         InternalVolume = PlaybackDefaults.Volume;
 
@@ -90,13 +95,28 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
     public override void Play() => YoutubePlayerController?.PlayVideo();
     public override void Pause() => YoutubePlayerController?.PauseVideo();
-    public override void SeekTo(TimeSpan time) => YoutubePlayerController?.SeekTo(time.TotalSeconds);
-    public override void SetPlaybackRate(double rate) => YoutubePlayerController?.SetPlaybackRate(rate);
+    public override void SeekTo(TimeSpan time)
+    {
+        var clamped = time < TimeSpan.Zero ? TimeSpan.Zero : time;
+        YoutubePlayerController?.SeekTo(clamped.TotalSeconds);
+        InternalCurrentTime = clamped;
+        PersistPositionNow(clamped);
+    }
+
+    public override void SetPlaybackRate(double rate)
+    {
+        _lastPlaybackRateSetMs = Environment.TickCount64;
+        var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        InternalPlaybackRate = clamped;
+        YoutubePlayerController?.SetPlaybackRate(clamped);
+    }
+
     public override void SetVolume(double volume)
     {
         _lastVolumeSetMs = Environment.TickCount64;
-        InternalVolume = volume;
-        YoutubePlayerController?.SetVolume(volume);
+        var clamped = Math.Clamp(volume, 0, 100);
+        InternalVolume = clamped;
+        YoutubePlayerController?.SetVolume(clamped);
     }
 
     private void SetUpHotkeys(IHotkeyService hotkeyService)
@@ -119,11 +139,12 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
     {
         BindToVideoPlayerState();
 
-        // When WebView is set OR ParsedVideoId changes, re-initialize the player
-        this.WhenAnyValue(x => x.WebView, x => x.ParsedVideoId)
+        // When WebView is set, ParsedVideoId is ready, AND initial restore state is configured, initialize the player
+        this.WhenAnyValue(x => x.WebView, x => x.ParsedVideoId, x => x.HasConfiguredState)
             .DistinctUntilChanged()
             .Where(tuple => tuple.Item1 != null
                             && !string.IsNullOrWhiteSpace(tuple.Item2)
+                            && tuple.Item3
                             && !HasInitializedPlayer)
             .Throttle(TimeSpan.FromMilliseconds(100), RxApp.MainThreadScheduler)
             .Subscribe(tuple => InitializePlayerInstance(tuple.Item1!, tuple.Item2!))
@@ -173,12 +194,16 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
                     {
                         var ts = TimeSpan.FromSeconds(dur);
                         InternalDuration = ts;
-                        if (ts.TotalSeconds > 0.5
-                            && !string.IsNullOrWhiteSpace(ParsedVideoId)
-                            && _storyboardLoadedVideoId != ParsedVideoId)
+                        if (ts.TotalSeconds > 0.5)
                         {
-                            _storyboardLoadedVideoId = ParsedVideoId;
-                            _ = LoadStoryboardAsync(ParsedVideoId, ts);
+                            ApplyNearEndResetIfNeeded(ts);
+
+                            if (!string.IsNullOrWhiteSpace(ParsedVideoId)
+                                && _storyboardLoadedVideoId != ParsedVideoId)
+                            {
+                                _storyboardLoadedVideoId = ParsedVideoId;
+                                _ = LoadStoryboardAsync(ParsedVideoId, ts);
+                            }
                         }
                     })
                     .DisposeWith(d);
@@ -197,32 +222,43 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
                     .Subscribe(r => InternalIsReady = r)
                     .DisposeWith(d);
 
-                // Sync Rate
-                controller.WhenAnyValue(x => x.PlaybackRate)
-                    .Subscribe(r => InternalPlaybackRate = r)
-                    .DisposeWith(d);
-
-                // When the player is ready, push the C#-side volume to it.
-                // volumeInitialized blocks the sync until after SetVolume runs so the browser's
-                // stored default (often 100%) can't override the intended starting volume.
-                // WhenAnyValue fires synchronously, so the Where filter sees false while SetVolume
-                // is executing, and true for all subsequent poll-reported changes.
-                var volumeInitialized = false;
+                // When the player is ready, push the C#-side volume & playback rate to it.
+                // controlsInitialized blocks poll sync until after initial values are pushed so the
+                // browser's stored defaults can't override the restored state.
+                var controlsInitialized = false;
                 controller.WhenAnyValue(x => x.IsPlayerReady)
                     .Where(ready => ready)
                     .Subscribe(_ =>
                     {
-                        SetVolume(InternalVolume);
-                        volumeInitialized = true;
+                        IsRestoringState = true;
+                        try
+                        {
+                            SetVolume(InternalVolume);
+                            SetPlaybackRate(InternalPlaybackRate);
+                            controlsInitialized = true;
+                            MediaControlsViewModel.SuppressAutoTrackSelection = false;
+                        }
+                        finally
+                        {
+                            IsRestoringState = false;
+                        }
                     })
+                    .DisposeWith(d);
+
+                // Sync Rate
+                controller.WhenAnyValue(x => x.PlaybackRate)
+                    .Where(_ => controlsInitialized)
+                    .Where(_ => Environment.TickCount64 - _lastPlaybackRateSetMs >= ControlSettleMs)
+                    .DistinctUntilChanged()
+                    .Subscribe(r => InternalPlaybackRate = r)
                     .DisposeWith(d);
 
                 // Sync native player volume changes (e.g. YT controls) back to InternalVolume.
                 // The cooldown filter discards stale poll values that arrive before the YT player
                 // has processed a SetVolume command.
                 controller.WhenAnyValue(x => x.Volume)
-                    .Where(_ => volumeInitialized)
-                    .Where(_ => Environment.TickCount64 - _lastVolumeSetMs >= VolumeSettleMs)
+                    .Where(_ => controlsInitialized)
+                    .Where(_ => Environment.TickCount64 - _lastVolumeSetMs >= ControlSettleMs)
                     .DistinctUntilChanged()
                     .Subscribe(vol => InternalVolume = vol)
                     .DisposeWith(d);
@@ -306,7 +342,16 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
         try
         {
             ReleasePlayerController();
-            YoutubePlayerController = new YoutubePlayerController(webView, videoId, _loggingService);
+            _hasCheckedNearEndReset = false;
+
+            var startSeconds = InitialRestorePlan?.ResolveStartPosition(InternalDuration).TotalSeconds ?? 0;
+            var options = new InitialYouTubePlayerOptions(
+                StartSeconds: startSeconds,
+                PlaybackRate: InternalPlaybackRate,
+                Volume: InternalVolume,
+                Autoplay: InitialRestorePlan?.Autoplay ?? false);
+
+            YoutubePlayerController = new YoutubePlayerController(webView, videoId, _loggingService, options);
             HasInitializedPlayer = true;
         }
         catch (Exception ex)
@@ -319,6 +364,34 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
         finally
         {
             _isInitializing = false;
+        }
+    }
+
+    private void ApplyNearEndResetIfNeeded(TimeSpan duration)
+    {
+        if (_hasCheckedNearEndReset || InitialRestorePlan == null)
+            return;
+
+        _hasCheckedNearEndReset = true;
+
+        var resolved = InitialRestorePlan.ResolveStartPosition(duration);
+        if (!InitialRestorePlan.LoopingActive
+            && InitialRestorePlan.SavedPositionSeconds is > 0
+            && resolved == TimeSpan.Zero)
+        {
+            IsRestoringState = true;
+            try
+            {
+                InternalCurrentTime = TimeSpan.Zero;
+                if (InternalIsPlaying)
+                    YoutubePlayerController?.SeekTo(0);
+                else
+                    YoutubePlayerController?.CueAt(0);
+            }
+            finally
+            {
+                IsRestoringState = false;
+            }
         }
     }
 

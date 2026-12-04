@@ -22,6 +22,8 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     private readonly ILoggingService _loggingService;
     private LibVLC? _libVlc;
     private CancellationTokenSource? _storyboardCts;
+    private TimeSpan? _pendingStartSeek;
+    private bool _hasAppliedInitialPlaybackSettings;
 
     private bool _isDisposed;
 
@@ -38,20 +40,21 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     public LocalVideoPlayerViewModel(
         ISongDataService songDataService,
         ISettingsService settingsService,
+        ISongStateService songStateService,
         IVlcInitializationService vlcInitializationService,
         IVideoStorageService videoStorageService,
         IVideoStoryboardService storyboardService,
         ILoggingService loggingService,
         MediaControlsFactory mediaControlsFactory)
-        : base(songDataService, settingsService, mediaControlsFactory)
+        : base(songDataService, settingsService, songStateService, mediaControlsFactory)
     {
         _vlcInitializationService = vlcInitializationService;
         _videoStorageService = videoStorageService;
         _storyboardService = storyboardService;
         _loggingService = loggingService;
 
-        this.WhenAnyValue(x => x.Media, x => x.MediaPlayer)
-            .Where(tuple => tuple.Item1 != null && tuple.Item2 != null)
+        this.WhenAnyValue(x => x.Media, x => x.MediaPlayer, x => x.HasConfiguredState)
+            .Where(tuple => tuple.Item1 != null && tuple.Item2 != null && tuple.Item3)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(tuple => InitializeMedia(tuple.Item1!))
             .DisposeWith(Disposables);
@@ -104,12 +107,27 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     private void SetupVlcEvents(MediaPlayer player)
     {
         player.TimeChanged += (_, e) =>
-            Dispatcher.UIThread.Post(() => InternalCurrentTime = TimeSpan.FromMilliseconds(e.Time));
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_pendingStartSeek != null)
+                    return;
+
+                InternalCurrentTime = TimeSpan.FromMilliseconds(e.Time);
+            });
 
         player.LengthChanged += (_, e) =>
             Dispatcher.UIThread.Post(() => InternalDuration = TimeSpan.FromMilliseconds(e.Length));
 
-        player.Playing += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(true, "Playing"));
+        player.Playing += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            UpdateState(true, "Playing");
+            ApplyPendingPlaybackSettings();
+        });
+        player.SeekableChanged += (_, e) => Dispatcher.UIThread.Post(() =>
+        {
+            if (e.Seekable != 0)
+                ApplyPendingStartSeekIfPossible();
+        });
         player.Paused += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Paused"));
         player.Stopped += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Stopped"));
         player.EndReached += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Ended"));
@@ -119,6 +137,30 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             InternalStatusText = "Error loading file";
             InternalIsReady = false;
         });
+    }
+
+    private void ApplyPendingPlaybackSettings()
+    {
+        if (MediaPlayer == null)
+            return;
+
+        if (!_hasAppliedInitialPlaybackSettings)
+        {
+            _hasAppliedInitialPlaybackSettings = true;
+            MediaPlayer.Volume = (int)Math.Clamp(InternalVolume, 0, 100);
+            MediaPlayer.SetRate((float)InternalPlaybackRate);
+        }
+
+        ApplyPendingStartSeekIfPossible();
+    }
+
+    private void ApplyPendingStartSeekIfPossible()
+    {
+        if (_pendingStartSeek is not { } pending || MediaPlayer == null || !MediaPlayer.IsSeekable)
+            return;
+
+        _pendingStartSeek = null;
+        MediaPlayer.Time = (long)pending.TotalMilliseconds;
     }
 
     private void UpdateState(bool playing, string status)
@@ -142,24 +184,49 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
         try
         {
+            _hasAppliedInitialPlaybackSettings = false;
+
             using var vlcMedia = new Media(_libVlc, videoPath);
             MediaPlayer.Media = vlcMedia;
 
             InternalIsReady = true;
             InternalStatusText = "Ready";
 
-            // Initial volume sync
-            MediaPlayer.Volume = (int)InternalVolume;
+            // Initial volume and playback rate sync
+            MediaPlayer.Volume = (int)Math.Clamp(InternalVolume, 0, 100);
+            MediaPlayer.SetRate((float)InternalPlaybackRate);
 
             // Parse asynchronously so Duration is known without starting playback,
-            // making loop section markers visible on the timeline immediately.
+            // making loop section markers and restored start position accurate immediately.
             await vlcMedia.Parse(MediaParseOptions.ParseLocal);
-            if (vlcMedia.Duration >= 0)
+            if (_isDisposed)
+                return;
+
+            var duration = vlcMedia.Duration >= 0
+                ? TimeSpan.FromMilliseconds(vlcMedia.Duration)
+                : TimeSpan.Zero;
+
+            if (duration > TimeSpan.Zero)
             {
-                var duration = TimeSpan.FromMilliseconds(vlcMedia.Duration);
                 InternalDuration = duration;
                 _ = LoadStoryboardAsync(media.VideoId, videoPath, duration);
             }
+
+            var targetStart = InitialRestorePlan?.ResolveStartPosition(duration) ?? TimeSpan.Zero;
+            IsRestoringState = true;
+            try
+            {
+                InternalCurrentTime = targetStart;
+                _pendingStartSeek = targetStart > TimeSpan.Zero ? targetStart : null;
+                MediaControlsViewModel.SuppressAutoTrackSelection = false;
+            }
+            finally
+            {
+                IsRestoringState = false;
+            }
+
+            if (InitialRestorePlan?.Autoplay == true)
+                MediaPlayer.Play();
         }
         catch (Exception ex)
         {
@@ -214,18 +281,30 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     public override void SeekTo(TimeSpan time)
     {
+        var clamped = time < TimeSpan.Zero ? TimeSpan.Zero : time;
+        if (InternalDuration > TimeSpan.Zero && clamped > InternalDuration)
+            clamped = InternalDuration;
+
         if (MediaPlayer != null && MediaPlayer.IsSeekable)
         {
-            MediaPlayer.Time = (long)time.TotalMilliseconds;
+            _pendingStartSeek = null;
+            MediaPlayer.Time = (long)clamped.TotalMilliseconds;
+            InternalCurrentTime = clamped;
         }
+        else
+        {
+            _pendingStartSeek = clamped;
+            InternalCurrentTime = clamped;
+        }
+
+        PersistPositionNow(clamped);
     }
 
     public override void SetPlaybackRate(double rate)
     {
-        if (MediaPlayer != null && MediaPlayer.SetRate((float)rate) >= 0)
-        {
-            InternalPlaybackRate = rate; // Update base property
-        }
+        var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        InternalPlaybackRate = clamped;
+        MediaPlayer?.SetRate((float)clamped);
     }
 
     public override void SetVolume(double volume)
