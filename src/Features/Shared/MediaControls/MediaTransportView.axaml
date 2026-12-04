@@ -212,46 +212,65 @@
                 <timeline:TimelinePreviewPopup x:Name="PreviewPopupHost"/>
             </Panel>
 
-            <!-- Compact Footer Row: Timecode · Active Section | Stationary Boundary Capsule | Zoom Reset -->
+            <!-- Footer Row: Timecode + Active Section | Stationary Boundary Capsule | Zoom Reset -->
             <Grid Grid.Row="1"
                   ColumnDefinitions="*,Auto,Auto"
                   Margin="12,2,12,0"
-                  MinHeight="24"
+                  MinHeight="26"
                   IsEnabled="{Binding AreControlsEnabled}">
 
-                <!-- Left: Time readout + Active section name -->
-                <StackPanel Grid.Column="0"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Spacing="8">
-                    <TextBlock x:Name="FooterTimeText"
-                               Text="0:00 / 0:00"
-                               Foreground="#E6F0ECE8"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center"/>
+                <!-- Left: Time readout + Active section badge -->
+                <Grid Grid.Column="0"
+                      ColumnDefinitions="Auto,*"
+                      VerticalAlignment="Center">
+                    <Border Grid.Column="0"
+                            Classes="timelineTimeCapsule">
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <TextBlock x:Name="FooterCurrentTimeText"
+                                       Text="0:00"
+                                       Foreground="#F5F2EE"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="/"
+                                       Foreground="{DynamicResource SubtleForeground}"
+                                       FontSize="13"
+                                       Margin="5,0"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="FooterDurationText"
+                                       Text="0:00"
+                                       Foreground="{DynamicResource MutedForeground}"
+                                       FontSize="13.5"
+                                       FontWeight="Medium"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
 
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="6"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding LoopingManager.SingleActiveLoopSection}">
-                        <TextBlock Text="·"
-                                   Foreground="{DynamicResource SubtleForeground}"
-                                   FontSize="12"
-                                   VerticalAlignment="Center"/>
-                        <Ellipse Width="7"
-                                 Height="7"
-                                 Fill="{Binding LoopingManager.SingleSelectedSection?.ColorBrush}"
-                                 VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding LoopingManager.SingleSelectedSection?.Name}"
-                                   Foreground="{DynamicResource MutedForeground}"
-                                   FontSize="12"
-                                   FontWeight="Medium"
-                                   MaxWidth="180"
-                                   TextTrimming="CharacterEllipsis"
-                                   VerticalAlignment="Center"/>
-                    </StackPanel>
-                </StackPanel>
+                    <Border Grid.Column="1"
+                            Classes="activeSectionBadge"
+                            Margin="8,0,0,0"
+                            HorizontalAlignment="Left"
+                            IsVisible="{Binding LoopingManager.SingleActiveLoopSection}">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Ellipse Grid.Column="0"
+                                     Width="8"
+                                     Height="8"
+                                     Margin="0,0,7,0"
+                                     Fill="{Binding LoopingManager.SingleSelectedSection?.ColorBrush}"
+                                     VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding LoopingManager.SingleSelectedSection?.Name}"
+                                       Foreground="#F0ECE8"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       MaxWidth="240"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding LoopingManager.SingleSelectedSection?.Name}"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                </Grid>
 
                 <!-- Center/Right: Stationary Loop Boundary Adjustment Capsule -->
                 <Border Grid.Column="1"

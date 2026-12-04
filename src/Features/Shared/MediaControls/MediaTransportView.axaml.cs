@@ -15,7 +15,8 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
 {
     private readonly VideoTimelineControl _timeline;
     private readonly TimelinePreviewPopup _previewPopup;
-    private readonly TextBlock _footerTimeText;
+    private readonly TextBlock _footerCurrentTimeText;
+    private readonly TextBlock _footerDurationText;
     private readonly Button _zoomResetButton;
     private readonly TextBlock _zoomResetLabel;
     private TimeSpan _lastDisplayedTime;
@@ -27,7 +28,8 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
 
         _timeline = this.FindControl<VideoTimelineControl>("Timeline")!;
         _previewPopup = this.FindControl<TimelinePreviewPopup>("PreviewPopupHost")!;
-        _footerTimeText = this.FindControl<TextBlock>("FooterTimeText")!;
+        _footerCurrentTimeText = this.FindControl<TextBlock>("FooterCurrentTimeText")!;
+        _footerDurationText = this.FindControl<TextBlock>("FooterDurationText")!;
         _zoomResetButton = this.FindControl<Button>("ZoomResetButton")!;
         _zoomResetLabel = this.FindControl<TextBlock>("ZoomResetLabel")!;
         var startTimecode = this.FindControl<ScrubbableTimecodeControl>("StartTimecode")!;
@@ -174,11 +176,13 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
         var dur = ViewModel?.Duration ?? TimeSpan.Zero;
         if (dur <= TimeSpan.Zero)
         {
-            _footerTimeText.Text = "0:00 / 0:00";
+            _footerCurrentTimeText.Text = "0:00";
+            _footerDurationText.Text = "0:00";
             return;
         }
 
-        _footerTimeText.Text = $"{TimecodeParser.FormatCompact(_lastDisplayedTime)} / {TimecodeParser.FormatCompact(dur)}";
+        _footerCurrentTimeText.Text = TimecodeParser.FormatCompact(_lastDisplayedTime);
+        _footerDurationText.Text = TimecodeParser.FormatCompact(dur);
     }
 
     private void OnZoomResetClick(object? sender, RoutedEventArgs e)
