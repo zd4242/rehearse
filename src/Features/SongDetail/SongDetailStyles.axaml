@@ -44,76 +44,7 @@
         <Setter Property="CornerRadius" Value="8"/>
     </Style>
 
-    <!-- Segmented toggle pill matching the 36px top-left tab strip geometry -->
-    <Style Selector="Border.segmentedGroup">
-        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="Height" Value="36"/>
-        <Setter Property="ClipToBounds" Value="True"/>
-    </Style>
-
-    <Style Selector="Button.segmentedToggle">
-        <Setter Property="Width" Value="38"/>
-        <Setter Property="Height" Value="34"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="CornerRadius" Value="0"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="Template">
-            <ControlTemplate>
-                <Border Background="{TemplateBinding Background}">
-                    <Grid>
-                        <ContentPresenter x:Name="PART_ContentPresenter"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                          Padding="{TemplateBinding Padding}"/>
-                        <Border x:Name="PART_ActivePipe"
-                                Height="2.5"
-                                VerticalAlignment="Bottom"
-                                HorizontalAlignment="Stretch"
-                                Background="{DynamicResource AccentBrush}"
-                                IsVisible="False"
-                                IsHitTestVisible="False"/>
-                    </Grid>
-                </Border>
-            </ControlTemplate>
-        </Setter>
-    </Style>
-    <Style Selector="Button.segmentedToggle PathIcon">
-        <Setter Property="Width" Value="16"/>
-        <Setter Property="Height" Value="16"/>
-        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
-    </Style>
-    <Style Selector="Button.segmentedToggle:pointerover">
-        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
-    </Style>
-    <Style Selector="Button.segmentedToggle:pointerover PathIcon">
-        <Setter Property="Foreground" Value="White"/>
-    </Style>
-    <Style Selector="Button.segmentedToggle:pressed">
-        <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
-    </Style>
-    <Style Selector="Button.segmentedToggle.active">
-        <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
-    </Style>
-    <Style Selector="Button.segmentedToggle.active /template/ Border#PART_ActivePipe">
-        <Setter Property="IsVisible" Value="True"/>
-    </Style>
-    <Style Selector="Button.segmentedToggle.active PathIcon">
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-    </Style>
-    <Style Selector="Button.segmentedToggle.active:pointerover">
-        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
-    </Style>
-
-    <!-- Header action buttons (Back, Download, Edit Song) -->
+    <!-- Header action and toggle buttons (Back, Loops, Notes, More) -->
     <Style Selector="Button.headerAction">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -138,6 +69,21 @@
     </Style>
     <Style Selector="Button.headerAction:pressed /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+    </Style>
+    <Style Selector="Button.headerAction:disabled">
+        <Setter Property="Opacity" Value="0.35"/>
+    </Style>
+    <Style Selector="Button.headerAction:disabled /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.headerAction.active /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+    </Style>
+    <Style Selector="Button.headerAction.active PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Button.headerAction.active:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
     </Style>
 
     <!-- Compact toolbar icon buttons used in transport, tablature bar, and panel headers -->

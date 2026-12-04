@@ -58,6 +58,7 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public double SidebarWidth { get; set; }
     [ObservableAsProperty] public bool IsLoopsPanelVisible { get; }
     [ObservableAsProperty] public bool IsNotesPanelVisible { get; }
+    [ObservableAsProperty] public bool CanToggleLoopsPanel { get; }
     [ObservableAsProperty] public bool IsSelectedTabYouTube { get; }
 
     // Tablature tab shown in the split pane beside the selected tab.
@@ -160,6 +161,11 @@ public class SongDetailViewModel : ViewModelBase
         this.WhenAnyValue(x => x.IsSidebarOpen, x => x.ActiveSidebarPanel,
                 (open, panel) => open && panel == SidebarPanel.Loops)
             .ToPropertyEx(this, x => x.IsLoopsPanelVisible)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.ActiveVideoTab, x => x.IsLoopsPanelVisible,
+                (videoTab, isVisible) => videoTab != null || isVisible)
+            .ToPropertyEx(this, x => x.CanToggleLoopsPanel)
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.IsSidebarOpen, x => x.ActiveSidebarPanel,
