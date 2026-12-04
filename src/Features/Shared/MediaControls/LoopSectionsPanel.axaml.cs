@@ -158,8 +158,16 @@ public partial class LoopSectionsPanel : ReactiveUserControl<MediaControlsViewMo
 
     private void OnGroupCheckBoxClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not CheckBox { DataContext: LoopSectionGroup group }) return;
-        if (ViewModel is not { } vm) return;
+        if (sender is not CheckBox { DataContext: LoopSectionGroup group } checkBox)
+            return;
+        if (ViewModel is not { } vm)
+            return;
+
+        if (group.Sections.Count == 0)
+        {
+            checkBox.IsChecked = false;
+            return;
+        }
 
         var selected = vm.LoopingManager.SelectedLoopSections;
         // If currently any group sections are selected, deselect all; else select all.

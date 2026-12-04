@@ -66,6 +66,7 @@
         <!-- Loop sections rows -->
         <Style Selector="Border.section-row">
             <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Margin" Value="0,1"/>
             <Setter Property="CornerRadius" Value="5"/>
             <Setter Property="Background" Value="Transparent"/>
         </Style>
@@ -75,6 +76,9 @@
         <Style Selector="Border.section-row.selected">
             <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
         </Style>
+        <Style Selector="Border.section-row.selected:pointerover">
+            <Setter Property="Background" Value="#34C4843A"/>
+        </Style>
         <Style Selector="Border.section-row.drop-into">
             <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
         </Style>
@@ -82,6 +86,7 @@
         <!-- Group header -->
         <Style Selector="Border.group-header">
             <Setter Property="Padding" Value="4,3"/>
+            <Setter Property="Margin" Value="0,2,0,1"/>
             <Setter Property="CornerRadius" Value="5"/>
             <Setter Property="Background" Value="#0EFFFFFF"/>
         </Style>
@@ -92,7 +97,33 @@
             <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
         </Style>
 
-        <!-- Multi-select checkboxes -->
+        <!-- Group expand/collapse chevron -->
+        <Style Selector="Button.groupChevron">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.groupChevron PathIcon">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+        </Style>
+        <Style Selector="Button.groupChevron:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#1EFFFFFF"/>
+        </Style>
+        <Style Selector="Button.groupChevron:pointerover PathIcon">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <!-- Multi-select checkboxes (dual-state for sections, tri-state for groups) -->
         <Style Selector="CheckBox.loop-check">
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Width" Value="20"/>
@@ -100,15 +131,102 @@
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="HorizontalAlignment" Value="Left"/>
-            <Setter Property="ClipToBounds" Value="False"/>
-            <Setter Property="RenderTransformOrigin" Value="0.0,0.5"/>
-            <Setter Property="RenderTransform">
-                <TransformGroup>
-                    <ScaleTransform ScaleX="0.7" ScaleY="0.7" />
-                    <TranslateTransform Y="-1"/>
-                </TransformGroup>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent"
+                            Width="{TemplateBinding Width}"
+                            Height="{TemplateBinding Height}">
+                        <Border x:Name="PART_Box"
+                                Width="16"
+                                Height="16"
+                                CornerRadius="4"
+                                BorderThickness="1.5"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12"/>
+                                </Transitions>
+                            </Border.Transitions>
+                            <Panel>
+                                <Path x:Name="PART_CheckGlyph"
+                                      Data="M 1.5,5.2 L 4.3,8.0 L 9.5,2.2"
+                                      Width="11"
+                                      Height="10"
+                                      Stretch="None"
+                                      Stroke="White"
+                                      StrokeThickness="1.85"
+                                      StrokeLineCap="Round"
+                                      StrokeJoin="Round"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                                <Border x:Name="PART_IndeterminateGlyph"
+                                        Width="8"
+                                        Height="2"
+                                        CornerRadius="1"
+                                        Background="White"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"/>
+                            </Panel>
+                        </Border>
+                    </Border>
+                </ControlTemplate>
             </Setter>
+        </Style>
+        <Style Selector="CheckBox.loop-check /template/ Border#PART_Box">
+            <Setter Property="Background" Value="#10FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#66605A"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check /template/ Path#PART_CheckGlyph">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check /template/ Border#PART_IndeterminateGlyph">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:pointerover /template/ Border#PART_Box">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:pressed /template/ Border#PART_Box">
+            <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:checked /template/ Border#PART_Box">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:checked /template/ Path#PART_CheckGlyph">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:checked:pointerover /template/ Border#PART_Box">
+            <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:checked:pressed /template/ Border#PART_Box">
+            <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:indeterminate /template/ Border#PART_Box">
+            <Setter Property="Background" Value="#36C4843A"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:indeterminate /template/ Border#PART_IndeterminateGlyph">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:indeterminate:pointerover /template/ Border#PART_Box">
+            <Setter Property="Background" Value="#52C4843A"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:indeterminate:pressed /template/ Border#PART_Box">
+            <Setter Property="Background" Value="#28C4843A"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}"/>
+        </Style>
+        <Style Selector="CheckBox.loop-check:disabled">
+            <Setter Property="Opacity" Value="0.38"/>
         </Style>
     </UserControl.Styles>
 
@@ -204,25 +322,21 @@
                                             DragDrop.AllowDrop="True"
                                             DragDrop.DragOver="OnLoopSectionDragOver"
                                             DragDrop.Drop="OnLoopSectionDrop">
-                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" MinHeight="28">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="28">
                                             <CheckBox Grid.Column="0"
                                                       Classes="loop-check"
-                                                      Margin="0,0,5,0"
+                                                      Margin="0,0,6,0"
                                                       IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                       IsVisible="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).LoopingManager.MultiLoopSectionModeActive}"
                                                       Click="OnSectionCheckBoxClick"
                                                       Focusable="False"/>
 
-                                            <!-- Indent column (visible only when this section is inside a group) -->
-                                            <Border Grid.Column="1" Width="14"
-                                                    IsVisible="{Binding Group, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-
                                             <!-- Name with color dot -->
-                                            <DockPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
                                                 <Ellipse DockPanel.Dock="Left" Width="8" Height="8"
                                                          Fill="{Binding ColorBrush}"
                                                          VerticalAlignment="Center"
-                                                         Margin="0,0,6,0"/>
+                                                         Margin="0,0,7,0"/>
                                                 <Grid>
                                                     <TextBlock Text="{Binding Name}"
                                                                IsVisible="{Binding !IsRenaming}"
@@ -241,7 +355,7 @@
                                             </DockPanel>
 
                                             <!-- Time and Buttons overlay -->
-                                            <Grid Grid.Column="3" VerticalAlignment="Center">
+                                            <Grid Grid.Column="2" VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal"
                                                             Spacing="2"
                                                             VerticalAlignment="Center"
@@ -319,6 +433,7 @@
                                     </Border>
                                     <Border IsVisible="{Binding IsPreviewHighlighted}"
                                             Background="{DynamicResource AccentSubtleBrush}"
+                                            Margin="0,1"
                                             CornerRadius="5"
                                             IsHitTestVisible="False"/>
                                     <!-- Insertion lines are centered on the row boundary
@@ -354,20 +469,14 @@
                                             <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" MinHeight="28">
                                                 <!-- Chevron -->
                                                 <Button Grid.Column="0"
-                                                        Background="Transparent" BorderThickness="0"
-                                                        Padding="2"
-                                                        Width="20" Height="20"
+                                                        Classes="groupChevron"
                                                         Margin="0,0,2,0"
                                                         Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).ToggleGroupCollapsedCommand}"
                                                         CommandParameter="{Binding}">
                                                     <Panel>
                                                         <PathIcon Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
-                                                                  Width="10" Height="10"
-                                                                  Foreground="{DynamicResource MutedForeground}"
                                                                   IsVisible="{Binding IsCollapsed}"/>
                                                         <PathIcon Data="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"
-                                                                  Width="10" Height="10"
-                                                                  Foreground="{DynamicResource MutedForeground}"
                                                                   IsVisible="{Binding !IsCollapsed}"/>
                                                     </Panel>
                                                 </Button>
@@ -375,18 +484,19 @@
                                                 <!-- Tri-state check (multi-section mode) -->
                                                 <CheckBox Grid.Column="1"
                                                           Classes="loop-check"
-                                                          Margin="0,0,5,0"
+                                                          Margin="0,0,6,0"
                                                           IsThreeState="True"
                                                           IsChecked="{Binding SelectionState, Mode=OneWay}"
                                                           IsVisible="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).LoopingManager.MultiLoopSectionModeActive}"
+                                                          ToolTip.Tip="Toggle all sections in group"
                                                           Click="OnGroupCheckBoxClick"
                                                           Focusable="False"/>
 
                                                 <!-- Color dot -->
-                                                <Ellipse Grid.Column="2" Width="9" Height="9"
+                                                <Ellipse Grid.Column="2" Width="8" Height="8"
                                                          Fill="{Binding ColorBrush}"
                                                          VerticalAlignment="Center"
-                                                         Margin="0,0,6,0"/>
+                                                         Margin="0,0,7,0"/>
 
                                                 <!-- Group name + count -->
                                                 <DockPanel Grid.Column="3" VerticalAlignment="Center">
@@ -450,13 +560,17 @@
                                         </Border>
 
                                         <!-- Nested sections (hidden when collapsed) -->
-                                        <ItemsControl ItemsSource="{Binding Sections}"
-                                                      IsVisible="{Binding !IsCollapsed}"
-                                                      Margin="14,0,0,0"
-                                                      DragDrop.AllowDrop="True"
-                                                      DragDrop.DragOver="OnGroupBodyDragOver"
-                                                      DragDrop.Drop="OnGroupBodyDrop"
-                                                      Tag="{Binding}"/>
+                                        <Border IsVisible="{Binding !IsCollapsed}"
+                                                Margin="13,1,0,3"
+                                                Padding="6,0,0,0"
+                                                BorderThickness="1,0,0,0"
+                                                BorderBrush="#24FFFFFF">
+                                            <ItemsControl ItemsSource="{Binding Sections}"
+                                                          DragDrop.AllowDrop="True"
+                                                          DragDrop.DragOver="OnGroupBodyDragOver"
+                                                          DragDrop.Drop="OnGroupBodyDrop"
+                                                          Tag="{Binding}"/>
+                                        </Border>
                                     </StackPanel>
                                     <!-- Insert indicators for drag-and-drop reorder (top level).
                                          Centered on the group boundary; see section template above. -->
