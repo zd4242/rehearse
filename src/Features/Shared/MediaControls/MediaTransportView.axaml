@@ -54,8 +54,11 @@
                     <Button Classes="toolbarIcon"
                             Classes.active="{Binding LoopingManager.LoopingActive}"
                             Command="{Binding ToggleLoopingCommand}"
+                            PointerPressed="OnLoopButtonPointerPressed"
+                            PointerReleased="OnLoopButtonPointerReleased"
+                            PointerCaptureLost="OnLoopButtonPointerCaptureLost"
                             Margin="2,0,0,0"
-                            ToolTip.Tip="Toggle Looping">
+                            ToolTip.Tip="Toggle Looping (Right-click for Loop Sections)">
                         <PathIcon Data="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"
                                   Width="15"
                                   Height="15"/>

@@ -78,6 +78,7 @@ public class MediaControlsViewModel : ViewModelBase
 
     // Looping Commands
     public ReactiveCommand<Unit, Unit> ToggleLoopingCommand { get; }
+    public ReactiveCommand<Unit, Unit> ToggleLoopSectionsPanelCommand { get; }
     public ReactiveCommand<Unit, Unit> SetLoopStartCommand { get; }
     public ReactiveCommand<Unit, Unit> SetLoopEndCommand { get; }
     public ReactiveCommand<Unit, Unit> RestartLoopCommand { get; }
@@ -322,6 +323,7 @@ public class MediaControlsViewModel : ViewModelBase
         {
             LoopingManager.LoopingActive = !LoopingManager.LoopingActive;
         });
+        ToggleLoopSectionsPanelCommand = ReactiveCommand.Create(() => { });
         SetLoopStartCommand = ReactiveCommand.CreateFromTask(SetLoopStartAsync, singleSectionSelected);
         SetLoopEndCommand = ReactiveCommand.CreateFromTask(SetLoopEndAsync, singleSectionSelected);
         RestartLoopCommand = ReactiveCommand.CreateFromTask(RestartLoopAsync);

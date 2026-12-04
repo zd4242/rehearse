@@ -558,6 +558,14 @@ public class SongDetailViewModel : ViewModelBase
             return null;
         }
 
+        if (tabVm.MediaControls is { } mediaControls)
+        {
+            mediaControls.ToggleLoopSectionsPanelCommand
+                .Select(_ => SidebarPanel.Loops)
+                .InvokeCommand(SelectSidebarPanelCommand)
+                .DisposeWith(tabVm.Disposables);
+        }
+
         return tabVm;
     }
 

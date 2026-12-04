@@ -7,6 +7,7 @@ using Rehearse.Models;
 using System.Globalization;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Windows.Input;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
@@ -18,6 +19,7 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
     private readonly Button _zoomResetButton;
     private readonly TextBlock _zoomResetLabel;
     private TimeSpan _lastDisplayedTime;
+    private bool _isRightPressingLoopButton;
 
     public MediaTransportView()
     {
@@ -182,6 +184,42 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
     private void OnZoomResetClick(object? sender, RoutedEventArgs e)
     {
         _timeline.ResetViewport();
+    }
+
+    private void OnLoopButtonPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control control || !e.GetCurrentPoint(control).Properties.IsRightButtonPressed)
+            return;
+
+        _isRightPressingLoopButton = true;
+        e.Pointer.Capture(control);
+        e.Handled = true;
+    }
+
+    private void OnLoopButtonPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isRightPressingLoopButton || e.InitialPressMouseButton != MouseButton.Right)
+            return;
+
+        _isRightPressingLoopButton = false;
+        e.Handled = true;
+
+        if (sender is not Control control)
+            return;
+
+        if (e.Pointer.Captured == control)
+            e.Pointer.Capture(null);
+
+        if (!new Rect(control.Bounds.Size).Contains(e.GetPosition(control)))
+            return;
+
+        if (ViewModel?.ToggleLoopSectionsPanelCommand is ICommand command && command.CanExecute(null))
+            command.Execute(null);
+    }
+
+    private void OnLoopButtonPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        _isRightPressingLoopButton = false;
     }
 
     private static IReadOnlyList<LoopSection>? BuildPreviewList(MediaControlsViewModel vm, IReadOnlyList<LoopSection>? incoming)
