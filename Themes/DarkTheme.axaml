@@ -39,6 +39,24 @@
     <SolidColorBrush x:Key="AccentSubtleBrush" Color="#26C4843A"/>
     <SolidColorBrush x:Key="AccentMutedBrush" Color="#44C4843A"/>
 
+    <!-- Media type accents (shared between Home tab cards and song tab strip) -->
+    <SolidColorBrush x:Key="TablatureAccentBrush" Color="#D49248"/>
+    <SolidColorBrush x:Key="TablatureSubtleBrush" Color="#24D49248"/>
+    <SolidColorBrush x:Key="TablatureBorderBrush" Color="#55D49248"/>
+
+    <SolidColorBrush x:Key="YouTubeAccentBrush" Color="#E05246"/>
+    <SolidColorBrush x:Key="YouTubeSubtleBrush" Color="#24E05246"/>
+    <SolidColorBrush x:Key="YouTubeBorderBrush" Color="#55E05246"/>
+
+    <SolidColorBrush x:Key="LocalVideoAccentBrush" Color="#4A9EDB"/>
+    <SolidColorBrush x:Key="LocalVideoSubtleBrush" Color="#244A9EDB"/>
+    <SolidColorBrush x:Key="LocalVideoBorderBrush" Color="#554A9EDB"/>
+
+    <!-- Media type icon geometries -->
+    <StreamGeometry x:Key="TablatureIconGeometry">M15,6H3V8H15V6M15,10H3V12H15V10M3,16H11V14H3V16M17,6V14.18C16.69,14.07 16.35,14 16,14A3,3 0 0,0 13,17A3,3 0 0,0 16,20A3,3 0 0,0 19,17V8H22V6H17Z</StreamGeometry>
+    <StreamGeometry x:Key="YouTubeIconGeometry">M10,15L15.19,12L10,9V15M21.56,7.17C21.69,7.64 21.78,8.27 21.84,9.07C21.91,9.87 21.94,10.56 21.94,11.16L22,12C22,14.19 21.84,15.8 21.56,16.83C21.31,17.73 20.73,18.31 19.83,18.56C19.36,18.69 18.5,18.78 17.18,18.84C15.88,18.91 14.69,18.94 13.59,18.94L12,19C7.81,19 5.2,18.84 4.17,18.56C3.27,18.31 2.69,17.73 2.44,16.83C2.31,16.36 2.22,15.73 2.16,14.93C2.09,14.13 2.06,13.44 2.06,12.84L2,12C2,9.81 2.16,8.2 2.44,7.17C2.69,6.27 3.27,5.69 4.17,5.44C4.64,5.31 5.5,5.22 6.82,5.16C8.12,5.09 9.31,5.06 10.41,5.06L12,5C16.19,5 18.8,5.16 19.83,5.44C20.73,5.69 21.31,6.27 21.56,7.17Z</StreamGeometry>
+    <StreamGeometry x:Key="LocalVideoIconGeometry">M17,10.5V7A1,1 0 0,0 16,6H4A1,1 0 0,0 3,7V17A1,1 0 0,0 4,18H16A1,1 0 0,0 17,17V13.5L21,17.5V6.5L17,10.5Z</StreamGeometry>
+
     <!-- Semantic states -->
     <SolidColorBrush x:Key="DangerBackground" Color="#44C44030"/>
     <SolidColorBrush x:Key="DangerHoverBackground" Color="#66C44030"/>

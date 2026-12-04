@@ -53,21 +53,12 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}"
                             ClipToBounds="True">
-                        <Grid>
-                            <ContentPresenter x:Name="PART_ContentPresenter"
-                                              Content="{TemplateBinding Content}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              Padding="{TemplateBinding Padding}"/>
-                            <Border x:Name="PART_SelectedPipe"
-                                    Height="2.5"
-                                    VerticalAlignment="Bottom"
-                                    HorizontalAlignment="Stretch"
-                                    Background="{DynamicResource AccentBrush}"
-                                    IsVisible="False"
-                                    IsHitTestVisible="False"/>
-                        </Grid>
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Padding="{TemplateBinding Padding}"/>
                     </Border>
                 </ControlTemplate>
             </Setter>
@@ -85,11 +76,52 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
-        <Style Selector="TabStripItem:selected /template/ Border#PART_SelectedPipe">
-            <Setter Property="IsVisible" Value="True"/>
-        </Style>
         <Style Selector="TabStripItem:selected:pointerover">
             <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+        </Style>
+
+        <!-- Media-type tab icons and matching active indicator bar -->
+        <Style Selector="Border.songTab PathIcon.tabTypeIcon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Opacity" Value="0.82"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.1"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="TabStripItem:pointerover Border.songTab PathIcon.tabTypeIcon, TabStripItem:selected Border.songTab PathIcon.tabTypeIcon">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Border.songTab Border.tabSelectedPipe">
+            <Setter Property="Height" Value="2.5"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.songTab.tablature PathIcon.tabTypeIcon">
+            <Setter Property="Foreground" Value="{DynamicResource TablatureAccentBrush}"/>
+            <Setter Property="Data" Value="{DynamicResource TablatureIconGeometry}"/>
+        </Style>
+        <Style Selector="Border.songTab.tablature Border.tabSelectedPipe">
+            <Setter Property="Background" Value="{DynamicResource TablatureAccentBrush}"/>
+        </Style>
+        <Style Selector="Border.songTab.youtube PathIcon.tabTypeIcon">
+            <Setter Property="Foreground" Value="{DynamicResource YouTubeAccentBrush}"/>
+            <Setter Property="Data" Value="{DynamicResource YouTubeIconGeometry}"/>
+        </Style>
+        <Style Selector="Border.songTab.youtube Border.tabSelectedPipe">
+            <Setter Property="Background" Value="{DynamicResource YouTubeAccentBrush}"/>
+        </Style>
+        <Style Selector="Border.songTab.localVideo PathIcon.tabTypeIcon">
+            <Setter Property="Foreground" Value="{DynamicResource LocalVideoAccentBrush}"/>
+            <Setter Property="Data" Value="{DynamicResource LocalVideoIconGeometry}"/>
+        </Style>
+        <Style Selector="Border.songTab.localVideo Border.tabSelectedPipe">
+            <Setter Property="Background" Value="{DynamicResource LocalVideoAccentBrush}"/>
         </Style>
 
         <Style Selector="TabStripItem Button.tabCloseButton">
@@ -208,7 +240,11 @@
                                   SelectedItem="{Binding SelectedTab}">
                             <TabStrip.ItemTemplate>
                                 <DataTemplate x:DataType="tabs1:SongTabViewModel">
-                                    <Border Background="Transparent"
+                                    <Border Classes="songTab"
+                                            Classes.tablature="{Binding IsTablature}"
+                                            Classes.youtube="{Binding IsYouTube}"
+                                            Classes.localVideo="{Binding IsLocalVideo}"
+                                            Background="Transparent"
                                             HorizontalAlignment="Stretch"
                                             VerticalAlignment="Stretch"
                                             ToolTip.Tip="{Binding Title}"
@@ -227,7 +263,7 @@
                                             <!-- Keep the context menu on the non-home container so the home tab never shows one. -->
                                             <Border Background="Transparent"
                                                     MinWidth="136"
-                                                    Padding="12,0,4,0"
+                                                    Padding="10,0,4,0"
                                                     IsVisible="{Binding !IsHome}">
                                                 <Border.ContextMenu>
                                                     <ContextMenu>
@@ -257,9 +293,10 @@
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <StackPanel Grid.Column="0"
                                                                 Orientation="Horizontal"
-                                                                Spacing="6"
+                                                                Spacing="7"
                                                                 VerticalAlignment="Center"
                                                                 Margin="0,0,6,0">
+                                                        <PathIcon Classes="tabTypeIcon"/>
                                                         <!-- Docked indicator: this tab is showing in the split pane -->
                                                         <PathIcon Data="M3,3H21V21H3V3M5,5V19H11V5H5M13,5V19H19V5H13Z"
                                                                   Width="11"
@@ -292,6 +329,8 @@
                                                     </Button>
                                                 </Grid>
                                             </Border>
+                                            <Border Classes="tabSelectedPipe"
+                                                    IsVisible="{Binding IsSelected}"/>
                                         </Panel>
                                     </Border>
                                 </DataTemplate>
