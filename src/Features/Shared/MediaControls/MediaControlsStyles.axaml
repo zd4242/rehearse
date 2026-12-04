@@ -19,17 +19,6 @@
         <Setter Property="VerticalAlignment" Value="Stretch"/>
     </Style>
 
-    <!-- Timeline Loop Boundary Capsule -->
-    <Style Selector="Border.loopBoundaryCapsule">
-        <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="Padding" Value="2,1"/>
-        <Setter Property="MinHeight" Value="26"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-
     <!-- Timeline Timecode Readout Capsule -->
     <Style Selector="Border.timelineTimeCapsule">
         <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
@@ -41,14 +30,14 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
-    <!-- Active Loop Section Badge -->
-    <Style Selector="Border.activeSectionBadge">
-        <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
+    <!-- Unified Active Loop Section & Boundary Capsule -->
+    <Style Selector="Border.activeSectionCapsule">
+        <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="Padding" Value="9,3"/>
         <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="ClipToBounds" Value="True"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
