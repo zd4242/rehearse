@@ -27,6 +27,38 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
+
+        <!-- Delayed fade-in so a fast WebView handoff stays a solid surface without flashing a spinner -->
+        <Style Selector="StackPanel.loadingContent">
+            <Setter Property="Opacity" Value="0"/>
+            <Style.Animations>
+                <Animation Duration="0:0:0.42" FillMode="Forward">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0"/>
+                    </KeyFrame>
+                    <KeyFrame Cue="45%">
+                        <Setter Property="Opacity" Value="0"/>
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1"/>
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <Style Selector="Path.loadingSpinnerArc">
+            <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+            <Style.Animations>
+                <Animation Duration="0:0:1.05" IterationCount="Infinite">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0"/>
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360"/>
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
     </UserControl.Styles>
 
     <Panel Background="{DynamicResource DeepBackground}">
@@ -43,11 +75,33 @@
                     <webView:WebView x:Name="webView" IsVisible="{Binding CanShowPlayer}" />
                 </LayoutTransformControl>
 
-                <!-- Loading Indicator -->
-                <Border Background="{DynamicResource DeepBackground}" IsVisible="{Binding IsLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
-                        <ProgressBar IsIndeterminate="True" Width="150" />
-                        <TextBlock Text="Loading Player..." Foreground="WhiteSmoke" HorizontalAlignment="Center"/>
+                <!-- Loading Indicator (matches the in-WebView cover for a seamless handoff) -->
+                <Border IsVisible="{Binding IsLoading}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                    <Border.Background>
+                        <RadialGradientBrush Center="50%,48%" GradientOrigin="50%,48%" RadiusX="55%" RadiusY="55%">
+                            <GradientStop Offset="0" Color="#241E19"/>
+                            <GradientStop Offset="1" Color="#1D1A18"/>
+                        </RadialGradientBrush>
+                    </Border.Background>
+                    <StackPanel Classes="loadingContent" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+                        <Grid Width="30" Height="30" HorizontalAlignment="Center">
+                            <Ellipse Width="26.25"
+                                     Height="26.25"
+                                     Stroke="#14FFFFFF"
+                                     StrokeThickness="2.25"/>
+                            <Path Classes="loadingSpinnerArc"
+                                  Width="30"
+                                  Height="30"
+                                  Stroke="{DynamicResource AccentBrush}"
+                                  StrokeThickness="2.25"
+                                  StrokeLineCap="Round"
+                                  Data="M 15,3 A 12,12 0 1 1 7.95,24.71"/>
+                        </Grid>
+                        <TextBlock Text="Loading video"
+                                   FontSize="12.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource SubtleForeground}"
+                                   HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Border>
 

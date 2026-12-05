@@ -40,8 +40,14 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
         // was hidden, WindowFromPoint couldn't find the companion HWND until it becomes visible.
         webView.EffectiveViewportChanged += (_, _) =>
         {
-            if (webView.IsEffectivelyVisible && _cornerClipper.CompanionHwnd == IntPtr.Zero)
-                _cornerClipper.ScheduleClipWithRetry();
+            if (webView.IsEffectivelyVisible)
+            {
+                if (_cornerClipper.CompanionHwnd == IntPtr.Zero)
+                    _cornerClipper.ScheduleClipWithRetry();
+
+                if (DataContext is YouTubeVideoPlayerViewModel vm)
+                    vm.NotifyWebViewVisible();
+            }
         };
 
         this.Loaded += (_, _) =>

@@ -33,6 +33,8 @@ public class JavascriptBridge(YoutubePlayerController controller, ILoggingServic
         loggingService.Error($"{nameof(JavascriptBridge)} - notifyError called with: {error}");
     }
 
+    public void notifyHostReady() => controller.HandleHostReady();
+
     public void notifyPlayerReady() => controller.HandlePlayerReady();
 
     public void log(string msg, LogLevel logLevel)

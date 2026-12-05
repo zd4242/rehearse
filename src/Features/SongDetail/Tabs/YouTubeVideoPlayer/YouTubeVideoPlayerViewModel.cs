@@ -50,6 +50,7 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
     [Reactive] public string? InputUrl { get; set; }
     [Reactive] private string ParsedVideoId { get; set; } = string.Empty;
     [Reactive] private bool HasInitializedPlayer { get; set; }
+    [Reactive] private bool IsHostReady { get; set; }
     [Reactive] public VideoPlayerDisplayState CurrentState { get; set; } = VideoPlayerDisplayState.Loading;
 
     [ObservableAsProperty] public bool IsLoading { get; }
@@ -95,6 +96,7 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
     public override void Play() => YoutubePlayerController?.PlayVideo();
     public override void Pause() => YoutubePlayerController?.PauseVideo();
+    internal void NotifyWebViewVisible() => YoutubePlayerController?.NotifyViewportVisible();
     public override void SeekTo(TimeSpan time)
     {
         var clamped = time < TimeSpan.Zero ? TimeSpan.Zero : time;
@@ -213,8 +215,13 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
                     .Subscribe(s =>
                     {
                         InternalIsPlaying = s == "Playing";
-                        InternalStatusText = s ?? "Unknown";
+                        InternalStatusText = s ?? "Loading...";
                     })
+                    .DisposeWith(d);
+
+                // Sync Host Ready (page painted dark backdrop, safe to reveal WebView)
+                controller.WhenAnyValue(x => x.IsHostReady)
+                    .Subscribe(r => IsHostReady = r)
                     .DisposeWith(d);
 
                 // Sync Ready
@@ -272,8 +279,8 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
         // (e.g. a command's execution), and Dispose would then drop the Closed state before the view saw it.
         var immediate = ImmediateScheduler.Instance;
 
-        this.WhenAnyValue(x => x.CurrentState)
-            .Select(state => state == VideoPlayerDisplayState.Loading)
+        this.WhenAnyValue(x => x.CurrentState, x => x.IsHostReady)
+            .Select(t => t.Item1 == VideoPlayerDisplayState.Loading && !t.Item2)
             .ToPropertyEx(this, x => x.IsLoading, scheduler: immediate)
             .DisposeWith(Disposables);
 
@@ -287,8 +294,9 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
             .ToPropertyEx(this, x => x.ShowErrorMessage, scheduler: immediate)
             .DisposeWith(Disposables);
 
-        this.WhenAnyValue(x => x.CurrentState)
-            .Select(state => state == VideoPlayerDisplayState.Ready)
+        this.WhenAnyValue(x => x.CurrentState, x => x.IsHostReady)
+            .Select(t => t.Item1 == VideoPlayerDisplayState.Ready
+                         || (t.Item1 == VideoPlayerDisplayState.Loading && t.Item2))
             .ToPropertyEx(this, x => x.CanShowPlayer, scheduler: immediate)
             .DisposeWith(Disposables);
     }
@@ -383,10 +391,7 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
             try
             {
                 InternalCurrentTime = TimeSpan.Zero;
-                if (InternalIsPlaying)
-                    YoutubePlayerController?.SeekTo(0);
-                else
-                    YoutubePlayerController?.CueAt(0);
+                YoutubePlayerController?.SeekPausedTo(0);
             }
             finally
             {
@@ -397,6 +402,8 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
     private void ReleasePlayerController()
     {
+        IsHostReady = false;
+
         var controller = YoutubePlayerController;
         if (controller == null)
             return;
