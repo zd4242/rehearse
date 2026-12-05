@@ -25,19 +25,4 @@ public partial class LocalVideoPlayerView : ReactiveUserControl<LocalVideoPlayer
 
         this.Unloaded += (_, _) => _cornerClipper.Reset();
     }
-
-    internal void SetVideoSuppressed(bool suppressed)
-    {
-        if (suppressed)
-        {
-            videoView.IsVisible = false;
-            return;
-        }
-
-        if (!IsVisible)
-            return;
-
-        videoView.IsVisible = true;
-        _cornerClipper.ScheduleClipWithRetry();
-    }
 }

@@ -67,30 +67,7 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
         this.Unloaded += (_, _) =>
         {
             _keyboardForwarder?.Uninstall();
-            // Force HWND re-discovery on next load — the companion window position can be
-            // stale after the ItemsControl rearranges visual containers during a tab reorder.
             _cornerClipper.Reset();
         };
-    }
-
-    // Called by the parent tab drag logic to hide the native WebView HWND before
-    // entering the Win32 DnD modal loop, which otherwise corrupts the WebView rendering.
-    internal void SetWebViewSuppressed(bool suppressed)
-    {
-        if (suppressed)
-        {
-            webView.IsVisible = false;
-            return;
-        }
-
-        // Guard: if the parent tab is no longer selected (IsVisible=false), don't show the
-        // native HWND — it would appear as a white rectangle over whatever tab is now active.
-        if (!IsVisible)
-            return;
-
-        if (DataContext is YouTubeVideoPlayerViewModel vm && vm.CanShowPlayer)
-            webView.IsVisible = true;
-
-        _cornerClipper.ScheduleClipWithRetry();
     }
 }

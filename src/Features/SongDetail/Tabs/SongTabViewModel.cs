@@ -31,9 +31,6 @@ public class SongTabViewModel : ReactiveObject, IInlineRenamable, IDisposable
     public ICommand? CommitRenameCommand { get; set; }
     public ICommand? CancelRenameCommand { get; set; }
 
-    [Reactive] public bool IsDropBefore { get; set; }
-    [Reactive] public bool IsDropAfter { get; set; }
-
     // Set while the tab is shown in the split pane instead of the main content area.
     [Reactive] public bool IsDocked { get; set; }
 

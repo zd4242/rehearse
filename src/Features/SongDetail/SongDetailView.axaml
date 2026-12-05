@@ -79,6 +79,12 @@
         <Style Selector="TabStripItem:selected:pointerover">
             <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
         </Style>
+        <Style Selector="TabStripItem.dragging">
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+        </Style>
+        <Style Selector="TabStripItem.dragging /template/ Border#PART_LayoutRoot">
+            <Setter Property="BoxShadow" Value="0 4 12 0 #66000000"/>
+        </Style>
 
         <!-- Media-type tab icons and matching active indicator bar -->
         <Style Selector="Border.songTab PathIcon.tabTypeIcon">
@@ -212,36 +218,29 @@
                 </StackPanel>
 
                 <!-- Inline Tab Bar -->
-                <ScrollViewer Grid.Column="2"
+                <ScrollViewer x:Name="SongTabsScrollViewer"
+                              Grid.Column="2"
                               HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Disabled"
-                              VerticalAlignment="Center"
-                              DragDrop.AllowDrop="True"
-                              DragDrop.DragOver="OnTabStripDragOver"
-                              DragDrop.Drop="OnTabStripDrop">
-                    <!-- TabStrip plus a single overlay drop indicator. Rendering the indicator
-                         outside the per-tab DataTemplate avoids the TabStripItem template's
-                         content clipping and lets the line sit centered on the actual visual
-                         gap between two tabs, regardless of which tab "carries" the drop state. -->
-                    <Grid>
-                        <TabStrip x:Name="SongTabsStrip"
-                                  ItemsSource="{Binding SongTabViewModels}"
-                                  SelectedItem="{Binding SelectedTab}">
-                            <TabStrip.ItemTemplate>
-                                <DataTemplate x:DataType="tabs1:SongTabViewModel">
-                                    <Border Classes="songTab"
-                                            Classes.tablature="{Binding IsTablature}"
-                                            Classes.youtube="{Binding IsYouTube}"
-                                            Classes.localVideo="{Binding IsLocalVideo}"
-                                            Background="Transparent"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            ToolTip.Tip="{Binding Title}"
-                                            DragDrop.AllowDrop="True"
-                                            PointerPressed="OnTabPointerPressed"
-                                            PointerMoved="OnTabPointerMoved"
-                                            DragDrop.Drop="OnTabDrop"
-                                            DragDrop.DragOver="OnTabDragOver">
+                              VerticalAlignment="Center">
+                    <TabStrip x:Name="SongTabsStrip"
+                              ItemsSource="{Binding SongTabViewModels}"
+                              SelectedItem="{Binding SelectedTab}">
+                        <TabStrip.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </TabStrip.ItemsPanel>
+                        <TabStrip.ItemTemplate>
+                            <DataTemplate x:DataType="tabs1:SongTabViewModel">
+                                <Border Classes="songTab"
+                                        Classes.tablature="{Binding IsTablature}"
+                                        Classes.youtube="{Binding IsYouTube}"
+                                        Classes.localVideo="{Binding IsLocalVideo}"
+                                        Background="Transparent"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Stretch"
+                                        ToolTip.Tip="{Binding Title}">
                                         <Panel>
                                             <PathIcon Data="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"
                                                       Width="16"
@@ -312,15 +311,6 @@
                                 </DataTemplate>
                             </TabStrip.ItemTemplate>
                         </TabStrip>
-                        <Border x:Name="TabDropIndicator"
-                                Width="2"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Stretch"
-                                CornerRadius="1"
-                                Background="{DynamicResource AccentBrush}"
-                                IsVisible="False"
-                                IsHitTestVisible="False"/>
-                    </Grid>
                 </ScrollViewer>
 
                 <!-- Top-right workspace panel toggles + overflow menu -->

@@ -1003,68 +1003,55 @@ public class SongDetailViewModel : ViewModelBase
         tab.EditingName = tab.Title;
     }
 
-    public bool WouldReorderTab(SongTabViewModel source, SongTabViewModel target, bool insertBefore)
+    public void MoveTab(SongTabViewModel tab, int targetIndex)
     {
-        if (source.Media == null || target.Media == null || source == target)
-            return false;
-
-        var sourceIdx = SongTabViewModels.IndexOf(source);
-        var targetIdx = SongTabViewModels.IndexOf(target);
-        if (sourceIdx < 0 || targetIdx < 0)
-            return false;
-
-        return ComputeMoveIndex(sourceIdx, targetIdx, insertBefore) != sourceIdx;
-    }
-
-    public void ReorderTab(SongTabViewModel source, SongTabViewModel target, bool insertBefore)
-    {
-        if (source.Media == null || target.Media == null || _currentSong == null || source == target)
+        if (tab.Media == null || _currentSong == null)
             return;
 
-        var sourceIdx = SongTabViewModels.IndexOf(source);
-        var targetIdx = SongTabViewModels.IndexOf(target);
-        if (sourceIdx < 0 || targetIdx < 0)
+        var sourceIdx = SongTabViewModels.IndexOf(tab);
+        if (sourceIdx < 0)
             return;
 
-        var toIdx = ComputeMoveIndex(sourceIdx, targetIdx, insertBefore);
-
-        if (sourceIdx != toIdx)
+        var firstMediaIdx = -1;
+        for (var i = 0; i < SongTabViewModels.Count; i++)
         {
-            // Preserve the active tab — TabStrip resets SelectedItem on CollectionChanged.
-            var previousSelected = SelectedTab;
-            _isReorderingTabs = true;
-            try
+            if (SongTabViewModels[i].Media != null)
             {
-                SongTabViewModels.Move(sourceIdx, toIdx);
+                firstMediaIdx = i;
+                break;
             }
-            finally
-            {
-                _isReorderingTabs = false;
-            }
-            SelectedTab = previousSelected;
         }
 
-        var mediaSourceIdx = _currentSong.Media.IndexOf(source.Media);
-        var mediaTargetIdx = _currentSong.Media.IndexOf(target.Media);
-        if (mediaSourceIdx < 0 || mediaTargetIdx < 0)
+        if (firstMediaIdx < 0)
             return;
 
-        var mediaToIdx = ComputeMoveIndex(mediaSourceIdx, mediaTargetIdx, insertBefore);
+        var clampedTargetIdx = Math.Clamp(targetIndex, firstMediaIdx, SongTabViewModels.Count - 1);
+        if (sourceIdx == clampedTargetIdx)
+            return;
 
-        if (mediaSourceIdx != mediaToIdx)
+        // Preserve the active tab — TabStrip resets SelectedItem on CollectionChanged.
+        var previousSelected = SelectedTab;
+        _isReorderingTabs = true;
+        try
         {
-            _currentSong.Media.Move(mediaSourceIdx, mediaToIdx);
+            SongTabViewModels.Move(sourceIdx, clampedTargetIdx);
+        }
+        finally
+        {
+            _isReorderingTabs = false;
+        }
+        SelectedTab = previousSelected;
+
+        var mediaSourceIdx = _currentSong.Media.IndexOf(tab.Media);
+        if (mediaSourceIdx < 0)
+            return;
+
+        var mediaTargetIdx = SongTabViewModels.Take(clampedTargetIdx).Count(t => t.Media != null);
+        if (mediaSourceIdx != mediaTargetIdx && mediaTargetIdx < _currentSong.Media.Count)
+        {
+            _currentSong.Media.Move(mediaSourceIdx, mediaTargetIdx);
             _ = SaveCurrentSongAsync();
         }
-    }
-
-    // Move(fromIdx, toIdx) removes the item first, so toIdx is in the post-removal array.
-    // If source precedes target, removing source shifts target down by one.
-    private static int ComputeMoveIndex(int sourceIdx, int targetIdx, bool insertBefore)
-    {
-        return insertBefore
-            ? (sourceIdx < targetIdx ? targetIdx - 1 : targetIdx)
-            : (sourceIdx < targetIdx ? targetIdx : targetIdx + 1);
     }
 
     private void ConfirmAndCloseTab(MediaBase media)
