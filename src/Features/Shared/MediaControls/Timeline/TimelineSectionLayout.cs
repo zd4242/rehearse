@@ -39,11 +39,14 @@ public static class TimelineSectionLayout
     private const double _touchEpsilonSeconds = 1e-4;
 
     /// <summary>
-    /// Greedy interval packing over all valid sections so lane identity stays stable while
-    /// zooming or panning. Longer sections sort first at identical start times so container loops
-    /// remain consistently anchored on Lane 0 while nested sub-loops stack above/below cleanly.
+    /// Assigns valid sections to swimlanes. When <paramref name="previousLanes"/> is supplied,
+    /// stationary sections keep their previous lanes and <paramref name="activeSection"/> is placed
+    /// afterward so editing one section never causes unrelated sections to flicker between lanes.
     /// </summary>
-    public static (Dictionary<LoopSection, int> Lanes, int LaneCount) AssignLanes(IReadOnlyList<LoopSection> sections)
+    public static (Dictionary<LoopSection, int> Lanes, int LaneCount) AssignLanes(
+        IReadOnlyList<LoopSection> sections,
+        IReadOnlyDictionary<LoopSection, int>? previousLanes = null,
+        LoopSection? activeSection = null)
     {
         var lanes = new Dictionary<LoopSection, int>(sections.Count);
         var valid = new List<LoopSection>(sections.Count);
@@ -58,16 +61,60 @@ public static class TimelineSectionLayout
         if (valid.Count == 0)
             return (lanes, 1);
 
-        valid.Sort((a, b) =>
-        {
-            var startCmp = a.StartTime!.Value.CompareTo(b.StartTime!.Value);
-            if (startCmp != 0)
-                return startCmp;
+        if (previousLanes == null || previousLanes.Count == 0)
+            return AssignLanesGreedy(valid, lanes);
 
-            var durA = a.EndTime!.Value - a.StartTime.Value;
-            var durB = b.EndTime!.Value - b.StartTime.Value;
-            return durB.CompareTo(durA);
-        });
+        return AssignLanesStable(valid, lanes, previousLanes, activeSection);
+    }
+
+    /// <summary>
+    /// Resolves a boundary handle drag against a fixed pivot so dragging one handle past the other
+    /// cleanly swaps start and end around the pivot while respecting minimum loop duration.
+    /// </summary>
+    public static (double StartSeconds, double EndSeconds, BoundaryEdge ActiveEdge) ResolveBoundaryDrag(
+        double candidateSeconds,
+        double pivotSeconds,
+        BoundaryEdge currentEdge,
+        double durationSeconds,
+        double minDurationSeconds)
+    {
+        if (durationSeconds <= 0)
+            return (0.0, 0.0, currentEdge);
+
+        var minDur = Math.Clamp(minDurationSeconds, 0.0, durationSeconds);
+        var pivot = Math.Clamp(pivotSeconds, 0.0, durationSeconds);
+        var candidate = Math.Clamp(candidateSeconds, 0.0, durationSeconds);
+
+        var canPlaceLeft = pivot >= minDur;
+        var canPlaceRight = durationSeconds - pivot >= minDur;
+
+        BoundaryEdge activeEdge;
+        if (candidate < pivot && canPlaceLeft)
+            activeEdge = BoundaryEdge.Start;
+        else if (candidate > pivot && canPlaceRight)
+            activeEdge = BoundaryEdge.End;
+        else if (currentEdge == BoundaryEdge.Start && !canPlaceLeft && canPlaceRight)
+            activeEdge = BoundaryEdge.End;
+        else if (currentEdge == BoundaryEdge.End && !canPlaceRight && canPlaceLeft)
+            activeEdge = BoundaryEdge.Start;
+        else
+            activeEdge = currentEdge;
+
+        if (activeEdge == BoundaryEdge.Start)
+        {
+            var start = Math.Clamp(Math.Min(candidate, pivot - minDur), 0.0, durationSeconds);
+            return (start, pivot, BoundaryEdge.Start);
+        }
+
+        var end = Math.Clamp(Math.Max(candidate, pivot + minDur), 0.0, durationSeconds);
+        return (pivot, end, BoundaryEdge.End);
+    }
+
+    private static (Dictionary<LoopSection, int> Lanes, int LaneCount) AssignLanesGreedy(
+        List<LoopSection> valid,
+        Dictionary<LoopSection, int> lanes)
+    {
+        valid.Sort(CompareSections);
 
         var laneEndTimes = new List<double>(MaxLanes);
 
@@ -114,6 +161,234 @@ public static class TimelineSectionLayout
         }
 
         return (lanes, Math.Max(1, laneEndTimes.Count));
+    }
+
+    private static (Dictionary<LoopSection, int> Lanes, int LaneCount) AssignLanesStable(
+        List<LoopSection> valid,
+        Dictionary<LoopSection, int> lanes,
+        IReadOnlyDictionary<LoopSection, int> previousLanes,
+        LoopSection? activeSection)
+    {
+        var laneItems = new List<(LoopSection Section, double Start, double End)>[MaxLanes];
+        for (int l = 0; l < MaxLanes; l++)
+            laneItems[l] = [];
+
+        var stationary = new List<(LoopSection Section, int PrevLane)>(valid.Count);
+        var deferred = new List<(LoopSection Section, int? PrevLane)>();
+
+        for (int i = 0; i < valid.Count; i++)
+        {
+            var s = valid[i];
+            var hasPrev = previousLanes.TryGetValue(s, out var prevLane);
+            var clampedPrev = hasPrev ? Math.Clamp(prevLane, 0, MaxLanes - 1) : -1;
+
+            if (hasPrev && !ReferenceEquals(s, activeSection))
+                stationary.Add((s, clampedPrev));
+            else
+                deferred.Add((s, hasPrev ? clampedPrev : null));
+        }
+
+        stationary.Sort((a, b) =>
+        {
+            var laneCmp = a.PrevLane.CompareTo(b.PrevLane);
+            if (laneCmp != 0)
+                return laneCmp;
+
+            return CompareSections(a.Section, b.Section);
+        });
+
+        deferred.Sort((a, b) => CompareSections(a.Section, b.Section));
+
+        for (int i = 0; i < stationary.Count; i++)
+        {
+            var (section, prevLane) = stationary[i];
+            PlaceSectionWithPreference(section, prevLane, laneItems, lanes);
+        }
+
+        for (int i = 0; i < deferred.Count; i++)
+        {
+            var (section, prevLane) = deferred[i];
+            PlaceSectionWithPreference(section, prevLane, laneItems, lanes);
+        }
+
+        var laneCount = CompactLanes(laneItems, lanes);
+        return (lanes, laneCount);
+    }
+
+    private static int CompareSections(LoopSection a, LoopSection b)
+    {
+        var startCmp = a.StartTime!.Value.CompareTo(b.StartTime!.Value);
+        if (startCmp != 0)
+            return startCmp;
+
+        var durA = a.EndTime!.Value - a.StartTime.Value;
+        var durB = b.EndTime!.Value - b.StartTime.Value;
+        return durB.CompareTo(durA);
+    }
+
+    private static void PlaceSectionWithPreference(
+        LoopSection section,
+        int? preferredLane,
+        List<(LoopSection Section, double Start, double End)>[] laneItems,
+        Dictionary<LoopSection, int> lanes)
+    {
+        var start = section.StartTime!.Value.TotalSeconds;
+        var end = section.EndTime!.Value.TotalSeconds;
+
+        int chosenLane = -1;
+        if (preferredLane.HasValue && !OverlapsLane(laneItems[preferredLane.Value], start, end))
+        {
+            chosenLane = preferredLane.Value;
+        }
+        else
+        {
+            for (int l = 0; l < MaxLanes; l++)
+            {
+                if (!OverlapsLane(laneItems[l], start, end))
+                {
+                    chosenLane = l;
+                    break;
+                }
+            }
+        }
+
+        if (chosenLane < 0)
+        {
+            int bestLane = preferredLane ?? 0;
+            double bestOverlap = ComputeLaneOverlap(laneItems[bestLane], start, end);
+            for (int l = 0; l < MaxLanes; l++)
+            {
+                var overlap = ComputeLaneOverlap(laneItems[l], start, end);
+                if (overlap < bestOverlap - _touchEpsilonSeconds)
+                {
+                    bestOverlap = overlap;
+                    bestLane = l;
+                }
+            }
+
+            chosenLane = bestLane;
+        }
+
+        laneItems[chosenLane].Add((section, start, end));
+        lanes[section] = chosenLane;
+    }
+
+    private static int CompactLanes(
+        List<(LoopSection Section, double Start, double End)>[] laneItems,
+        Dictionary<LoopSection, int> lanes)
+    {
+        int writeLane = 0;
+        for (int l = 0; l < MaxLanes; l++)
+        {
+            if (laneItems[l].Count == 0)
+                continue;
+
+            if (writeLane != l)
+            {
+                laneItems[writeLane] = laneItems[l];
+                laneItems[l] = [];
+                for (int i = 0; i < laneItems[writeLane].Count; i++)
+                    lanes[laneItems[writeLane][i].Section] = writeLane;
+            }
+
+            writeLane++;
+        }
+
+        int laneCount = Math.Max(1, writeLane);
+
+        while (laneCount > 1)
+        {
+            int topLane = laneCount - 1;
+            var topItems = laneItems[topLane];
+            var tentative = new List<(int TargetLane, LoopSection Section, double Start, double End)>(topItems.Count);
+            var addedByLane = new List<(double Start, double End)>[topLane];
+            for (int l = 0; l < topLane; l++)
+                addedByLane[l] = [];
+
+            bool allFit = true;
+            for (int i = 0; i < topItems.Count; i++)
+            {
+                var item = topItems[i];
+                int target = -1;
+                for (int l = 0; l < topLane; l++)
+                {
+                    if (!OverlapsLane(laneItems[l], item.Start, item.End)
+                        && !OverlapsIntervals(addedByLane[l], item.Start, item.End))
+                    {
+                        target = l;
+                        break;
+                    }
+                }
+
+                if (target < 0)
+                {
+                    allFit = false;
+                    break;
+                }
+
+                addedByLane[target].Add((item.Start, item.End));
+                tentative.Add((target, item.Section, item.Start, item.End));
+            }
+
+            if (!allFit)
+                break;
+
+            for (int i = 0; i < tentative.Count; i++)
+            {
+                var (target, section, start, end) = tentative[i];
+                laneItems[target].Add((section, start, end));
+                lanes[section] = target;
+            }
+
+            topItems.Clear();
+            laneCount--;
+        }
+
+        return laneCount;
+    }
+
+    private static bool OverlapsLane(
+        List<(LoopSection Section, double Start, double End)> lane,
+        double start,
+        double end)
+    {
+        for (int i = 0; i < lane.Count; i++)
+        {
+            if (start < lane[i].End - _touchEpsilonSeconds && lane[i].Start < end - _touchEpsilonSeconds)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool OverlapsIntervals(
+        List<(double Start, double End)> intervals,
+        double start,
+        double end)
+    {
+        for (int i = 0; i < intervals.Count; i++)
+        {
+            if (start < intervals[i].End - _touchEpsilonSeconds && intervals[i].Start < end - _touchEpsilonSeconds)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static double ComputeLaneOverlap(
+        List<(LoopSection Section, double Start, double End)> lane,
+        double start,
+        double end)
+    {
+        double total = 0.0;
+        for (int i = 0; i < lane.Count; i++)
+        {
+            var overlap = Math.Min(end, lane[i].End) - Math.Max(start, lane[i].Start);
+            if (overlap > _touchEpsilonSeconds)
+                total += overlap;
+        }
+
+        return total;
     }
 
     /// <summary>

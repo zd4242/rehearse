@@ -155,8 +155,7 @@ public class VideoTimelineControl : Control
     public event EventHandler<IReadOnlyList<LoopSection>?>? PreviewedSectionsChanged;
     public event EventHandler<double>? StartTimeWheelRequested;
     public event EventHandler<double>? EndTimeWheelRequested;
-    public event EventHandler<TimeSpan>? StartTimeDragMoved;
-    public event EventHandler<TimeSpan>? EndTimeDragMoved;
+    public event EventHandler<(TimeSpan Start, TimeSpan End, BoundaryEdge ActiveEdge)>? LoopRangeDragMoved;
     public event EventHandler? MarkerDragCompleted;
     public event EventHandler<TimelineHoverPreviewState?>? HoverPreviewChanged;
     public event EventHandler<TimelineZoomState>? ZoomStateChanged;
@@ -231,10 +230,13 @@ public class VideoTimelineControl : Control
     private LoopSection? _hoveredSection;
 
     private List<TimelineSectionPlacement> _lastPlacements = [];
+    private Dictionary<LoopSection, int>? _lastLaneMap;
+    private LoopSection? _lastModifiedSection;
     private readonly List<(Rect Bounds, bool IsStart)> _handleHits = [];
     private bool _isDraggingMarker;
     private bool _isDraggingStartMarker;
     private double _markerDragSeconds;
+    private double _markerDragPivotSeconds;
     private double _markerDragLastX;
 
     // --- Viewport state ---
@@ -680,11 +682,19 @@ public class VideoTimelineControl : Control
             section.PropertyChanged -= handler;
 
         _sectionSubs.Clear();
+        _lastLaneMap = null;
+        _lastModifiedSection = null;
     }
 
     private void SubscribeSection(LoopSection section)
     {
-        PropertyChangedEventHandler handler = (_, _) => InvalidateVisual();
+        PropertyChangedEventHandler handler = (_, e) =>
+        {
+            if (e.PropertyName is nameof(LoopSection.StartTime) or nameof(LoopSection.EndTime))
+                _lastModifiedSection = section;
+
+            InvalidateVisual();
+        };
         section.PropertyChanged += handler;
         _sectionSubs.Add((section, handler));
     }
@@ -853,7 +863,9 @@ public class VideoTimelineControl : Control
         var selectedSet = selectedList.ToHashSet();
         var mergedSpan = ComputeMergedSpan(selectedList);
 
-        var (laneMap, laneCount) = TimelineSectionLayout.AssignLanes(sections);
+        var activeSection = _isDraggingMarker ? GetSoleSelectedSection() : _lastModifiedSection;
+        var (laneMap, laneCount) = TimelineSectionLayout.AssignLanes(sections, _lastLaneMap, activeSection);
+        _lastLaneMap = laneMap;
         var metrics = TimelineSectionLayout.ComputeTrackMetrics(laneCount, trackCenterY, _anim.TrackHoverT);
         _lastPlacements = TimelineSectionLayout.ComputePlacements(sections, laneMap, metrics, p, _minBarWidth);
 
@@ -1895,13 +1907,22 @@ public class VideoTimelineControl : Control
         if (!modifiers.HasFlag(KeyModifiers.Alt) && !modifiers.HasFlag(KeyModifiers.Shift))
             appliedSeconds = ApplyMagneticSnap(appliedSeconds, section, p);
 
-        var targetTime = TimeSpan.FromSeconds(appliedSeconds);
-        if (_isDraggingStartMarker)
-            StartTimeDragMoved?.Invoke(this, targetTime);
-        else
-            EndTimeDragMoved?.Invoke(this, targetTime);
+        var currentEdge = _isDraggingStartMarker ? BoundaryEdge.Start : BoundaryEdge.End;
+        var (startSec, endSec, activeEdge) = TimelineSectionLayout.ResolveBoundaryDrag(
+            appliedSeconds,
+            _markerDragPivotSeconds,
+            currentEdge,
+            dur,
+            LoopSection.MinDuration.TotalSeconds);
 
-        var actualTime = (_isDraggingStartMarker ? section.StartTime : section.EndTime) ?? targetTime;
+        _isDraggingStartMarker = activeEdge == BoundaryEdge.Start;
+        var newStart = TimeSpan.FromSeconds(startSec);
+        var newEnd = TimeSpan.FromSeconds(endSec);
+
+        LoopRangeDragMoved?.Invoke(this, (newStart, newEnd, activeEdge));
+
+        var actualTime = (_isDraggingStartMarker ? section.StartTime : section.EndTime)
+            ?? (_isDraggingStartMarker ? newStart : newEnd);
         var anchorX = p.ClampX(p.XFromTime(actualTime));
 
         HoverPreviewChanged?.Invoke(this, new TimelineHoverPreviewState(
@@ -1911,7 +1932,7 @@ public class VideoTimelineControl : Control
             Time: actualTime,
             ShowPreciseTime: true,
             IsBoundaryDrag: true,
-            DragEdge: _isDraggingStartMarker ? BoundaryEdge.Start : BoundaryEdge.End,
+            DragEdge: activeEdge,
             PrimarySection: section,
             OverlappingSections: [section]));
     }
@@ -1966,6 +1987,8 @@ public class VideoTimelineControl : Control
                 _markerDragLastX = pos.X;
                 _markerDragSeconds = (isStart ? selected.StartTime : selected.EndTime)?.TotalSeconds
                     ?? XToTime(pos.X).TotalSeconds;
+                _markerDragPivotSeconds = (isStart ? selected.EndTime : selected.StartTime)?.TotalSeconds
+                    ?? _markerDragSeconds;
                 Cursor = _resizeCursor;
                 e.Pointer.Capture(this);
                 HandleMarkerDragMoved(pos.X, e.KeyModifiers);

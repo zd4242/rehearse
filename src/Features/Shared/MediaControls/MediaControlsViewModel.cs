@@ -833,6 +833,38 @@ public class MediaControlsViewModel : ViewModelBase
             await SaveChangesAsync();
     }
 
+    public async Task SetActiveLoopRangeAsync(TimeSpan startTime, TimeSpan endTime, BoundaryEdge activeEdge, bool save = true)
+    {
+        if (IsLocked || LoopingManager.SelectedLoopSections.Count != 1)
+            return;
+
+        var maxSeconds = Math.Max(0, Duration.TotalSeconds);
+        var startSec = Math.Clamp(startTime.TotalSeconds, 0, maxSeconds);
+        var endSec = Math.Clamp(endTime.TotalSeconds, 0, maxSeconds);
+        if (endSec <= startSec)
+            return;
+
+        var section = LoopingManager.SelectedLoopSections[0];
+        var newStart = TimeSpan.FromSeconds(startSec);
+        var newEnd = TimeSpan.FromSeconds(endSec);
+
+        // Update the expanding boundary first so StartTime < EndTime holds across both notifications.
+        if (newEnd > section.EndTime)
+        {
+            section.EndTime = newEnd;
+            section.StartTime = newStart;
+        }
+        else
+        {
+            section.StartTime = newStart;
+            section.EndTime = newEnd;
+        }
+
+        TryRequestActiveBoundaryAudioPreview(activeEdge);
+        if (save)
+            await SaveChangesAsync();
+    }
+
     private void TryRequestActiveBoundaryAudioPreview(BoundaryEdge edge)
     {
         if (!IsAudioPreviewEnabled || LoopingManager.SelectedLoopSections.Count != 1)

@@ -76,15 +76,10 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
             if (ViewModel is { } vm)
                 await vm.AdjustActiveLoopEndTime(delta);
         };
-        _timeline.StartTimeDragMoved += async (_, time) =>
+        _timeline.LoopRangeDragMoved += async (_, range) =>
         {
             if (ViewModel is { IsLocked: false } vm)
-                await vm.SetActiveLoopStartTimeAsync(time, save: false);
-        };
-        _timeline.EndTimeDragMoved += async (_, time) =>
-        {
-            if (ViewModel is { IsLocked: false } vm)
-                await vm.SetActiveLoopEndTimeAsync(time, save: false);
+                await vm.SetActiveLoopRangeAsync(range.Start, range.End, range.ActiveEdge, save: false);
         };
         _timeline.MarkerDragCompleted += async (_, _) =>
         {

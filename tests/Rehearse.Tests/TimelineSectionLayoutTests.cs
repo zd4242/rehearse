@@ -1,4 +1,5 @@
 using Avalonia;
+using Rehearse.Features.Shared;
 using Rehearse.Features.Shared.MediaControls.Timeline;
 using Rehearse.Models;
 
@@ -186,5 +187,153 @@ public class TimelineSectionLayoutTests
         Assert.Equal(0, placements.Single(p => ReferenceEquals(p.Group, g1)).Row);
         Assert.Equal(1, placements.Single(p => ReferenceEquals(p.Group, g2)).Row);
         Assert.Equal(0, placements.Single(p => ReferenceEquals(p.Group, g3)).Row);
+    }
+
+    [Fact]
+    public void DraggingOverlappingSectionAcrossMultipleSectionsDoesNotFlipLanes()
+    {
+        var b1 = MakeSection("B1", 10, 20);
+        var b2 = MakeSection("B2", 22, 32);
+        var b3 = MakeSection("B3", 34, 44);
+        var purple = MakeSection("Purple", 36, 42);
+        var sections = new List<LoopSection> { b1, b2, b3, purple };
+
+        var (lanes, laneCount) = TimelineSectionLayout.AssignLanes(sections);
+        Assert.Equal(2, laneCount);
+        Assert.Equal(0, lanes[b1]);
+        Assert.Equal(0, lanes[b2]);
+        Assert.Equal(0, lanes[b3]);
+        Assert.Equal(1, lanes[purple]);
+
+        // Drag purple's start across B3.Start, gap, B2, gap, B1, and past B1.Start.
+        double[] dragStarts = [33, 28, 21, 15, 5];
+        foreach (var start in dragStarts)
+        {
+            purple.StartTime = TimeSpan.FromSeconds(start);
+            (lanes, laneCount) = TimelineSectionLayout.AssignLanes(sections, lanes, purple);
+
+            Assert.Equal(2, laneCount);
+            Assert.Equal(0, lanes[b1]);
+            Assert.Equal(0, lanes[b2]);
+            Assert.Equal(0, lanes[b3]);
+            Assert.Equal(1, lanes[purple]);
+        }
+
+        // After releasing the drag, lanes remain stable without snapping/flipping.
+        (lanes, laneCount) = TimelineSectionLayout.AssignLanes(sections, lanes, activeSection: null);
+        Assert.Equal(2, laneCount);
+        Assert.Equal(0, lanes[b1]);
+        Assert.Equal(0, lanes[b2]);
+        Assert.Equal(0, lanes[b3]);
+        Assert.Equal(1, lanes[purple]);
+    }
+
+    [Fact]
+    public void DraggingNonOverlappingSectionIntoExistingSectionKeepsStationarySectionsOnLaneZero()
+    {
+        var b1 = MakeSection("B1", 10, 20);
+        var b2 = MakeSection("B2", 22, 32);
+        var purple = MakeSection("Purple", 40, 50);
+        var sections = new List<LoopSection> { b1, b2, purple };
+
+        var (lanes, laneCount) = TimelineSectionLayout.AssignLanes(sections);
+        Assert.Equal(1, laneCount);
+
+        purple.StartTime = TimeSpan.FromSeconds(15);
+        (lanes, laneCount) = TimelineSectionLayout.AssignLanes(sections, lanes, purple);
+
+        Assert.Equal(2, laneCount);
+        Assert.Equal(0, lanes[b1]);
+        Assert.Equal(0, lanes[b2]);
+        Assert.Equal(1, lanes[purple]);
+    }
+
+    [Fact]
+    public void RemovingLastOverlapCollapsesBackToSingleLane()
+    {
+        var b1 = MakeSection("B1", 10, 20);
+        var purple = MakeSection("Purple", 15, 25);
+        var sections = new List<LoopSection> { b1, purple };
+
+        var (lanes, laneCount) = TimelineSectionLayout.AssignLanes(sections);
+        Assert.Equal(2, laneCount);
+        Assert.Equal(0, lanes[b1]);
+        Assert.Equal(1, lanes[purple]);
+
+        purple.StartTime = TimeSpan.FromSeconds(22);
+        purple.EndTime = TimeSpan.FromSeconds(30);
+        (lanes, laneCount) = TimelineSectionLayout.AssignLanes(sections, lanes, purple);
+
+        Assert.Equal(1, laneCount);
+        Assert.Equal(0, lanes[b1]);
+        Assert.Equal(0, lanes[purple]);
+    }
+
+    [Fact]
+    public void ResolveBoundaryDragSwapsStartAndEndAroundPivot()
+    {
+        // Dragging start handle past end pivot (20s) to 35s turns old end into start.
+        var (start, end, edge) = TimelineSectionLayout.ResolveBoundaryDrag(
+            candidateSeconds: 35.0,
+            pivotSeconds: 20.0,
+            currentEdge: BoundaryEdge.Start,
+            durationSeconds: 100.0,
+            minDurationSeconds: 0.5);
+
+        Assert.Equal(20.0, start, precision: 5);
+        Assert.Equal(35.0, end, precision: 5);
+        Assert.Equal(BoundaryEdge.End, edge);
+
+        // Dragging back left past pivot (20s) to 12s flips back to dragging start.
+        (start, end, edge) = TimelineSectionLayout.ResolveBoundaryDrag(
+            candidateSeconds: 12.0,
+            pivotSeconds: 20.0,
+            currentEdge: edge,
+            durationSeconds: 100.0,
+            minDurationSeconds: 0.5);
+
+        Assert.Equal(12.0, start, precision: 5);
+        Assert.Equal(20.0, end, precision: 5);
+        Assert.Equal(BoundaryEdge.Start, edge);
+    }
+
+    [Fact]
+    public void ResolveBoundaryDragClampsToMinDurationAndRespectsTrackEdges()
+    {
+        // Just past pivot enforces minimum duration on the new side.
+        var (start, end, edge) = TimelineSectionLayout.ResolveBoundaryDrag(
+            candidateSeconds: 20.1,
+            pivotSeconds: 20.0,
+            currentEdge: BoundaryEdge.Start,
+            durationSeconds: 100.0,
+            minDurationSeconds: 0.5);
+
+        Assert.Equal(20.0, start, precision: 5);
+        Assert.Equal(20.5, end, precision: 5);
+        Assert.Equal(BoundaryEdge.End, edge);
+
+        // Pivot too close to 0 cannot flip left because there is no room for MinDuration.
+        (start, end, edge) = TimelineSectionLayout.ResolveBoundaryDrag(
+            candidateSeconds: 0.0,
+            pivotSeconds: 0.2,
+            currentEdge: BoundaryEdge.End,
+            durationSeconds: 100.0,
+            minDurationSeconds: 0.5);
+
+        Assert.Equal(0.2, start, precision: 5);
+        Assert.Equal(0.7, end, precision: 5);
+        Assert.Equal(BoundaryEdge.End, edge);
+
+        // Pivot too close to Duration cannot flip right.
+        (start, end, edge) = TimelineSectionLayout.ResolveBoundaryDrag(
+            candidateSeconds: 100.0,
+            pivotSeconds: 99.8,
+            currentEdge: BoundaryEdge.Start,
+            durationSeconds: 100.0,
+            minDurationSeconds: 0.5);
+
+        Assert.Equal(99.3, start, precision: 5);
+        Assert.Equal(99.8, end, precision: 5);
+        Assert.Equal(BoundaryEdge.Start, edge);
     }
 }
