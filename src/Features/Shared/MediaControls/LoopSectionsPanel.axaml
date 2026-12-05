@@ -98,29 +98,20 @@
             <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
         </Style>
 
-        <!-- Group expand/collapse chevron -->
-        <Style Selector="Button.groupChevron">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="MinWidth" Value="0"/>
-            <Setter Property="MinHeight" Value="0"/>
+        <!-- Group expand/collapse chevron (visual indicator; the entire header bar toggles collapse) -->
+        <Style Selector="Panel.groupChevron">
             <Setter Property="Width" Value="20"/>
             <Setter Property="Height" Value="20"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.groupChevron PathIcon">
+        <Style Selector="Panel.groupChevron PathIcon">
             <Setter Property="Width" Value="10"/>
             <Setter Property="Height" Value="10"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
         </Style>
-        <Style Selector="Button.groupChevron:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1EFFFFFF"/>
-        </Style>
-        <Style Selector="Button.groupChevron:pointerover PathIcon">
+        <Style Selector="Border.group-header:pointerover Panel.groupChevron PathIcon">
             <Setter Property="Foreground" Value="White"/>
         </Style>
 
@@ -468,18 +459,15 @@
                                                 DragDrop.Drop="OnGroupHeaderDrop">
                                             <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" MinHeight="28">
                                                 <!-- Chevron -->
-                                                <Button Grid.Column="0"
-                                                        Classes="groupChevron"
-                                                        Margin="0,0,2,0"
-                                                        Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).ToggleGroupCollapsedCommand}"
-                                                        CommandParameter="{Binding}">
-                                                    <Panel>
-                                                        <PathIcon Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
-                                                                  IsVisible="{Binding IsCollapsed}"/>
-                                                        <PathIcon Data="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"
-                                                                  IsVisible="{Binding !IsCollapsed}"/>
-                                                    </Panel>
-                                                </Button>
+                                                <Panel Grid.Column="0"
+                                                       Classes="groupChevron"
+                                                       Margin="0,0,2,0"
+                                                       IsHitTestVisible="False">
+                                                    <PathIcon Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                                              IsVisible="{Binding IsCollapsed}"/>
+                                                    <PathIcon Data="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"
+                                                              IsVisible="{Binding !IsCollapsed}"/>
+                                                </Panel>
 
                                                 <!-- Tri-state check (multi-section mode) -->
                                                 <CheckBox Grid.Column="1"

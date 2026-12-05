@@ -80,6 +80,14 @@ public partial class LoopSectionsPanel : ReactiveUserControl<MediaControlsViewMo
         if (e.Source is Visual src && IsClickOnInteractiveDescendant(src, control))
             return;
 
+        if (e.ClickCount == 2)
+        {
+            e.Handled = true;
+            _draggedItem = null;
+            viewModel.BeginRenameLoopSectionCommand.Execute(section).Subscribe();
+            return;
+        }
+
         _draggedItem = section;
         _pressPoint = e.GetPosition(this);
 
