@@ -59,6 +59,8 @@ public partial class YouTubeVideoPlayerView : ReactiveUserControl<YouTubeVideoPl
             {
                 _keyboardForwarder ??= new WebViewKeyboardForwarder();
                 _keyboardForwarder.Install(h);
+                if (_cornerClipper.CompanionHwnd != IntPtr.Zero)
+                    _keyboardForwarder.SetCompanionHwnd(_cornerClipper.CompanionHwnd);
             }
         };
 
