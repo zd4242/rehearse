@@ -138,14 +138,20 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
 
         e.DragEffects = DragDropEffects.Move;
 
-        if (e.Data.Get("tab") is not SongTabViewModel sourceTab || sourceTab == targetTab)
+        if (e.Data.Get("tab") is not SongTabViewModel sourceTab)
         {
-            // Hovering over the dragged tab — keep cursor valid but show no indicator.
             ClearDropIndicators();
             return;
         }
 
         var insertBefore = e.GetPosition(control).X < control.Bounds.Width / 2;
+        if (ViewModel?.WouldReorderTab(sourceTab, targetTab, insertBefore) != true)
+        {
+            // Hovering over a no-op position — keep cursor valid but show no indicator.
+            ClearDropIndicators();
+            return;
+        }
+
         UpdateInsertIndicator(targetTab, insertBefore, sourceTab, control);
     }
 

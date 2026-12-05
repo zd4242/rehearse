@@ -887,6 +887,19 @@ public class SongDetailViewModel : ViewModelBase
         tab.EditingName = tab.Title;
     }
 
+    public bool WouldReorderTab(SongTabViewModel source, SongTabViewModel target, bool insertBefore)
+    {
+        if (source.Media == null || target.Media == null || source == target)
+            return false;
+
+        var sourceIdx = SongTabViewModels.IndexOf(source);
+        var targetIdx = SongTabViewModels.IndexOf(target);
+        if (sourceIdx < 0 || targetIdx < 0)
+            return false;
+
+        return ComputeMoveIndex(sourceIdx, targetIdx, insertBefore) != sourceIdx;
+    }
+
     public void ReorderTab(SongTabViewModel source, SongTabViewModel target, bool insertBefore)
     {
         if (source.Media == null || target.Media == null || _currentSong == null || source == target)
@@ -897,11 +910,7 @@ public class SongDetailViewModel : ViewModelBase
         if (sourceIdx < 0 || targetIdx < 0)
             return;
 
-        // Move(fromIdx, toIdx) removes the item first, so toIdx is in the post-removal array.
-        // If source precedes target, removing source shifts target down by one.
-        var toIdx = insertBefore
-            ? (sourceIdx < targetIdx ? targetIdx - 1 : targetIdx)
-            : (sourceIdx < targetIdx ? targetIdx : targetIdx + 1);
+        var toIdx = ComputeMoveIndex(sourceIdx, targetIdx, insertBefore);
 
         if (sourceIdx != toIdx)
         {
@@ -924,15 +933,22 @@ public class SongDetailViewModel : ViewModelBase
         if (mediaSourceIdx < 0 || mediaTargetIdx < 0)
             return;
 
-        var mediaToIdx = insertBefore
-            ? (mediaSourceIdx < mediaTargetIdx ? mediaTargetIdx - 1 : mediaTargetIdx)
-            : (mediaSourceIdx < mediaTargetIdx ? mediaTargetIdx : mediaTargetIdx + 1);
+        var mediaToIdx = ComputeMoveIndex(mediaSourceIdx, mediaTargetIdx, insertBefore);
 
         if (mediaSourceIdx != mediaToIdx)
         {
             _currentSong.Media.Move(mediaSourceIdx, mediaToIdx);
             _ = SaveCurrentSongAsync();
         }
+    }
+
+    // Move(fromIdx, toIdx) removes the item first, so toIdx is in the post-removal array.
+    // If source precedes target, removing source shifts target down by one.
+    private static int ComputeMoveIndex(int sourceIdx, int targetIdx, bool insertBefore)
+    {
+        return insertBefore
+            ? (sourceIdx < targetIdx ? targetIdx - 1 : targetIdx)
+            : (sourceIdx < targetIdx ? targetIdx : targetIdx + 1);
     }
 
     private void ConfirmAndCloseTab(MediaBase media)
