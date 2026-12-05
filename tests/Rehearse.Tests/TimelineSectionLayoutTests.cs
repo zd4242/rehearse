@@ -122,4 +122,69 @@ public class TimelineSectionLayoutTests
         Assert.Equal(30.0, resting.TrackTop + resting.TrackHeight / 2.0, precision: 5);
         Assert.Equal(30.0, hovered.TrackTop + hovered.TrackHeight / 2.0, precision: 5);
     }
+
+    [Fact]
+    public void MultiLaneTrackMetricsMaintainDistinctLaneHeightsAndGaps()
+    {
+        for (int lanes = 2; lanes <= TimelineSectionLayout.MaxLanes; lanes++)
+        {
+            var resting = TimelineSectionLayout.ComputeTrackMetrics(lanes, 40, hoverT: 0.0);
+            var hovered = TimelineSectionLayout.ComputeTrackMetrics(lanes, 40, hoverT: 1.0);
+
+            Assert.True(resting.LaneHeight >= 6.0);
+            Assert.True(resting.LaneGap >= 2.5);
+            Assert.True(hovered.LaneHeight > resting.LaneHeight);
+            Assert.True(hovered.LaneGap > resting.LaneGap);
+        }
+    }
+
+    [Fact]
+    public void NonOverlappingGroupBracketsShareRowZero()
+    {
+        var g1 = new LoopSectionGroup
+        {
+            Name = "Verse",
+            Sections = [MakeSection("V1", 10, 20), MakeSection("V2", 20, 30)]
+        };
+        var g2 = new LoopSectionGroup
+        {
+            Name = "Chorus",
+            Sections = [MakeSection("C1", 30, 50)]
+        };
+
+        var (placements, rowCount) = TimelineSectionLayout.AssignGroupRows([g1, g2]);
+
+        Assert.Equal(1, rowCount);
+        Assert.Equal(2, placements.Count);
+        Assert.All(placements, p => Assert.Equal(0, p.Row));
+    }
+
+    [Fact]
+    public void OverlappingGroupBracketsStackIntoSeparateRowsAndSkipEmptyGroups()
+    {
+        var g1 = new LoopSectionGroup
+        {
+            Name = "Group A",
+            Sections = [MakeSection("A1", 10, 40)]
+        };
+        var g2 = new LoopSectionGroup
+        {
+            Name = "Group B",
+            Sections = [MakeSection("B1", 25, 60)]
+        };
+        var g3 = new LoopSectionGroup
+        {
+            Name = "Group C",
+            Sections = [MakeSection("C1", 45, 70)]
+        };
+        var empty = new LoopSectionGroup { Name = "Empty" };
+
+        var (placements, rowCount) = TimelineSectionLayout.AssignGroupRows([g2, empty, g1, g3]);
+
+        Assert.Equal(2, rowCount);
+        Assert.Equal(3, placements.Count);
+        Assert.Equal(0, placements.Single(p => ReferenceEquals(p.Group, g1)).Row);
+        Assert.Equal(1, placements.Single(p => ReferenceEquals(p.Group, g2)).Row);
+        Assert.Equal(0, placements.Single(p => ReferenceEquals(p.Group, g3)).Row);
+    }
 }

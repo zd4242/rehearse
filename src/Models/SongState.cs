@@ -21,6 +21,7 @@ public class SongState
     public bool? HasExplicitDockedState { get; set; }
     public bool? IsSidebarOpen { get; set; }
     public SidebarPanel? SidebarPanel { get; set; }
+    public bool? IsTransportBarOpen { get; set; }
 
     // Per-media state keyed by MediaBase.Id
     public Dictionary<Guid, VideoMediaState>? Videos { get; set; }
@@ -59,6 +60,7 @@ public class SongState
         && HasExplicitDockedState == null
         && IsSidebarOpen == null
         && SidebarPanel == null
+        && IsTransportBarOpen == null
         && (Videos == null || Videos.Count == 0)
         && (Tablatures == null || Tablatures.Count == 0);
 
@@ -72,7 +74,8 @@ public class SongState
             DockedTablatureMediaId = DockedTablatureMediaId,
             HasExplicitDockedState = HasExplicitDockedState,
             IsSidebarOpen = IsSidebarOpen,
-            SidebarPanel = SidebarPanel
+            SidebarPanel = SidebarPanel,
+            IsTransportBarOpen = IsTransportBarOpen
         };
 
         if (Videos != null && Videos.Count > 0)

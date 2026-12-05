@@ -313,4 +313,35 @@
         <Setter Property="VerticalAlignment" Value="Stretch"/>
     </Style>
 
+    <!-- Slim bottom pull-up pill shown when the transport bar is collapsed -->
+    <Style Selector="Button.transportRevealHandle">
+        <Setter Property="Width" Value="88"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.transportRevealHandle PathIcon">
+        <Setter Property="Width" Value="12"/>
+        <Setter Property="Height" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+    </Style>
+    <Style Selector="Button.transportRevealHandle:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.transportRevealHandle:pointerover PathIcon">
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.transportRevealHandle:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+    </Style>
+
 </Styles>

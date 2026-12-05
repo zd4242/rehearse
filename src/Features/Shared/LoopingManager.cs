@@ -336,16 +336,20 @@ public class LoopingManager : ReactiveObject, IDisposable
         }
     }
 
-    // Shade a group base color across its members. Spreads HSL lightness around the
-    // base so the group reads as a coherent family while members stay distinguishable.
+    // Shade a group base color across its members. Spreads lightness within a dark-UI-safe band
+    // with a subtle hue shift so members stay vibrant and distinct while reading as one family.
     private static Color ShadeForGroupMember(Color baseColor, int idx, int count)
     {
-        if (count <= 1) return baseColor;
+        if (count <= 1)
+            return baseColor;
+
         var (h, s, l) = RgbToHsl(baseColor);
-        // Lightness range: ±0.18 around base, evenly distributed.
-        double t = (double)idx / (count - 1);
-        double targetL = Math.Clamp(l + (t - 0.5) * 0.36, 0.18, 0.82);
-        var (r, gC, b) = HslToRgb(h, s, targetL);
+        double offset = (double)idx / (count - 1) - 0.5;
+        double centerL = Math.Clamp(l, 0.50, 0.60);
+        double targetL = Math.Clamp(centerL + offset * 0.26, 0.44, 0.72);
+        double targetS = Math.Clamp(s < 0.55 ? s + 0.12 : s, 0.0, 0.95);
+        double targetH = (h + offset * (20.0 / 360.0) + 1.0) % 1.0;
+        var (r, gC, b) = HslToRgb(targetH, targetS, targetL);
         return Color.FromArgb(baseColor.A, r, gC, b);
     }
 

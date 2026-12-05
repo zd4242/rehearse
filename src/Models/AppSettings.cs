@@ -36,4 +36,5 @@ public class AppSettings
     public SidebarPanel SidebarPanel { get; set; } = SidebarPanel.Loops;
     public double SidebarWidth { get; set; } = 340;
     public double SplitPaneWidth { get; set; } = 520;
+    public bool IsTransportBarOpen { get; set; } = true;
 }

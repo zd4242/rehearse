@@ -59,10 +59,16 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public bool IsDraggingSidebar { get; private set; }
     [Reactive] public SidebarPanel ActiveSidebarPanel { get; set; }
     [Reactive] public double SidebarWidth { get; set; }
+    [Reactive] public bool IsTransportBarOpen { get; set; }
     [ObservableAsProperty] public bool IsSidebarResizerVisible { get; }
     [ObservableAsProperty] public bool IsLoopsPanelVisible { get; }
     [ObservableAsProperty] public bool IsNotesPanelVisible { get; }
     [ObservableAsProperty] public bool CanToggleLoopsPanel { get; }
+    [ObservableAsProperty] public bool CanToggleTransportBar { get; }
+    [ObservableAsProperty] public bool IsTransportBarVisible { get; }
+    [ObservableAsProperty] public bool IsTransportBarCollapsedHandleVisible { get; }
+    [ObservableAsProperty] public bool IsActiveVideoPlaying { get; }
+    [ObservableAsProperty] public bool IsTransportBarPlayingIndicatorVisible { get; }
     [ObservableAsProperty] public bool IsSelectedTabYouTube { get; }
 
     // Tablature tab shown in the split pane beside the selected tab.
@@ -76,6 +82,7 @@ public class SongDetailViewModel : ViewModelBase
     public ICommand NavigateBackCommand { get; }
     public ICommand SelectSidebarPanelCommand { get; }
     public ICommand CloseSidebarCommand { get; }
+    public ICommand ToggleTransportBarCommand { get; }
     public ICommand DockTabCommand { get; }
     public ICommand CloseSplitCommand { get; }
     public ICommand ToggleSplitCommand { get; }
@@ -149,6 +156,7 @@ public class SongDetailViewModel : ViewModelBase
         IsSidebarOpen = layout.IsSidebarOpen;
         ActiveSidebarPanel = layout.SidebarPanel;
         SidebarWidth = Math.Clamp(layout.SidebarWidth, _minSidebarWidth, _maxSidebarWidth);
+        IsTransportBarOpen = layout.IsTransportBarOpen;
 
         // Clicking the open panel's rail button collapses the sidebar; any other button opens it.
         SelectSidebarPanelCommand = ReactiveCommand.Create<SidebarPanel>(panel =>
@@ -184,6 +192,43 @@ public class SongDetailViewModel : ViewModelBase
             .DisposeWith(Disposables);
 
         CloseSidebarCommand = ReactiveCommand.Create(CloseSidebar);
+
+        var canToggleTransportBar = this.WhenAnyValue(x => x.ActiveVideoTab)
+            .Select(videoTab => videoTab != null);
+
+        canToggleTransportBar
+            .ToPropertyEx(this, x => x.CanToggleTransportBar)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.ActiveVideoTab, x => x.IsTransportBarOpen,
+                (videoTab, open) => videoTab != null && open)
+            .ToPropertyEx(this, x => x.IsTransportBarVisible)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.ActiveVideoTab, x => x.IsTransportBarOpen,
+                (videoTab, open) => videoTab != null && !open)
+            .ToPropertyEx(this, x => x.IsTransportBarCollapsedHandleVisible)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.ActiveVideoTab)
+            .Select(tab => tab?.MediaControls != null
+                ? tab.MediaControls.WhenAnyValue(m => m.IsPlaying)
+                : Observable.Return(false))
+            .Switch()
+            .ToPropertyEx(this, x => x.IsActiveVideoPlaying)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.IsTransportBarCollapsedHandleVisible, x => x.IsActiveVideoPlaying,
+                (collapsed, playing) => collapsed && playing)
+            .ToPropertyEx(this, x => x.IsTransportBarPlayingIndicatorVisible)
+            .DisposeWith(Disposables);
+
+        ToggleTransportBarCommand = ReactiveCommand.Create(() =>
+        {
+            IsTransportBarOpen = !IsTransportBarOpen;
+            _settingsService.Update(s => s.IsTransportBarOpen = IsTransportBarOpen);
+            PersistTransportBarState();
+        }, canToggleTransportBar);
 
         this.WhenAnyValue(x => x.SelectedTab)
             .Select(tab => tab?.IsYouTube == true)
@@ -357,6 +402,12 @@ public class SongDetailViewModel : ViewModelBase
                 new KeyGesture(Key.OemPipe, KeyModifiers.Control),
                 ToggleSplitCommand
             ).DisposeWith(d);
+
+            // ctrl + b -> toggle the bottom media controls bar
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.B, KeyModifiers.Control),
+                ToggleTransportBarCommand
+            ).DisposeWith(d);
         });
     }
 
@@ -441,6 +492,16 @@ public class SongDetailViewModel : ViewModelBase
         });
     }
 
+    private void PersistTransportBarState()
+    {
+        if (_currentSong == null || _isLoadingSong || !ShouldPersistLayoutState)
+            return;
+
+        var songId = _currentSong.Id;
+        var isOpen = IsTransportBarOpen;
+        _songStateService.UpdateSongState(songId, state => state.IsTransportBarOpen = isOpen);
+    }
+
     private void PersistSelectedTabState()
     {
         if (_currentSong == null || _isLoadingSong || _isReorderingTabs || !ShouldPersistLayoutState)
@@ -487,6 +548,7 @@ public class SongDetailViewModel : ViewModelBase
                 state.DockedTablatureMediaId = SecondaryTab?.Media?.Id;
                 state.IsSidebarOpen = IsSidebarOpen;
                 state.SidebarPanel = ActiveSidebarPanel;
+                state.IsTransportBarOpen = IsTransportBarOpen;
             }
 
             if (settings.RememberVideoPlaybackState)
@@ -614,6 +676,9 @@ public class SongDetailViewModel : ViewModelBase
             ActiveSidebarPanel = rememberLayout && savedState?.SidebarPanel is { } savedPanel
                 ? savedPanel
                 : settings.SidebarPanel;
+            IsTransportBarOpen = rememberLayout && savedState?.IsTransportBarOpen is { } savedTransportOpen
+                ? savedTransportOpen
+                : settings.IsTransportBarOpen;
 
             DisposeSongTabViewModels();
             SongTabViewModels.Clear();

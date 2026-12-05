@@ -59,7 +59,7 @@
                 <TextBlock Text="Tabs &amp; Layout"
                            FontWeight="SemiBold"
                            FontSize="13"/>
-                <TextBlock Text="Remember the active tab, docked split-pane tablature, and sidebar panel state for each song."
+                <TextBlock Text="Remember the active tab, docked split-pane tablature, sidebar panel, and media controls bar state for each song."
                            Opacity="0.6"
                            FontSize="12"
                            TextWrapping="Wrap"/>

@@ -43,6 +43,7 @@ public class SongStateServiceTests : IDisposable
                 s.DockedTablatureMediaId = tablatureId;
                 s.IsSidebarOpen = true;
                 s.SidebarPanel = SidebarPanel.Notes;
+                s.IsTransportBarOpen = false;
 
                 var v = s.GetOrCreateVideoState(videoId);
                 v.PositionSeconds = 82.45;
@@ -73,6 +74,7 @@ public class SongStateServiceTests : IDisposable
         Assert.Equal(tablatureId, loaded.DockedTablatureMediaId);
         Assert.True(loaded.HasExplicitDockedState);
         Assert.Equal(SidebarPanel.Notes, loaded.SidebarPanel);
+        Assert.False(loaded.IsTransportBarOpen);
 
         Assert.NotNull(loaded.Videos);
         var loadedVideo = loaded.Videos[videoId];

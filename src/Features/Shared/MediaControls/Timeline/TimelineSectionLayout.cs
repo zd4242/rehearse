@@ -13,6 +13,12 @@ public readonly record struct TimelineSectionPlacement(
     public Rect Bounds => new(X0, Top, Math.Max(0, X1 - X0), Height);
 }
 
+public readonly record struct TimelineGroupRowPlacement(
+    LoopSectionGroup Group,
+    TimeSpan StartTime,
+    TimeSpan EndTime,
+    int Row);
+
 public readonly record struct TimelineTrackMetrics(
     int LaneCount,
     double BaseTrackHeight,
@@ -28,7 +34,7 @@ public readonly record struct TimelineTrackMetrics(
 public static class TimelineSectionLayout
 {
     public const int MaxLanes = 3;
-    public const double AdjacentGapPx = 2.0;
+    public const double AdjacentGapPx = 2.5;
     public const double MinWidthForGapInsetPx = 3.0;
     private const double _touchEpsilonSeconds = 1e-4;
 
@@ -110,6 +116,80 @@ public static class TimelineSectionLayout
         return (lanes, Math.Max(1, laneEndTimes.Count));
     }
 
+    /// <summary>
+    /// Packs loop group spans into non-overlapping bracket rows so overlapping groups stack cleanly
+    /// below the track instead of drawing on top of one another.
+    /// </summary>
+    public static (List<TimelineGroupRowPlacement> Placements, int RowCount) AssignGroupRows(
+        IReadOnlyList<LoopSectionGroup> groups)
+    {
+        var spans = new List<(LoopSectionGroup Group, TimeSpan Start, TimeSpan End)>(groups.Count);
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var group = groups[i];
+            TimeSpan? minStart = null;
+            TimeSpan? maxEnd = null;
+            for (int j = 0; j < group.Sections.Count; j++)
+            {
+                var section = group.Sections[j];
+                if (!section.StartTime.HasValue || !section.EndTime.HasValue || section.EndTime.Value <= section.StartTime.Value)
+                    continue;
+
+                if (!minStart.HasValue || section.StartTime.Value < minStart.Value)
+                    minStart = section.StartTime.Value;
+
+                if (!maxEnd.HasValue || section.EndTime.Value > maxEnd.Value)
+                    maxEnd = section.EndTime.Value;
+            }
+
+            if (minStart.HasValue && maxEnd.HasValue && maxEnd.Value > minStart.Value)
+                spans.Add((group, minStart.Value, maxEnd.Value));
+        }
+
+        if (spans.Count == 0)
+            return ([], 0);
+
+        spans.Sort((a, b) =>
+        {
+            var startCmp = a.Start.CompareTo(b.Start);
+            if (startCmp != 0)
+                return startCmp;
+
+            return (b.End - b.Start).CompareTo(a.End - a.Start);
+        });
+
+        var rowEndTimes = new List<double>();
+        var placements = new List<TimelineGroupRowPlacement>(spans.Count);
+
+        for (int i = 0; i < spans.Count; i++)
+        {
+            var (group, start, end) = spans[i];
+            var startSec = start.TotalSeconds;
+            var endSec = end.TotalSeconds;
+
+            int assignedRow = -1;
+            for (int r = 0; r < rowEndTimes.Count; r++)
+            {
+                if (rowEndTimes[r] <= startSec + _touchEpsilonSeconds)
+                {
+                    assignedRow = r;
+                    rowEndTimes[r] = endSec;
+                    break;
+                }
+            }
+
+            if (assignedRow < 0)
+            {
+                assignedRow = rowEndTimes.Count;
+                rowEndTimes.Add(endSec);
+            }
+
+            placements.Add(new TimelineGroupRowPlacement(group, start, end, assignedRow));
+        }
+
+        return (placements, rowEndTimes.Count);
+    }
+
     public static TimelineTrackMetrics ComputeTrackMetrics(int laneCount, double trackCenterY, double hoverT)
     {
         laneCount = Math.Clamp(laneCount, 1, MaxLanes);
@@ -122,18 +202,18 @@ public static class TimelineSectionLayout
         switch (laneCount)
         {
             case 1:
-                laneH = Lerp(6.0, 11.0, hoverT);
+                laneH = Lerp(11.0, 15.0, hoverT);
                 laneGap = 0.0;
                 baseH = laneH;
                 break;
             case 2:
-                laneH = Lerp(4.0, 6.5, hoverT);
-                laneGap = Lerp(2.0, 2.5, hoverT);
+                laneH = Lerp(7.5, 10.0, hoverT);
+                laneGap = Lerp(3.0, 3.5, hoverT);
                 baseH = laneH * 2 + laneGap;
                 break;
             default:
-                laneH = Lerp(3.0, 5.0, hoverT);
-                laneGap = Lerp(1.5, 2.0, hoverT);
+                laneH = Lerp(6.0, 8.0, hoverT);
+                laneGap = Lerp(2.5, 3.0, hoverT);
                 baseH = laneH * 3 + laneGap * 2;
                 break;
         }
@@ -144,7 +224,7 @@ public static class TimelineSectionLayout
 
     public static double HoverPopAmount(int laneCount) => laneCount switch
     {
-        1 => 3.0,
+        1 => 2.5,
         2 => 2.0,
         _ => 1.5
     };

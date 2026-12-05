@@ -327,6 +327,26 @@
                                 ToolTip.Tip="Notes">
                             <PathIcon Data="M14,10H19.5L14,4.5V10M5,3H15L21,9V19A2,2 0 0,1 19,21H5C3.89,21 3,20.1 3,19V5C3,3.89 3.89,3 5,3M5,12V14H19V12H5M5,16V18H14V16H5Z"/>
                         </Button>
+
+                        <Button Classes="headerAction"
+                                Classes.active="{Binding IsTransportBarVisible}"
+                                IsEnabled="{Binding CanToggleTransportBar}"
+                                Command="{Binding ToggleTransportBarCommand}"
+                                ToolTip.Tip="Media Controls (Ctrl+B)"
+                                ToolTip.ShowOnDisabled="True">
+                            <Panel Width="20" Height="20">
+                                <PathIcon Data="M20,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V6A2,2 0 0,0 20,4M20,14H4V6H20V14Z"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+                                <Ellipse Width="5"
+                                         Height="5"
+                                         Fill="{DynamicResource AccentBrush}"
+                                         HorizontalAlignment="Right"
+                                         VerticalAlignment="Top"
+                                         Margin="0,1,1,0"
+                                         IsVisible="{Binding IsTransportBarPlayingIndicatorVisible}"/>
+                            </Panel>
+                        </Button>
                     </StackPanel>
 
                     <Border Classes="dividerVertical"
@@ -559,34 +579,69 @@
         </Grid>
 
         <!-- Transport Strip: one per video so each timeline keeps its own zoom/pan state -->
-        <Border Grid.Row="2"
-                Classes="workspaceCard"
-                Margin="0,8,0,0"
-                Padding="14,8"
-                BoxShadow="0 2 12 0 #26000000"
-                IsVisible="{Binding ActiveVideoTab, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <ItemsControl ItemsSource="{Binding VideoTabViewModels}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <Grid/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
+        <Panel Grid.Row="2">
+            <Border Classes="workspaceCard"
+                    Margin="0,8,0,0"
+                    Padding="14,8"
+                    BoxShadow="0 2 12 0 #26000000"
+                    IsVisible="{Binding IsTransportBarVisible}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <ItemsControl Grid.Column="0"
+                                  ItemsSource="{Binding VideoTabViewModels}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Grid/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
 
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="tabs1:SongTabViewModel">
-                        <ContentControl Content="{Binding ViewModel}"
-                                        IsVisible="{Binding IsActiveVideo}"/>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="tabs1:SongTabViewModel">
+                                <ContentControl Content="{Binding ViewModel}"
+                                                IsVisible="{Binding IsActiveVideo}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
 
-                <!-- Scoped template takes precedence over the ViewLocator, guaranteeing
-                     a player view (and its native HWND) is never built here. -->
-                <ItemsControl.DataTemplates>
-                    <DataTemplate DataType="sharedContracts:IVideoPlayerViewModel">
-                        <mediaControls:MediaTransportView DataContext="{Binding MediaControlsViewModel}"/>
-                    </DataTemplate>
-                </ItemsControl.DataTemplates>
-            </ItemsControl>
-        </Border>
+                        <!-- Scoped template takes precedence over the ViewLocator, guaranteeing
+                             a player view (and its native HWND) is never built here. -->
+                        <ItemsControl.DataTemplates>
+                            <DataTemplate DataType="sharedContracts:IVideoPlayerViewModel">
+                                <mediaControls:MediaTransportView DataContext="{Binding MediaControlsViewModel}"/>
+                            </DataTemplate>
+                        </ItemsControl.DataTemplates>
+                    </ItemsControl>
+
+                    <Button Grid.Column="1"
+                            Classes="toolbarIcon compact"
+                            VerticalAlignment="Top"
+                            Margin="6,-2,-6,0"
+                            Command="{Binding ToggleTransportBarCommand}"
+                            ToolTip.Tip="Hide Media Controls (Ctrl+B)">
+                        <PathIcon Data="M7.41,8.59L12,13.17L16.59,8.59L18,10L12,16L6,10L7.41,8.59Z"
+                                  Width="14"
+                                  Height="14"/>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Slim centered pull-up handle when the transport bar is collapsed -->
+            <Button Classes="transportRevealHandle"
+                    HorizontalAlignment="Center"
+                    Margin="0,5,0,-7"
+                    IsVisible="{Binding IsTransportBarCollapsedHandleVisible}"
+                    Command="{Binding ToggleTransportBarCommand}"
+                    ToolTip.Tip="Show Media Controls (Ctrl+B)">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="5"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <Ellipse Width="5"
+                             Height="5"
+                             Fill="{DynamicResource AccentBrush}"
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding IsTransportBarPlayingIndicatorVisible}"/>
+                    <PathIcon Data="M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z"/>
+                </StackPanel>
+            </Button>
+        </Panel>
     </Grid>
 </UserControl>
