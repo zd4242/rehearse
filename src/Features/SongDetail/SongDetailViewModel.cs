@@ -31,6 +31,7 @@ public class SongDetailViewModel : ViewModelBase
     private static readonly int _lastPracticedUpdateDelaySeconds = 5;
     private static readonly double _minSidebarWidth = 260;
     private static readonly double _maxSidebarWidth = 600;
+    private static readonly double _sidebarCollapseWidth = 140;
     private static readonly double _minSplitPaneWidth = 280;
     private static readonly double _maxSplitPaneWidth = 1200;
 
@@ -173,14 +174,7 @@ public class SongDetailViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.IsNotesPanelVisible)
             .DisposeWith(Disposables);
 
-        CloseSidebarCommand = ReactiveCommand.Create(() =>
-        {
-            if (!IsSidebarOpen)
-                return;
-            IsSidebarOpen = false;
-            _settingsService.Update(s => s.IsSidebarOpen = false);
-            PersistSidebarState();
-        });
+        CloseSidebarCommand = ReactiveCommand.Create(CloseSidebar);
 
         this.WhenAnyValue(x => x.SelectedTab)
             .Select(tab => tab?.IsYouTube == true)
@@ -518,13 +512,39 @@ public class SongDetailViewModel : ViewModelBase
 
     public void ResizeSidebar(double delta)
     {
-        SidebarWidth = Math.Clamp(SidebarWidth + delta, _minSidebarWidth, _maxSidebarWidth);
+        if (!IsSidebarOpen)
+            return;
+
+        // While clamped at _minSidebarWidth the Thumb stops moving, so delta reflects
+        // the total pointer travel past the minimum edge.
+        var desiredWidth = SidebarWidth + delta;
+        if (desiredWidth <= _sidebarCollapseWidth)
+        {
+            SidebarWidth = Math.Clamp(_settingsService.Current.SidebarWidth, _minSidebarWidth, _maxSidebarWidth);
+            CloseSidebar();
+            return;
+        }
+
+        SidebarWidth = Math.Clamp(desiredWidth, _minSidebarWidth, _maxSidebarWidth);
     }
 
     // Persisted only once a resize finishes, since every settings update writes to disk.
     public void CommitSidebarWidth()
     {
+        if (!IsSidebarOpen)
+            return;
+
         _settingsService.Update(s => s.SidebarWidth = SidebarWidth);
+    }
+
+    private void CloseSidebar()
+    {
+        if (!IsSidebarOpen)
+            return;
+
+        IsSidebarOpen = false;
+        _settingsService.Update(s => s.IsSidebarOpen = false);
+        PersistSidebarState();
     }
 
     // Skips the docked tab, since selecting it would pull it out of the split pane.
