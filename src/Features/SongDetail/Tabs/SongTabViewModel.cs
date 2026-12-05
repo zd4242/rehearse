@@ -41,7 +41,6 @@ public class SongTabViewModel : ReactiveObject, IInlineRenamable, IDisposable
     [ObservableAsProperty] public ViewModelBase? PrimaryContent { get; }
 
     public bool IsHome => Media == null;
-    public bool IsClosable => CloseCommand != null;
     public bool IsVideo => ViewModel is IVideoPlayerViewModel;
     public bool IsTablature => Media is TablatureMedia;
     public bool IsYouTube => Media is YouTubeVideoMedia;

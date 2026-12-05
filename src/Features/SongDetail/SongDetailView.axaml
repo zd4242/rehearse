@@ -124,37 +124,6 @@
             <Setter Property="Background" Value="{DynamicResource LocalVideoAccentBrush}"/>
         </Style>
 
-        <Style Selector="TabStripItem Button.tabCloseButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="3"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Opacity" Value="0"/>
-            <Setter Property="IsHitTestVisible" Value="False"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.1"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="TabStripItem:selected Button.tabCloseButton, TabStripItem:pointerover Button.tabCloseButton">
-            <Setter Property="Opacity" Value="1"/>
-            <Setter Property="IsHitTestVisible" Value="True"/>
-        </Style>
-        <Style Selector="TabStripItem Button.tabCloseButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SubtleHoverOverlayBrush}"/>
-            <Setter Property="CornerRadius" Value="4"/>
-        </Style>
-        <Style Selector="TabStripItem Button.tabCloseButton PathIcon">
-            <Setter Property="Width" Value="7"/>
-            <Setter Property="Height" Value="7"/>
-            <Setter Property="Opacity" Value="0.65"/>
-        </Style>
-        <Style Selector="TabStripItem Button.tabCloseButton:pointerover PathIcon">
-            <Setter Property="Opacity" Value="1"/>
-        </Style>
-
         <!-- Sidebar and split-pane resize handle -->
         <Style Selector="Thumb.paneResizer">
             <Setter Property="Width" Value="8"/>
@@ -263,7 +232,7 @@
                                             <!-- Keep the context menu on the non-home container so the home tab never shows one. -->
                                             <Border Background="Transparent"
                                                     MinWidth="136"
-                                                    Padding="10,0,4,0"
+                                                    Padding="10,0,10,0"
                                                     IsVisible="{Binding !IsHome}">
                                                 <Border.ContextMenu>
                                                     <ContextMenu>
@@ -290,44 +259,31 @@
                                                                   Command="{Binding CloseCommand}"/>
                                                     </ContextMenu>
                                                 </Border.ContextMenu>
-                                                <Grid ColumnDefinitions="*,Auto">
-                                                    <StackPanel Grid.Column="0"
-                                                                Orientation="Horizontal"
-                                                                Spacing="7"
-                                                                VerticalAlignment="Center"
-                                                                Margin="0,0,6,0">
-                                                        <PathIcon Classes="tabTypeIcon"/>
-                                                        <!-- Docked indicator: this tab is showing in the split pane -->
-                                                        <PathIcon Data="M3,3H21V21H3V3M5,5V19H11V5H5M13,5V19H19V5H13Z"
-                                                                  Width="11"
-                                                                  Height="11"
-                                                                  Opacity="0.7"
-                                                                  IsVisible="{Binding IsDocked}"
-                                                                  ToolTip.Tip="Showing in split view"/>
-                                                        <Grid>
-                                                            <TextBlock Text="{Binding Title}"
-                                                                       IsVisible="{Binding !IsRenaming}"
-                                                                       VerticalAlignment="Center"/>
-                                                            <TextBox Text="{Binding EditingName, Mode=TwoWay}"
-                                                                     IsVisible="{Binding IsRenaming}"
-                                                                     VerticalAlignment="Center"
-                                                                     Padding="2,1"
-                                                                     MinWidth="60"
-                                                                     behaviors:InlineRenameHelper.Enable="True"
-                                                                     behaviors:InlineRenameHelper.CommitCommand="{Binding CommitRenameCommand}"
-                                                                     behaviors:InlineRenameHelper.CancelCommand="{Binding CancelRenameCommand}"/>
-                                                        </Grid>
-                                                    </StackPanel>
-                                                    <Button Grid.Column="1"
-                                                            Classes="tabCloseButton"
-                                                            Command="{Binding CloseCommand}"
-                                                            IsVisible="{Binding IsClosable}"
-                                                            HorizontalAlignment="Right"
-                                                            VerticalAlignment="Center"
-                                                            ToolTip.Tip="Close Tab">
-                                                        <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-                                                    </Button>
-                                                </Grid>
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="7"
+                                                            VerticalAlignment="Center">
+                                                    <PathIcon Classes="tabTypeIcon"/>
+                                                    <!-- Docked indicator: this tab is showing in the split pane -->
+                                                    <PathIcon Data="M3,3H21V21H3V3M5,5V19H11V5H5M13,5V19H19V5H13Z"
+                                                              Width="11"
+                                                              Height="11"
+                                                              Opacity="0.7"
+                                                              IsVisible="{Binding IsDocked}"
+                                                              ToolTip.Tip="Showing in split view"/>
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding Title}"
+                                                                   IsVisible="{Binding !IsRenaming}"
+                                                                   VerticalAlignment="Center"/>
+                                                        <TextBox Text="{Binding EditingName, Mode=TwoWay}"
+                                                                 IsVisible="{Binding IsRenaming}"
+                                                                 VerticalAlignment="Center"
+                                                                 Padding="2,1"
+                                                                 MinWidth="60"
+                                                                 behaviors:InlineRenameHelper.Enable="True"
+                                                                 behaviors:InlineRenameHelper.CommitCommand="{Binding CommitRenameCommand}"
+                                                                 behaviors:InlineRenameHelper.CancelCommand="{Binding CancelRenameCommand}"/>
+                                                    </Grid>
+                                                </StackPanel>
                                             </Border>
                                             <Border Classes="tabSelectedPipe"
                                                     IsVisible="{Binding IsSelected}"/>
