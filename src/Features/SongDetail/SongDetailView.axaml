@@ -276,8 +276,8 @@
                                                                    VerticalAlignment="Center"/>
                                                         <TextBox Text="{Binding EditingName, Mode=TwoWay}"
                                                                  IsVisible="{Binding IsRenaming}"
-                                                                 VerticalAlignment="Center"
-                                                                 Padding="2,1"
+                                                                 FontSize="15"
+                                                                 FontWeight="Medium"
                                                                  MinWidth="60"
                                                                  behaviors:InlineRenameHelper.Enable="True"
                                                                  behaviors:InlineRenameHelper.CommitCommand="{Binding CommitRenameCommand}"

@@ -42,7 +42,10 @@ public class InlineRenameHelper
         textBox.GetValue(_subscriptionProperty)?.Dispose();
         textBox.SetValue(_subscriptionProperty, null);
 
-        if (e.NewValue is not true)
+        var isEnabled = e.NewValue is true;
+        textBox.Classes.Set("inlineRename", isEnabled);
+
+        if (!isEnabled)
             return;
 
         var d = new CompositeDisposable();

@@ -347,8 +347,6 @@
                                                     <TextBox x:CompileBindings="False"
                                                              Text="{Binding EditingName, Mode=TwoWay}"
                                                              IsVisible="{Binding IsRenaming}"
-                                                             VerticalAlignment="Center"
-                                                             Padding="2,1"
                                                              behaviors:InlineRenameHelper.Enable="True"
                                                              behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameLoopSectionCommand}"
                                                              behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameLoopSectionCommand}"/>
@@ -518,8 +516,7 @@
                                                         <TextBox x:CompileBindings="False"
                                                                  Text="{Binding EditingName, Mode=TwoWay}"
                                                                  IsVisible="{Binding IsRenaming}"
-                                                                 VerticalAlignment="Center"
-                                                                 Padding="2,1"
+                                                                 FontWeight="SemiBold"
                                                                  behaviors:InlineRenameHelper.Enable="True"
                                                                  behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameGroupCommand}"
                                                                  behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameGroupCommand}"/>

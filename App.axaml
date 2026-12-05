@@ -26,5 +26,37 @@
         <Style Selector=":is(input|InputElement)">
             <Setter Property="behaviors:FocusRestorer.RestoreFocusAfterCommand" Value="True" />
         </Style>
+
+        <!-- Inline rename TextBox (class applied automatically by InlineRenameHelper) -->
+        <Style Selector="TextBox.inlineRename">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="MinWidth" Value="40"/>
+            <Setter Property="Padding" Value="5,2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="CaretBrush" Value="White"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentSelectionBrush}"/>
+            <Setter Property="SelectionForegroundBrush" Value="White"/>
+        </Style>
+        <Style Selector="TextBox.inlineRename:pointerover">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="TextBox.inlineRename:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
+        </Style>
+        <Style Selector="TextBox.inlineRename:focus">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="TextBox.inlineRename:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource DeepBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
     </Application.Styles>
 </Application>

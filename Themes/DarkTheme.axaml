@@ -38,6 +38,7 @@
     <SolidColorBrush x:Key="AccentPressedBrush" Color="#B07430"/>
     <SolidColorBrush x:Key="AccentSubtleBrush" Color="#26C4843A"/>
     <SolidColorBrush x:Key="AccentMutedBrush" Color="#44C4843A"/>
+    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#80C4843A"/>
 
     <!-- Media type accents (shared between Home tab cards and song tab strip) -->
     <SolidColorBrush x:Key="TablatureAccentBrush" Color="#D49248"/>
