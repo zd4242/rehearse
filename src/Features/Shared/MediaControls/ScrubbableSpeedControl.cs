@@ -1,5 +1,4 @@
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.Media;
 using System.Globalization;
 
@@ -33,15 +32,8 @@ public sealed class ScrubbableSpeedControl : Control
     public event EventHandler<double>? RateChanged;
 
     private const double _dragStartThresholdPx = 3.0;
-    private const double _barHeight = 2.0;
 
-    private static readonly IBrush _hoverBg = new SolidColorBrush(Color.FromArgb(32, 255, 255, 255));
-    private static readonly IBrush _activeBg = new SolidColorBrush(Color.FromArgb(60, 196, 132, 58));
-    private static readonly IBrush _barTrackBrush = new SolidColorBrush(Color.FromArgb(28, 255, 255, 255));
-    private static readonly IBrush _barFillBrush = new SolidColorBrush(Color.FromArgb(140, 196, 132, 58));
-    private static readonly IBrush _barFillActiveBrush = new SolidColorBrush(Color.FromArgb(220, 214, 152, 76));
     private static readonly IBrush _defaultTickBrush = new SolidColorBrush(Color.FromArgb(90, 240, 236, 232));
-    private static readonly IBrush _textBrush = new SolidColorBrush(Color.FromRgb(0xF0, 0xEC, 0xE8));
 
     private bool _isPointerDown;
     private bool _isDragging;
@@ -84,42 +76,24 @@ public sealed class ScrubbableSpeedControl : Control
 
         // Subtle background feedback on hover or active drag (hit-test surface is always filled)
         var bg = _isDragging
-            ? _activeBg
+            ? CapsuleBarRenderer.ActiveBg
             : IsPointerOver
-                ? _hoverBg
+                ? CapsuleBarRenderer.HoverBg
                 : Brushes.Transparent;
         context.FillRectangle(bg, bounds);
 
         // Subtle bottom progress track showing current rate across [MinPlaybackRate, MaxPlaybackRate]
-        var barY = bounds.Height - _barHeight;
-        var trackRect = new Rect(0, barY, bounds.Width, _barHeight);
-        context.FillRectangle(_barTrackBrush, trackRect);
-
         var fillRatio = SpeedScrubMath.NormalizeRate(_displayedRate);
-        if (fillRatio > 0)
-        {
-            var fillRect = new Rect(0, barY, bounds.Width * fillRatio, _barHeight);
-            context.FillRectangle(_isDragging || IsPointerOver ? _barFillActiveBrush : _barFillBrush, fillRect);
-        }
+        CapsuleBarRenderer.DrawBottomBar(context, bounds, fillRatio, _isDragging || IsPointerOver);
 
         // Reference tick at 1.00x
+        var barY = bounds.Height - CapsuleBarRenderer.BarHeight;
         var defaultX = bounds.Width * SpeedScrubMath.NormalizeRate(SpeedScrubMath.DefaultRate);
-        context.FillRectangle(_defaultTickBrush, new Rect(defaultX - 0.5, barY - 1, 1, _barHeight + 1));
+        context.FillRectangle(_defaultTickBrush, new Rect(defaultX - 0.5, barY - 1, 1, CapsuleBarRenderer.BarHeight + 1));
 
         // Centered speed readout
         var label = string.Format(CultureInfo.CurrentCulture, "{0:N2}x", _displayedRate);
-        var formatted = new FormattedText(
-            label,
-            CultureInfo.CurrentCulture,
-            FlowDirection.LeftToRight,
-            new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold),
-            12,
-            _textBrush);
-
-        var textOrigin = new Point(
-            (bounds.Width - formatted.Width) / 2.0,
-            (bounds.Height - formatted.Height) / 2.0 - 0.5);
-        context.DrawText(formatted, textOrigin);
+        CapsuleBarRenderer.DrawCenteredReadout(context, bounds, label);
     }
 
     protected override void OnPointerEntered(PointerEventArgs e)

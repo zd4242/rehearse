@@ -135,7 +135,7 @@
                 </Grid>
 
                 <!-- Volume row -->
-                <Grid ColumnDefinitions="Auto,*,Auto"
+                <Grid ColumnDefinitions="Auto,*"
                       Background="Transparent"
                       PointerWheelChanged="OnVolumeWheelChanged"
                       ToolTip.Tip="Volume (Up / Down, or scroll)">
@@ -144,39 +144,24 @@
                             Command="{Binding ToggleMuteCommand}"
                             ToolTip.Tip="Mute (M)">
                         <Panel>
-                            <PathIcon Data="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z"
+                            <PathIcon Data="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3M10,8.83V15.17L7.83,13H5V11H7.83L10,8.83Z"
+                                      Width="15"
+                                      Height="15"
                                       IsVisible="{Binding !IsMuted}"/>
-                            <PathIcon Data="M12,4L7,9H3V15H7L12,20V4M23,10L21.6,8.6L19,11.2L16.4,8.6L15,10L17.6,12.6L15,15.2L16.4,16.6L19,14L21.6,16.6L23,15.2L20.4,12.6L23,10Z"
+                            <PathIcon Data="M3,9V15H7L12,20V4L7,9H3M10,8.83V15.17L7.83,13H5V11H7.83L10,8.83Z M23,10L21.6,8.6L19,11.2L16.4,8.6L15,10L17.6,12.6L15,15.2L16.4,16.6L19,14L21.6,16.6L23,15.2L20.4,12.6L23,10Z"
+                                      Width="15"
+                                      Height="15"
                                       Foreground="{DynamicResource SubtleForeground}"
                                       IsVisible="{Binding IsMuted}"/>
                         </Panel>
                     </Button>
 
-                    <Slider Grid.Column="1"
-                            Orientation="Horizontal"
-                            Margin="6,0"
-                            VerticalAlignment="Center"
-                            Minimum="0"
-                            Maximum="100"
-                            Value="{Binding SliderPosition}"
-                            IsSnapToTickEnabled="False"
-                            TickFrequency="1">
-                        <Slider.Resources>
-                            <x:Double x:Key="SliderHorizontalThumbWidth">12</x:Double>
-                            <x:Double x:Key="SliderHorizontalThumbHeight">12</x:Double>
-                            <CornerRadius x:Key="SliderThumbCornerRadius">6</CornerRadius>
-                            <x:Double x:Key="SliderTrackThemeHeight">4</x:Double>
-                        </Slider.Resources>
-                    </Slider>
-
-                    <TextBlock Grid.Column="2"
-                               Text="{Binding Volume, StringFormat='{}{0:0}%'}"
-                               Foreground="{DynamicResource MutedForeground}"
-                               FontSize="11"
-                               FontWeight="Medium"
-                               MinWidth="32"
-                               TextAlignment="Right"
-                               VerticalAlignment="Center"/>
+                    <Border Grid.Column="1"
+                            Classes="stepperCapsule"
+                            Margin="6,0,0,0">
+                        <controls:VolumeSliderControl SliderPosition="{Binding SliderPosition}"
+                                                      Volume="{Binding Volume}"/>
+                    </Border>
                 </Grid>
             </StackPanel>
         </StackPanel>
