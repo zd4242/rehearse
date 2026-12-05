@@ -21,17 +21,34 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
         InitializeComponent();
 
         AddHandler(PointerPressedEvent, OnContentPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        this.FindControl<Thumb>("SidebarResizer")?
+            .AddHandler(PointerMovedEvent, OnSidebarResizerPointerMoved, handledEventsToo: true);
     }
 
-    // The handle sits on the sidebar's left edge, so dragging left widens it.
-    private void OnSidebarResizerDragDelta(object? sender, VectorEventArgs e)
+    private void OnSidebarResizerDragStarted(object? sender, VectorEventArgs e)
     {
-        ViewModel?.ResizeSidebar(-e.Vector.X);
+        ViewModel?.BeginSidebarResize();
+    }
+
+    // Track pointer position relative to the stationary MainContentGrid so collapsing and
+    // reopening the sidebar mid-drag never feeds back through the moving Thumb's local coords.
+    private void OnSidebarResizerPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (ViewModel is not { IsDraggingSidebar: true } viewModel)
+            return;
+
+        var contentGrid = this.FindControl<Grid>("MainContentGrid");
+        if (contentGrid == null)
+            return;
+
+        var resizerHalfWidth = sender is Control resizer ? resizer.Bounds.Width / 2 : 0;
+        var desiredWidth = contentGrid.Bounds.Width - e.GetPosition(contentGrid).X - resizerHalfWidth;
+        viewModel.UpdateSidebarDragWidth(desiredWidth);
     }
 
     private void OnSidebarResizerDragCompleted(object? sender, VectorEventArgs e)
     {
-        ViewModel?.CommitSidebarWidth();
+        ViewModel?.EndSidebarResize();
     }
 
     private void OnSplitPaneResizerDragDelta(object? sender, VectorEventArgs e)

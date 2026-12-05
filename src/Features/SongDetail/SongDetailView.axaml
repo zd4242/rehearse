@@ -392,7 +392,7 @@
         </Border>
 
         <!-- Main Content Grid -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,8,0,0">
+        <Grid x:Name="MainContentGrid" Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,8,0,0">
 
             <!-- Tab Content — uses the mirror collection that never receives Move events.
                  PrimaryContent only differs from ViewModel for a docked tablature tab, so video
@@ -462,15 +462,17 @@
             <!-- Sidebar. A docked column rather than an overlay: nothing Avalonia draws can
                  appear above the native video surface, so the video must resize around it. -->
             <Grid Grid.Column="2"
-                  ColumnDefinitions="Auto,*"
-                  Width="{Binding SidebarWidth}"
-                  IsVisible="{Binding IsSidebarOpen}">
-                <Thumb Grid.Column="0"
+                  ColumnDefinitions="Auto,Auto">
+                <Thumb x:Name="SidebarResizer"
+                       Grid.Column="0"
                        Classes="paneResizer"
-                       DragDelta="OnSidebarResizerDragDelta"
+                       IsVisible="{Binding IsSidebarResizerVisible}"
+                       DragStarted="OnSidebarResizerDragStarted"
                        DragCompleted="OnSidebarResizerDragCompleted"/>
 
                 <Border Grid.Column="1"
+                        Width="{Binding SidebarWidth}"
+                        IsVisible="{Binding IsSidebarOpen}"
                         Classes="workspaceCard"
                         ClipToBounds="True">
                     <Grid RowDefinitions="Auto,*">

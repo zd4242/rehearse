@@ -32,6 +32,7 @@ public class SongDetailViewModel : ViewModelBase
     private static readonly double _minSidebarWidth = 260;
     private static readonly double _maxSidebarWidth = 600;
     private static readonly double _sidebarCollapseWidth = 140;
+    private static readonly double _sidebarReopenWidth = 165;
     private static readonly double _minSplitPaneWidth = 280;
     private static readonly double _maxSplitPaneWidth = 1200;
 
@@ -55,8 +56,10 @@ public class SongDetailViewModel : ViewModelBase
     public ObservableCollection<SongTabViewModel> VideoTabViewModels { get; } = [];
 
     [Reactive] public bool IsSidebarOpen { get; set; }
+    [Reactive] public bool IsDraggingSidebar { get; private set; }
     [Reactive] public SidebarPanel ActiveSidebarPanel { get; set; }
     [Reactive] public double SidebarWidth { get; set; }
+    [ObservableAsProperty] public bool IsSidebarResizerVisible { get; }
     [ObservableAsProperty] public bool IsLoopsPanelVisible { get; }
     [ObservableAsProperty] public bool IsNotesPanelVisible { get; }
     [ObservableAsProperty] public bool CanToggleLoopsPanel { get; }
@@ -98,6 +101,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly Func<IObserver<MediaBase>, HomeTabViewModel> _homeTabVmFactory;
     private Song? _currentSong;
     private SongTabViewModel? _lastDockedTab;
+    private double _sidebarWidthBeforeDrag;
     private bool _isReorderingTabs;
     private bool _isLoadingSong;
 
@@ -158,6 +162,11 @@ public class SongDetailViewModel : ViewModelBase
             });
             PersistSidebarState();
         });
+
+        this.WhenAnyValue(x => x.IsSidebarOpen, x => x.IsDraggingSidebar,
+                (open, dragging) => open || dragging)
+            .ToPropertyEx(this, x => x.IsSidebarResizerVisible)
+            .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.IsSidebarOpen, x => x.ActiveSidebarPanel,
                 (open, panel) => open && panel == SidebarPanel.Loops)
@@ -510,31 +519,51 @@ public class SongDetailViewModel : ViewModelBase
         _settingsService.Update(s => s.SplitPaneWidth = SplitPaneWidth);
     }
 
-    public void ResizeSidebar(double delta)
+    public void BeginSidebarResize()
     {
-        if (!IsSidebarOpen)
+        _sidebarWidthBeforeDrag = SidebarWidth;
+        IsDraggingSidebar = true;
+    }
+
+    public void UpdateSidebarDragWidth(double desiredWidth)
+    {
+        if (!IsDraggingSidebar)
             return;
 
-        // While clamped at _minSidebarWidth the Thumb stops moving, so delta reflects
-        // the total pointer travel past the minimum edge.
-        var desiredWidth = SidebarWidth + delta;
-        if (desiredWidth <= _sidebarCollapseWidth)
+        if (IsSidebarOpen)
         {
-            SidebarWidth = Math.Clamp(_settingsService.Current.SidebarWidth, _minSidebarWidth, _maxSidebarWidth);
-            CloseSidebar();
-            return;
-        }
+            if (desiredWidth <= _sidebarCollapseWidth)
+            {
+                IsSidebarOpen = false;
+                return;
+            }
 
-        SidebarWidth = Math.Clamp(desiredWidth, _minSidebarWidth, _maxSidebarWidth);
+            SidebarWidth = Math.Clamp(desiredWidth, _minSidebarWidth, _maxSidebarWidth);
+        }
+        else if (desiredWidth >= _sidebarReopenWidth)
+        {
+            SidebarWidth = Math.Clamp(desiredWidth, _minSidebarWidth, _maxSidebarWidth);
+            IsSidebarOpen = true;
+        }
     }
 
     // Persisted only once a resize finishes, since every settings update writes to disk.
-    public void CommitSidebarWidth()
+    public void EndSidebarResize()
     {
-        if (!IsSidebarOpen)
+        if (!IsDraggingSidebar)
             return;
 
-        _settingsService.Update(s => s.SidebarWidth = SidebarWidth);
+        IsDraggingSidebar = false;
+
+        if (IsSidebarOpen)
+        {
+            _settingsService.Update(s => s.SidebarWidth = SidebarWidth);
+            return;
+        }
+
+        SidebarWidth = Math.Clamp(_sidebarWidthBeforeDrag, _minSidebarWidth, _maxSidebarWidth);
+        _settingsService.Update(s => s.IsSidebarOpen = false);
+        PersistSidebarState();
     }
 
     private void CloseSidebar()
