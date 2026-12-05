@@ -33,6 +33,8 @@ public class SongDetailViewModel : ViewModelBase
     private static readonly double _maxSidebarWidth = 600;
     private static readonly double _sidebarCollapseWidth = 140;
     private static readonly double _sidebarReopenWidth = 165;
+    private static readonly double _transportBarCollapseRatio = 0.5;
+    private static readonly double _transportBarReopenRatio = 0.65;
     private static readonly double _minSplitPaneWidth = 280;
     private static readonly double _maxSplitPaneWidth = 1200;
 
@@ -60,7 +62,9 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public SidebarPanel ActiveSidebarPanel { get; set; }
     [Reactive] public double SidebarWidth { get; set; }
     [Reactive] public bool IsTransportBarOpen { get; set; }
+    [Reactive] public bool IsDraggingTransportBar { get; private set; }
     [ObservableAsProperty] public bool IsSidebarResizerVisible { get; }
+    [ObservableAsProperty] public bool IsTransportResizerVisible { get; }
     [ObservableAsProperty] public bool IsLoopsPanelVisible { get; }
     [ObservableAsProperty] public bool IsNotesPanelVisible { get; }
     [ObservableAsProperty] public bool CanToggleLoopsPanel { get; }
@@ -109,6 +113,8 @@ public class SongDetailViewModel : ViewModelBase
     private Song? _currentSong;
     private SongTabViewModel? _lastDockedTab;
     private double _sidebarWidthBeforeDrag;
+    private double _transportBarHeightBeforeDrag;
+    private bool _transportBarOpenBeforeDrag;
     private bool _isReorderingTabs;
     private bool _isLoadingSong;
 
@@ -205,8 +211,13 @@ public class SongDetailViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.IsTransportBarVisible)
             .DisposeWith(Disposables);
 
-        this.WhenAnyValue(x => x.ActiveVideoTab, x => x.IsTransportBarOpen,
-                (videoTab, open) => videoTab != null && !open)
+        this.WhenAnyValue(x => x.ActiveVideoTab, x => x.IsTransportBarOpen, x => x.IsDraggingTransportBar,
+                (videoTab, open, dragging) => videoTab != null && (open || dragging))
+            .ToPropertyEx(this, x => x.IsTransportResizerVisible)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.ActiveVideoTab, x => x.IsTransportBarOpen, x => x.IsDraggingTransportBar,
+                (videoTab, open, dragging) => videoTab != null && !open && !dragging)
             .ToPropertyEx(this, x => x.IsTransportBarCollapsedHandleVisible)
             .DisposeWith(Disposables);
 
@@ -636,6 +647,46 @@ public class SongDetailViewModel : ViewModelBase
         IsSidebarOpen = false;
         _settingsService.Update(s => s.IsSidebarOpen = false);
         PersistSidebarState();
+    }
+
+    public void BeginTransportBarDrag(double currentHeight)
+    {
+        if (ActiveVideoTab == null)
+            return;
+
+        _transportBarHeightBeforeDrag = Math.Max(currentHeight, 60);
+        _transportBarOpenBeforeDrag = IsTransportBarOpen;
+        IsDraggingTransportBar = true;
+    }
+
+    public void UpdateTransportBarDragHeight(double desiredHeight)
+    {
+        if (!IsDraggingTransportBar)
+            return;
+
+        if (IsTransportBarOpen)
+        {
+            if (desiredHeight <= _transportBarHeightBeforeDrag * _transportBarCollapseRatio)
+                IsTransportBarOpen = false;
+        }
+        else if (desiredHeight >= _transportBarHeightBeforeDrag * _transportBarReopenRatio)
+        {
+            IsTransportBarOpen = true;
+        }
+    }
+
+    public void EndTransportBarDrag()
+    {
+        if (!IsDraggingTransportBar)
+            return;
+
+        IsDraggingTransportBar = false;
+
+        if (IsTransportBarOpen == _transportBarOpenBeforeDrag)
+            return;
+
+        _settingsService.Update(s => s.IsTransportBarOpen = IsTransportBarOpen);
+        PersistTransportBarState();
     }
 
     // Skips the docked tab, since selecting it would pull it out of the split pane.

@@ -144,13 +144,33 @@
             <Setter Property="Background" Value="{DynamicResource BorderHoverBrush}"/>
         </Style>
 
+        <!-- Transport bar horizontal drag-to-collapse handle -->
+        <Style Selector="Thumb.paneResizerHorizontal">
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="SizeNorthSouth"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <Border Height="2"
+                                CornerRadius="1"
+                                VerticalAlignment="Center"
+                                Background="{TemplateBinding Background}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Thumb.paneResizerHorizontal:pointerover">
+            <Setter Property="Background" Value="{DynamicResource BorderHoverBrush}"/>
+        </Style>
+
         <!-- Split pane: the accent border marks it as the target of pane-specific hotkeys -->
         <Style Selector="Border.splitPane.active">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid Margin="12,4,12,12" RowDefinitions="Auto,*,Auto">
+    <Grid x:Name="RootLayoutGrid" Margin="12,4,12,12" RowDefinitions="Auto,*,Auto">
         <!-- Header Section -->
         <Border Grid.Row="0"
                 BorderBrush="{DynamicResource BorderBrush}"
@@ -579,12 +599,20 @@
         </Grid>
 
         <!-- Transport Strip: one per video so each timeline keeps its own zoom/pan state -->
-        <Panel Grid.Row="2">
-            <Border Classes="workspaceCard"
-                    Margin="0,8,0,0"
-                    Padding="14,8"
-                    BoxShadow="0 2 12 0 #26000000"
-                    IsVisible="{Binding IsTransportBarVisible}">
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto">
+            <Thumb x:Name="TransportResizer"
+                   Grid.Row="0"
+                   Classes="paneResizerHorizontal"
+                   IsVisible="{Binding IsTransportResizerVisible}"
+                   DragStarted="OnTransportResizerDragStarted"
+                   DragCompleted="OnTransportResizerDragCompleted"/>
+
+            <Panel Grid.Row="1">
+                <Border x:Name="TransportBarBorder"
+                        Classes="workspaceCard"
+                        Padding="14,8"
+                        BoxShadow="0 2 12 0 #26000000"
+                        IsVisible="{Binding IsTransportBarVisible}">
                 <Grid ColumnDefinitions="*,Auto">
                     <ItemsControl Grid.Column="0"
                                   ItemsSource="{Binding VideoTabViewModels}">
@@ -642,6 +670,7 @@
                     <PathIcon Data="M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z"/>
                 </StackPanel>
             </Button>
-        </Panel>
+            </Panel>
+        </Grid>
     </Grid>
 </UserControl>

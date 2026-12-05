@@ -23,6 +23,8 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
         AddHandler(PointerPressedEvent, OnContentPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         this.FindControl<Thumb>("SidebarResizer")?
             .AddHandler(PointerMovedEvent, OnSidebarResizerPointerMoved, handledEventsToo: true);
+        this.FindControl<Thumb>("TransportResizer")?
+            .AddHandler(PointerMovedEvent, OnTransportResizerPointerMoved, handledEventsToo: true);
     }
 
     private void OnSidebarResizerDragStarted(object? sender, VectorEventArgs e)
@@ -49,6 +51,33 @@ public partial class SongDetailView : ReactiveUserControl<SongDetailViewModel>
     private void OnSidebarResizerDragCompleted(object? sender, VectorEventArgs e)
     {
         ViewModel?.EndSidebarResize();
+    }
+
+    private void OnTransportResizerDragStarted(object? sender, VectorEventArgs e)
+    {
+        var transportBar = this.FindControl<Border>("TransportBarBorder");
+        ViewModel?.BeginTransportBarDrag(transportBar?.Bounds.Height ?? 0);
+    }
+
+    // Track pointer position relative to the stationary RootLayoutGrid so collapsing and
+    // reopening the transport bar mid-drag never feeds back through the moving Thumb's local coords.
+    private void OnTransportResizerPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (ViewModel is not { IsDraggingTransportBar: true } viewModel)
+            return;
+
+        var rootGrid = this.FindControl<Grid>("RootLayoutGrid");
+        if (rootGrid == null)
+            return;
+
+        var resizerHalfHeight = sender is Control resizer ? resizer.Bounds.Height / 2 : 0;
+        var desiredHeight = rootGrid.Bounds.Height - e.GetPosition(rootGrid).Y - resizerHalfHeight;
+        viewModel.UpdateTransportBarDragHeight(desiredHeight);
+    }
+
+    private void OnTransportResizerDragCompleted(object? sender, VectorEventArgs e)
+    {
+        ViewModel?.EndTransportBarDrag();
     }
 
     private void OnSplitPaneResizerDragDelta(object? sender, VectorEventArgs e)
