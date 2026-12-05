@@ -174,4 +174,34 @@ public class SongStateServiceTests : IDisposable
 
         Assert.Null(service.GetSongState(songId));
     }
+
+    [Fact]
+    public void FlushSynchronouslyDoesNotDeadlockOnBlockingSynchronizationContext()
+    {
+        var songId = Guid.NewGuid();
+        using var service = new JsonSongStateService(new FakeLoggingService(), _tempDir);
+        service.UpdateSongState(songId, s => s.IsSidebarOpen = true);
+
+        // Simulates a UI thread SynchronizationContext that cannot pump while blocked.
+        var previousContext = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new NonPumpingSyncContext());
+        try
+        {
+            service.FlushSynchronously();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        Assert.True(File.Exists(Path.Combine(_tempDir, "song-state.json")));
+    }
+
+    private sealed class NonPumpingSyncContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            // Intentionally drops continuations to simulate a blocked UI thread.
+        }
+    }
 }

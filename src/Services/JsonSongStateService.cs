@@ -313,7 +313,7 @@ public class JsonSongStateService : ISongStateService, IDisposable
         _fileWriteLock.Wait();
         try
         {
-            AtomicFile.WriteAsync(_filePath, stream => stream.WriteAsync(json).AsTask()).GetAwaiter().GetResult();
+            AtomicFile.Write(_filePath, stream => stream.Write(json));
         }
         catch (Exception ex)
         {

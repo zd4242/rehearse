@@ -10,15 +10,36 @@ public static class AtomicFile
 {
     private const string _tempExtension = ".tmp";
 
+    public static void Write(string path, Action<Stream> write)
+    {
+        var tempPath = path + _tempExtension;
+
+        try
+        {
+            using (var stream = File.Create(tempPath))
+            {
+                write(stream);
+            }
+
+            File.Move(tempPath, path, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(tempPath);
+            throw;
+        }
+    }
+
     public static async Task WriteAsync(string path, Func<Stream, Task> write)
     {
         var tempPath = path + _tempExtension;
 
         try
         {
-            await using (var stream = File.Create(tempPath))
+            var stream = File.Create(tempPath);
+            await using (stream.ConfigureAwait(false))
             {
-                await write(stream);
+                await write(stream).ConfigureAwait(false);
             }
 
             File.Move(tempPath, path, overwrite: true);
