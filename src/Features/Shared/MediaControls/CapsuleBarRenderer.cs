@@ -20,13 +20,13 @@ internal static class CapsuleBarRenderer
 
     public static void DrawBottomBar(DrawingContext context, Rect bounds, double fillRatio, bool isActive)
     {
-        var barY = bounds.Height - BarHeight;
-        context.FillRectangle(BarTrackBrush, new Rect(0, barY, bounds.Width, BarHeight));
+        var barY = bounds.Bottom - BarHeight;
+        context.FillRectangle(BarTrackBrush, new Rect(bounds.X, barY, bounds.Width, BarHeight));
 
         var clamped = Math.Clamp(fillRatio, 0.0, 1.0);
         if (clamped > 0)
         {
-            var fillRect = new Rect(0, barY, bounds.Width * clamped, BarHeight);
+            var fillRect = new Rect(bounds.X, barY, bounds.Width * clamped, BarHeight);
             context.FillRectangle(isActive ? BarFillActiveBrush : BarFillBrush, fillRect);
         }
     }
