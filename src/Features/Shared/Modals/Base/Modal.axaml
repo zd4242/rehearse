@@ -50,28 +50,29 @@
         </Style>
     </UserControl.Styles>
 
-    <Panel>
-        <!-- Semi-transparent overlay -->
-        <Border Name="OverlayPanel"
-                Classes="overlay"
-                Classes.visible="{Binding IsVisible}"
-                CornerRadius="{Binding OverlayCornerRadius}"
-                Background="Black" />
+    <LayoutTransformControl>
+        <LayoutTransformControl.LayoutTransform>
+            <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}"/>
+        </LayoutTransformControl.LayoutTransform>
 
-        <!-- Dialog Content -->
-        <LayoutTransformControl HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Margin="24">
-            <LayoutTransformControl.LayoutTransform>
-                <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}"/>
-            </LayoutTransformControl.LayoutTransform>
+        <Panel>
+            <!-- Semi-transparent overlay -->
+            <Border Name="OverlayPanel"
+                    Classes="overlay"
+                    Classes.visible="{Binding IsVisible}"
+                    CornerRadius="{Binding OverlayCornerRadius}"
+                    Background="Black" />
 
+            <!-- Dialog Content -->
             <Border Name="ModalBorder"
                     Classes="modal"
                     Classes.visible="{Binding IsVisible}"
                     Background="{DynamicResource ModalBackground}"
                     CornerRadius="4"
                     BoxShadow="0 4 8 0 #40000000"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Margin="24"
                     MinWidth="400"
                     MaxWidth="1240"
                     MaxHeight="840">
@@ -85,15 +86,10 @@
                     <ContentControl Content="{Binding Content}"/>
                 </ScrollViewer>
             </Border>
-        </LayoutTransformControl>
 
-        <LayoutTransformControl HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom"
-                                IsVisible="{Binding IsResizeGripVisible}">
-            <LayoutTransformControl.LayoutTransform>
-                <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}"/>
-            </LayoutTransformControl.LayoutTransform>
-            <controls:ResizeGrip/>
-        </LayoutTransformControl>
-    </Panel>
+            <controls:ResizeGrip HorizontalAlignment="Right"
+                                 VerticalAlignment="Bottom"
+                                 IsVisible="{Binding IsResizeGripVisible}"/>
+        </Panel>
+    </LayoutTransformControl>
 </UserControl>
