@@ -12,13 +12,13 @@ using Rehearse.Services.Contracts;
 namespace Rehearse.Services;
 
 /// <summary>
-/// Extracts and disk-caches normalized audio amplitude waveforms for local videos via FFmpeg so
-/// the timeline can render beat/transient shapes behind loop sections without touching LibVLC.
+/// Extracts and disk-caches normalized Peak + RMS audio waveforms for local videos via FFmpeg so
+/// the timeline can render high-resolution beat/transient shapes without touching LibVLC.
 /// </summary>
 public sealed class LocalVideoWaveformProvider : IVideoWaveformService
 {
     private const int _sampleRateHz = 4000;
-    private const int _bucketCount = AudioWaveform.DefaultBucketCount;
+    private const int _cacheFormatVersion = 2;
 
     private readonly ILoggingService _loggingService;
     private readonly string _cacheDirectory;
@@ -26,6 +26,7 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
     private bool _ffmpegUnavailableLogged;
 
     private sealed record WaveformCacheMetadata(
+        int FormatVersion,
         long SourceFileLength,
         long SourceLastWriteUtcTicks,
         double DurationSeconds,
@@ -104,6 +105,7 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
             var json = File.ReadAllText(metaPath);
             var meta = JsonSerializer.Deserialize<WaveformCacheMetadata>(json);
             if (meta == null
+                || meta.FormatVersion != _cacheFormatVersion
                 || meta.SourceFileLength != sourceInfo.Length
                 || meta.SourceLastWriteUtcTicks != sourceInfo.LastWriteTimeUtc.Ticks
                 || meta.BucketCount <= 0
@@ -113,12 +115,14 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
             }
 
             var bytes = File.ReadAllBytes(dataPath);
-            if (bytes.Length != meta.BucketCount * sizeof(float))
+            if (bytes.Length != meta.BucketCount * 2)
                 return null;
 
-            var peaks = new float[meta.BucketCount];
-            Buffer.BlockCopy(bytes, 0, peaks, 0, bytes.Length);
-            return new AudioWaveform(peaks, duration > TimeSpan.Zero ? duration : TimeSpan.FromSeconds(meta.DurationSeconds));
+            var peaks = new byte[meta.BucketCount];
+            var rms = new byte[meta.BucketCount];
+            Buffer.BlockCopy(bytes, 0, peaks, 0, meta.BucketCount);
+            Buffer.BlockCopy(bytes, meta.BucketCount, rms, 0, meta.BucketCount);
+            return new AudioWaveform(peaks, rms, duration > TimeSpan.Zero ? duration : TimeSpan.FromSeconds(meta.DurationSeconds));
         }
         catch
         {
@@ -135,24 +139,26 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
         string metaPath,
         CancellationToken cancellationToken)
     {
-        var rawPeaks = await RunFfmpegExtractAsync(videoPath, duration, cancellationToken).ConfigureAwait(false);
-        if (rawPeaks == null)
+        var extracted = await RunFfmpegExtractAsync(videoPath, duration, cancellationToken).ConfigureAwait(false);
+        if (extracted == null)
             return null;
 
-        var normalized = AudioWaveform.NormalizePeaks(rawPeaks);
+        var (peaks, rms) = AudioWaveform.NormalizeQuantized(extracted.Value.RawPeaks, extracted.Value.RawRms);
         var tempDataPath = Path.Combine(_cacheDirectory, $"{videoId}.{Guid.NewGuid():N}.tmp.wf");
         try
         {
-            var bytes = new byte[normalized.Length * sizeof(float)];
-            Buffer.BlockCopy(normalized, 0, bytes, 0, bytes.Length);
+            var bytes = new byte[peaks.Length * 2];
+            Buffer.BlockCopy(peaks, 0, bytes, 0, peaks.Length);
+            Buffer.BlockCopy(rms, 0, bytes, peaks.Length, rms.Length);
             await File.WriteAllBytesAsync(tempDataPath, bytes, cancellationToken).ConfigureAwait(false);
             File.Move(tempDataPath, dataPath, overwrite: true);
 
             var meta = new WaveformCacheMetadata(
+                _cacheFormatVersion,
                 sourceInfo.Length,
                 sourceInfo.LastWriteTimeUtc.Ticks,
                 duration.TotalSeconds,
-                normalized.Length);
+                peaks.Length);
 
             await AtomicFile.WriteAsync(metaPath, async stream =>
             {
@@ -160,7 +166,7 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
                     .ConfigureAwait(false);
             }).ConfigureAwait(false);
 
-            return new AudioWaveform(normalized, duration);
+            return new AudioWaveform(peaks, rms, duration);
         }
         finally
         {
@@ -168,7 +174,7 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
         }
     }
 
-    private async Task<float[]?> RunFfmpegExtractAsync(
+    private async Task<(float[] RawPeaks, float[] RawRms)?> RunFfmpegExtractAsync(
         string videoPath,
         TimeSpan duration,
         CancellationToken cancellationToken)
@@ -226,7 +232,10 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
             var errTask = proc.StandardError.ReadToEndAsync(cancellationToken);
 
             var expectedSamples = Math.Max(1L, (long)Math.Round(duration.TotalSeconds * _sampleRateHz));
-            var peaks = new float[_bucketCount];
+            var bucketCount = AudioWaveform.ComputeBucketCount(duration);
+            var peaks = new float[bucketCount];
+            var sumSquares = new double[bucketCount];
+            var counts = new int[bucketCount];
             var buffer = ArrayPool<byte>.Shared.Rent(16384);
             long sampleIndex = 0;
             bool hasLeftover = false;
@@ -246,14 +255,14 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
                     if (hasLeftover)
                     {
                         var sample = (short)(leftover | (buffer[0] << 8));
-                        AccumulateSample(peaks, sampleIndex++, expectedSamples, sample);
+                        AccumulateSample(peaks, sumSquares, counts, sampleIndex++, expectedSamples, sample);
                         hasLeftover = false;
                         offset = 1;
                     }
 
                     int remaining = read - offset;
                     int sampleCount = remaining / 2;
-                    sampleIndex = AccumulateChunk(peaks, sampleIndex, expectedSamples, buffer, offset, sampleCount);
+                    sampleIndex = AccumulateChunk(peaks, sumSquares, counts, sampleIndex, expectedSamples, buffer, offset, sampleCount);
 
                     if ((remaining & 1) == 1)
                     {
@@ -278,7 +287,14 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
                 return null;
             }
 
-            return peaks;
+            var rms = new float[bucketCount];
+            for (int i = 0; i < bucketCount; i++)
+            {
+                if (counts[i] > 0)
+                    rms[i] = (float)Math.Sqrt(sumSquares[i] / counts[i]);
+            }
+
+            return (peaks, rms);
         }
         catch (Win32Exception ex)
         {
@@ -298,6 +314,8 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
 
     private static long AccumulateChunk(
         float[] peaks,
+        double[] sumSquares,
+        int[] counts,
         long sampleIndex,
         long expectedSamples,
         byte[] buffer,
@@ -306,12 +324,18 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
     {
         var shorts = MemoryMarshal.Cast<byte, short>(buffer.AsSpan(offset, sampleCount * 2));
         for (int i = 0; i < shorts.Length; i++)
-            AccumulateSample(peaks, sampleIndex++, expectedSamples, shorts[i]);
+            AccumulateSample(peaks, sumSquares, counts, sampleIndex++, expectedSamples, shorts[i]);
 
         return sampleIndex;
     }
 
-    private static void AccumulateSample(float[] peaks, long sampleIndex, long expectedSamples, short sample)
+    private static void AccumulateSample(
+        float[] peaks,
+        double[] sumSquares,
+        int[] counts,
+        long sampleIndex,
+        long expectedSamples,
+        short sample)
     {
         var bucket = (int)(sampleIndex * peaks.Length / expectedSamples);
         if (bucket >= peaks.Length)
@@ -322,6 +346,9 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
         var abs = Math.Abs((int)sample) / 32768f;
         if (abs > peaks[bucket])
             peaks[bucket] = abs;
+
+        sumSquares[bucket] += abs * (double)abs;
+        counts[bucket]++;
     }
 
     private static void TryDeleteFile(string path)

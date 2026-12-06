@@ -296,7 +296,8 @@ public class VideoTimelineControl : Control
     private LoopSection? _lastModifiedSection;
     private readonly List<(Rect Bounds, bool IsStart)> _handleHits = [];
     private readonly List<TimelineGroupBracketHit> _groupBracketHits = [];
-    private float[] _waveformScratch = [];
+    private float[] _waveformPeakScratch = [];
+    private float[] _waveformRmsScratch = [];
     private bool _isDraggingMarker;
     private bool _isDraggingStartMarker;
     private double _markerDragSeconds;
@@ -1098,17 +1099,23 @@ public class VideoTimelineControl : Control
         if (waveform == null || waveform.BucketCount == 0 || dur <= 0 || trackRect.Width < 4.0)
             return;
 
-        var columnCount = Math.Clamp((int)Math.Floor(trackRect.Width / 2.0), 16, 1200);
-        if (_waveformScratch.Length < columnCount)
-            _waveformScratch = new float[columnCount];
+        // Dense 1px-stepped columns read like a continuous DAW waveform while preserving crisp
+        // per-column section tinting and played/unplayed transitions.
+        var columnCount = Math.Clamp((int)Math.Floor(trackRect.Width / 1.25), 24, 1600);
+        if (_waveformPeakScratch.Length < columnCount)
+        {
+            _waveformPeakScratch = new float[columnCount];
+            _waveformRmsScratch = new float[columnCount];
+        }
 
-        var peaks = _waveformScratch.AsSpan(0, columnCount);
-        waveform.SampleRange(p.Start, p.End, peaks);
+        var peaks = _waveformPeakScratch.AsSpan(0, columnCount);
+        var rms = _waveformRmsScratch.AsSpan(0, columnCount);
+        waveform.SampleRange(p.Start, p.End, peaks, rms);
 
         var colWidth = trackRect.Width / columnCount;
-        var barWidth = Math.Max(1.15, colWidth - 0.55);
+        var barWidth = Math.Max(1.0, colWidth - 0.15);
         var centerY = trackRect.Y + trackRect.Height / 2.0;
-        var maxHalfH = Math.Max(2.5, trackRect.Height * 0.42);
+        var maxHalfH = Math.Max(3.0, trackRect.Height * 0.44);
 
         // Subtle center axis line so silence and quiet passages read clearly.
         ctx.DrawLine(
@@ -1116,33 +1123,44 @@ public class VideoTimelineControl : Control
             new Point(trackRect.X, centerY),
             new Point(trackRect.Right, centerY));
 
-        // Precompute per-section foreground peak brushes (selected sections take visual priority on overlaps).
-        var sectionBands = new List<(double X0, double X1, IBrush Unplayed, IBrush Played, bool IsSelected)>(placements.Count);
+        // Precompute per-section dual-layer brushes (softer outer peaks + brighter inner RMS body).
+        var sectionBands = new List<(double X0, double X1, IBrush PeakUnplayed, IBrush PeakPlayed, IBrush RmsUnplayed, IBrush RmsPlayed, bool IsSelected)>(placements.Count);
         for (int i = 0; i < placements.Count; i++)
         {
             var pl = placements[i];
             var isSel = selectedSet.Contains(pl.Section);
-            var unplayedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.52 : 0.40);
-            var playedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.76 : 0.62);
-            var unplayedBrush = new SolidColorBrush(Color.FromArgb(isSel ? (byte)230 : (byte)205, unplayedColor.R, unplayedColor.G, unplayedColor.B));
-            var playedBrush = new SolidColorBrush(Color.FromArgb(isSel ? (byte)255 : (byte)238, playedColor.R, playedColor.G, playedColor.B));
-            sectionBands.Add((pl.X0, pl.X1, unplayedBrush, playedBrush, isSel));
+            var peakUnplayedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.48 : 0.36);
+            var peakPlayedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.68 : 0.54);
+            var rmsUnplayedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.66 : 0.54);
+            var rmsPlayedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.86 : 0.74);
+
+            sectionBands.Add((
+                pl.X0,
+                pl.X1,
+                new SolidColorBrush(Color.FromArgb(isSel ? (byte)165 : (byte)135, peakUnplayedColor.R, peakUnplayedColor.G, peakUnplayedColor.B)),
+                new SolidColorBrush(Color.FromArgb(isSel ? (byte)200 : (byte)165, peakPlayedColor.R, peakPlayedColor.G, peakPlayedColor.B)),
+                new SolidColorBrush(Color.FromArgb(isSel ? (byte)242 : (byte)215, rmsUnplayedColor.R, rmsUnplayedColor.G, rmsUnplayedColor.B)),
+                new SolidColorBrush(Color.FromArgb(isSel ? (byte)255 : (byte)245, rmsPlayedColor.R, rmsPlayedColor.G, rmsPlayedColor.B)),
+                isSel));
         }
 
-        var gapUnplayedBrush = new SolidColorBrush(_waveformGapUnplayedColor);
-        var gapPlayedBrush = new SolidColorBrush(_waveformGapPlayedColor);
+        var gapPeakUnplayed = new SolidColorBrush(Color.FromArgb(110, _waveformGapUnplayedColor.R, _waveformGapUnplayedColor.G, _waveformGapUnplayedColor.B));
+        var gapPeakPlayed = new SolidColorBrush(Color.FromArgb(145, _waveformGapPlayedColor.R, _waveformGapPlayedColor.G, _waveformGapPlayedColor.B));
+        var gapRmsUnplayed = new SolidColorBrush(Color.FromArgb(185, _waveformGapUnplayedColor.R, _waveformGapUnplayedColor.G, _waveformGapUnplayedColor.B));
+        var gapRmsPlayed = new SolidColorBrush(Color.FromArgb(230, _waveformGapPlayedColor.R, _waveformGapPlayedColor.G, _waveformGapPlayedColor.B));
 
         for (int i = 0; i < columnCount; i++)
         {
-            var amp = peaks[i];
-            if (amp <= 0.012f)
+            var rawPeak = peaks[i];
+            if (rawPeak <= 0.01f)
                 continue;
 
             var x = trackRect.X + i * colWidth;
             var barCenterX = x + barWidth / 2.0;
             var isPlayed = barCenterX <= playedX;
 
-            IBrush brush = isPlayed ? gapPlayedBrush : gapUnplayedBrush;
+            IBrush peakBrush = isPlayed ? gapPeakPlayed : gapPeakUnplayed;
+            IBrush rmsBrush = isPlayed ? gapRmsPlayed : gapRmsUnplayed;
             bool matchedSelected = false;
             for (int j = 0; j < sectionBands.Count; j++)
             {
@@ -1152,7 +1170,8 @@ public class VideoTimelineControl : Control
 
                 if (band.IsSelected || !matchedSelected)
                 {
-                    brush = isPlayed ? band.Played : band.Unplayed;
+                    peakBrush = isPlayed ? band.PeakPlayed : band.PeakUnplayed;
+                    rmsBrush = isPlayed ? band.RmsPlayed : band.RmsUnplayed;
                     if (band.IsSelected)
                     {
                         matchedSelected = true;
@@ -1161,8 +1180,16 @@ public class VideoTimelineControl : Control
                 }
             }
 
-            var halfH = Math.Max(1.3, amp * maxHalfH);
-            ctx.DrawRectangle(brush, null, new Rect(x, centerY - halfH, barWidth, halfH * 2.0));
+            // Mild contrast curve separates loud transients from sustained passages cleanly.
+            var peakHalfH = Math.Max(1.0, MathF.Pow(rawPeak, 1.15f) * maxHalfH);
+            ctx.DrawRectangle(peakBrush, null, new Rect(x, centerY - peakHalfH, barWidth, peakHalfH * 2.0));
+
+            var rawRms = rms[i];
+            if (rawRms > 0.01f)
+            {
+                var rmsHalfH = Math.Clamp(MathF.Pow(rawRms, 1.15f) * maxHalfH, 0.75, peakHalfH);
+                ctx.DrawRectangle(rmsBrush, null, new Rect(x, centerY - rmsHalfH, barWidth, rmsHalfH * 2.0));
+            }
         }
     }
 
