@@ -4,6 +4,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Rehearse.Core.Input;
 
 namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 
@@ -112,13 +113,8 @@ public class TablatureCarouselControl : Control
     private const int _wheelSettleMs = 140;
     private const double _wheelStepViewportFraction = 0.2;
 
-    // --- Cursors & indicator brushes ---
+    // --- Cursors ---
     private static readonly Cursor _defaultCursor = new(StandardCursorType.Hand);
-    private static readonly Cursor _autoScrollVerticalCursor = new(StandardCursorType.SizeNorthSouth);
-    private static readonly Cursor _autoScrollAllCursor = new(StandardCursorType.SizeAll);
-    private static readonly IBrush _autoScrollFillBrush = new SolidColorBrush(Color.FromArgb(185, 24, 24, 28));
-    private static readonly IBrush _autoScrollGlyphBrush = new SolidColorBrush(Color.FromArgb(220, 240, 236, 232));
-    private static readonly IPen _autoScrollBorderPen = new Pen(new SolidColorBrush(Color.FromArgb(180, 240, 236, 232)), 1.5);
 
     // --- State ---
     private readonly List<TablatureImage> _items = [];
@@ -925,7 +921,7 @@ public class TablatureCarouselControl : Control
         _isAutoScrolling = true;
         _autoScrollOrigin = origin;
         _autoScrollPointer = origin;
-        Cursor = _maxPanX > 0 ? _autoScrollAllCursor : _autoScrollVerticalCursor;
+        Cursor = AutoScrollIndicator.CursorForAxes(_maxPanX > 0, allowVertical: true);
         pointer.Capture(this);
         InvalidateVisual();
     }
@@ -1009,7 +1005,7 @@ public class TablatureCarouselControl : Control
             DrawPage(ctx, borderPen, _reorderSourceIndex, _reorderPressCentreY + _reorderDeltaY, isCarried: true);
 
         if (_isAutoScrolling)
-            DrawAutoScrollIndicator(ctx);
+            AutoScrollIndicator.Draw(ctx, _autoScrollOrigin, _maxPanX > 0);
     }
 
     /// <summary>
@@ -1057,57 +1053,6 @@ public class TablatureCarouselControl : Control
         }
 
         _itemHits.Add((pageRect, index));
-    }
-
-    private void DrawAutoScrollIndicator(DrawingContext ctx)
-    {
-        const double outerRadius = 14;
-        const double dotRadius = 2.2;
-        const double arrowTipOffset = 10.5;
-        const double arrowBaseOffset = 6.5;
-        const double arrowHalfWidth = 3.2;
-
-        var c = _autoScrollOrigin;
-
-        ctx.DrawEllipse(_autoScrollFillBrush, _autoScrollBorderPen, c, outerRadius, outerRadius);
-        ctx.DrawEllipse(_autoScrollGlyphBrush, null, c, dotRadius, dotRadius);
-
-        DrawArrowTriangle(ctx,
-            new Point(c.X, c.Y - arrowTipOffset),
-            new Point(c.X - arrowHalfWidth, c.Y - arrowBaseOffset),
-            new Point(c.X + arrowHalfWidth, c.Y - arrowBaseOffset));
-
-        DrawArrowTriangle(ctx,
-            new Point(c.X, c.Y + arrowTipOffset),
-            new Point(c.X - arrowHalfWidth, c.Y + arrowBaseOffset),
-            new Point(c.X + arrowHalfWidth, c.Y + arrowBaseOffset));
-
-        if (_maxPanX > 0)
-        {
-            DrawArrowTriangle(ctx,
-                new Point(c.X - arrowTipOffset, c.Y),
-                new Point(c.X - arrowBaseOffset, c.Y - arrowHalfWidth),
-                new Point(c.X - arrowBaseOffset, c.Y + arrowHalfWidth));
-
-            DrawArrowTriangle(ctx,
-                new Point(c.X + arrowTipOffset, c.Y),
-                new Point(c.X + arrowBaseOffset, c.Y - arrowHalfWidth),
-                new Point(c.X + arrowBaseOffset, c.Y + arrowHalfWidth));
-        }
-    }
-
-    private static void DrawArrowTriangle(DrawingContext ctx, Point tip, Point left, Point right)
-    {
-        var geometry = new StreamGeometry();
-        using (var geoCtx = geometry.Open())
-        {
-            geoCtx.BeginFigure(tip, isFilled: true);
-            geoCtx.LineTo(left);
-            geoCtx.LineTo(right);
-            geoCtx.EndFigure(isClosed: true);
-        }
-
-        ctx.DrawGeometry(_autoScrollGlyphBrush, null, geometry);
     }
 
     private static Size FitUniform(Size source, Size box)

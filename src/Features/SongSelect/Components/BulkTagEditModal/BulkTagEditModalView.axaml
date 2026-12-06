@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:bulkTagEditModal="clr-namespace:Rehearse.Features.SongSelect.Components.BulkTagEditModal"
+             xmlns:input="clr-namespace:Rehearse.Core.Input"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="550"
              x:DataType="bulkTagEditModal:BulkTagEditModalViewModel"
              x:Class="Rehearse.Features.SongSelect.Components.BulkTagEditModal.BulkTagEditModalView">
@@ -46,6 +47,7 @@
                     <Border Background="{DynamicResource DeepBackground}" CornerRadius="4" VerticalAlignment="Stretch">
                         <ListBox ItemsSource="{Binding AllTags}"
                                  SelectedItem="{Binding SelectedTag}"
+                                 input:MiddleMouseAutoScroll.IsEnabled="True"
                                  SelectionMode="Single">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -69,6 +71,7 @@
                         <!-- UPDATED: Added SelectionMode and Styles -->
                         <ListBox ItemsSource="{Binding FilteredSongs}" 
                                  IsEnabled="{Binding SelectedTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 input:MiddleMouseAutoScroll.IsEnabled="True"
                                  SelectionMode="Multiple">
                             
                             <!-- Style to bind the Row Selection to the ViewModel property -->

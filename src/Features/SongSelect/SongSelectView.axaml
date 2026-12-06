@@ -8,6 +8,7 @@
              xmlns:songSelect="clr-namespace:Rehearse.Features.SongSelect"
              xmlns:converters="clr-namespace:Rehearse.Converters"
              xmlns:components="clr-namespace:Rehearse.Features.SongSelect.Components"
+             xmlns:input="clr-namespace:Rehearse.Core.Input"
              d:DesignHeight="450"
              d:DesignWidth="800"
              x:CompileBindings="True"
@@ -294,7 +295,7 @@
                                         </Grid>
                                         
                                         <Border MaxHeight="200" Background="Transparent" CornerRadius="4">
-                                            <ScrollViewer>
+                                            <ScrollViewer input:MiddleMouseAutoScroll.IsEnabled="True">
                                                 <ItemsControl ItemsSource="{Binding TagFilterOptions}" Margin="5">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate DataType="components:TagFilterItemViewModel">
@@ -339,7 +340,8 @@
         <Panel Grid.Row="1" Margin="12,0,12,12">
 
             <!-- Grid View -->
-            <ScrollViewer IsVisible="{Binding ViewType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static enums:SongViewType.Grid}}">
+            <ScrollViewer input:MiddleMouseAutoScroll.IsEnabled="True"
+                          IsVisible="{Binding ViewType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static enums:SongViewType.Grid}}">
                 <ItemsControl ItemsSource="{Binding FilteredSongs}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -491,6 +493,7 @@
             <!-- List View -->
             <ListBox ItemsSource="{Binding FilteredSongs}"
                     Background="Transparent"
+                    input:MiddleMouseAutoScroll.IsEnabled="True"
                     IsVisible="{Binding ViewType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static enums:SongViewType.Details}}"
                     SelectionMode="Single">
                 <ListBox.Styles>

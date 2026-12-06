@@ -4,6 +4,7 @@
              xmlns:models="using:Rehearse.Models"
              xmlns:converters="clr-namespace:Rehearse.Converters"
              xmlns:behaviors="clr-namespace:Rehearse.Behaviors"
+             xmlns:input="clr-namespace:Rehearse.Core.Input"
              x:Class="Rehearse.Features.Shared.MediaControls.LoopSectionsPanel"
              x:DataType="controls:MediaControlsViewModel">
 
@@ -638,6 +639,7 @@
                     Padding="4">
                 <ScrollViewer x:Name="LoopItemsScrollViewer"
                               VerticalScrollBarVisibility="Auto"
+                              input:MiddleMouseAutoScroll.IsEnabled="True"
                               MinHeight="100">
                     <ItemsControl x:Name="LoopItemsControl"
                                   ItemsSource="{Binding LoopingManager.Items}"

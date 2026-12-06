@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:settings="clr-namespace:Rehearse.Features.Settings"
+             xmlns:input="clr-namespace:Rehearse.Core.Input"
              d:DesignHeight="600"
              d:DesignWidth="900"
              x:CompileBindings="True"
@@ -58,6 +59,7 @@
                     Padding="0,0,8,0">
                 <ListBox ItemsSource="{Binding Categories}"
                          SelectedItem="{Binding SelectedCategory}"
+                         input:MiddleMouseAutoScroll.IsEnabled="True"
                          Background="Transparent"
                          BorderThickness="0">
                     <ListBox.ItemTemplate>
@@ -70,6 +72,7 @@
 
             <!-- Settings Content -->
             <ScrollViewer Grid.Column="1"
+                          input:MiddleMouseAutoScroll.IsEnabled="True"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
                 <ContentControl Content="{Binding SelectedCategoryViewModel}"
