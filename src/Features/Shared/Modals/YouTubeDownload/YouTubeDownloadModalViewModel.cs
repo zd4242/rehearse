@@ -18,42 +18,60 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
     private IReadOnlyList<IVideoStreamInfo> _allVideoStreams = [];
 
     [Reactive] public ObservableCollection<VideoStreamOption> VideoStreams { get; set; } = [];
-    [Reactive] public ObservableCollection<IAudioStreamInfo> AudioStreams { get; set; } = [];
+    [Reactive] public ObservableCollection<AudioStreamOption> AudioStreams { get; set; } = [];
 
     [Reactive] public VideoStreamOption? SelectedVideoStream { get; set; }
-    [Reactive] public IAudioStreamInfo? SelectedAudioStream { get; set; }
+    [Reactive] public AudioStreamOption? SelectedAudioStream { get; set; }
 
     [Reactive] public bool ShowAv1Options { get; set; }
     [Reactive] public bool HasAlternativeAv1Options { get; set; }
+    [Reactive] public bool IsAdvancedExpanded { get; set; }
 
     [Reactive] public double DownloadProgress { get; set; }
     [Reactive] public bool IsDownloading { get; set; }
 
     [Reactive] public bool IsLoadingData { get; set; }
+    [Reactive] public bool HasLoadedData { get; set; }
     [Reactive] public string? LoadErrorMessage { get; set; }
-    [Reactive] public string Title { get; set; } = "Loading video information...";
-    public string? VideoTitle { get; private set; }
+    [Reactive] public string? VideoTitle { get; private set; }
+
+    [ObservableAsProperty] public string DownloadSummary { get; } = string.Empty;
+    [ObservableAsProperty] public string DownloadStatusText { get; } = string.Empty;
 
     public ICommand? ConfirmCommand { get; set; }
     public ICommand? CancelCommand { get; set; }
+    public ICommand ToggleAdvancedCommand { get; }
 
     public YouTubeDownloadModalViewModel(string videoUrl, IYouTubeVideoDownloaderService downloaderService)
     {
         _videoUrl = videoUrl;
         _downloaderService = downloaderService;
 
+        ToggleAdvancedCommand = ReactiveCommand.Create(() =>
+        {
+            IsAdvancedExpanded = !IsAdvancedExpanded;
+        });
+
         this.WhenAnyValue(x => x.ShowAv1Options)
             .Skip(1)
             .Subscribe(_ => RebuildVideoOptions())
             .DisposeWith(Disposables);
 
-        // Start loading immediately
+        this.WhenAnyValue(x => x.SelectedVideoStream, x => x.SelectedAudioStream, FormatDownloadSummary)
+            .ToPropertyEx(this, x => x.DownloadSummary)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.DownloadProgress, FormatDownloadStatus)
+            .ToPropertyEx(this, x => x.DownloadStatusText)
+            .DisposeWith(Disposables);
+
         RxApp.MainThreadScheduler.Schedule(LoadDataAsync);
     }
 
     private async void LoadDataAsync()
     {
         IsLoadingData = true;
+        HasLoadedData = false;
         LoadErrorMessage = null;
 
         try
@@ -69,22 +87,20 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
             if (video == null || streamManifest == null)
             {
                 LoadErrorMessage = "Failed to retrieve video information.";
-                Title = "Error";
                 return;
             }
 
             VideoTitle = video.Title;
-            Title = $"Download options for: {video.Title}";
 
             _allVideoStreams = VideoStreamOption.DeduplicateMp4Streams(streamManifest.GetVideoOnlyStreams());
             HasAlternativeAv1Options = VideoStreamOption.HasAlternativeAv1Options(_allVideoStreams);
             RebuildVideoOptions();
 
-            var audios = streamManifest.GetAudioOnlyStreams()
-                .OrderByDescending(s => s.Bitrate);
-
-            AudioStreams = new ObservableCollection<IAudioStreamInfo>(audios);
+            var audioOptions = AudioStreamOption.BuildOptions(streamManifest.GetAudioOnlyStreams());
+            AudioStreams = new ObservableCollection<AudioStreamOption>(audioOptions);
             SelectedAudioStream = AudioStreams.FirstOrDefault();
+
+            HasLoadedData = true;
         }
         catch (Exception)
         {
@@ -113,5 +129,22 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
         {
             SelectedVideoStream = options.FirstOrDefault();
         }
+    }
+
+    private static string FormatDownloadSummary(VideoStreamOption? video, AudioStreamOption? audio)
+    {
+        if (video == null || audio == null)
+            return string.Empty;
+
+        var totalMb = video.Stream.Size.MegaBytes + audio.Stream.Size.MegaBytes;
+        return $"Estimated total: {totalMb:F1} MB  ·  Audio: {audio.ShortLabel}";
+    }
+
+    private static string FormatDownloadStatus(double progress)
+    {
+        if (progress >= 96)
+            return "Merging video and audio...";
+
+        return $"Downloading... {progress:F0}%";
     }
 }
