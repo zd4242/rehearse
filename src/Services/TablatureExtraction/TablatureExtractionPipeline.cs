@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Rehearse.Models;
+using Rehearse.Services.Contracts;
 using Rehearse.Services.TablatureExtraction.Contracts;
 using Rehearse.Services.TablatureExtraction.Models;
 
@@ -12,7 +13,8 @@ public sealed class TablatureExtractionPipeline(
     ITablatureLineExtractor lineExtractor,
     TemporalPlayheadCleaner cleaner,
     TablatureDeduplicator deduplicator,
-    TablaturePageStitcher stitcher) : ITablatureExtractionPipeline
+    TablaturePageStitcher stitcher,
+    ILoggingService? loggingService = null) : ITablatureExtractionPipeline
 {
     public async Task<TablatureScanResult> ScanAsync(
         string videoPath,
@@ -91,6 +93,9 @@ public sealed class TablatureExtractionPipeline(
         var crop = slots.Aggregate(ImageRect.Union);
         if (crop.IsEmpty)
             throw new InvalidOperationException("The tablature region is empty.");
+
+        loggingService?.Information(
+            $"[TabExtract] Start: video={video.Width}x{video.Height} ({video.DurationSeconds:F1}s), range=[{request.StartSeconds:F1}..{end:F1}s], crop=({crop.X},{crop.Y},{crop.Width},{crop.Height}), fps={request.FramesPerSecond}");
 
         var slotsInCrop = slots
             .Select(s => new ImageRect(s.X - crop.X, s.Y - crop.Y, s.Width, s.Height))

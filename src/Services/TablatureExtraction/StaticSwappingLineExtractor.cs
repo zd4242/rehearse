@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Threading;
+using Rehearse.Services.Contracts;
 using Rehearse.Services.TablatureExtraction.Contracts;
 using Rehearse.Services.TablatureExtraction.Models;
 
@@ -9,7 +10,9 @@ namespace Rehearse.Services.TablatureExtraction;
 /// Extracts contiguous tablature line segments from static page-flipping videos (both single-line
 /// and 2-line alternating layouts) using playhead-invariant ink-stroke IoU.
 /// </summary>
-public sealed class StaticSwappingLineExtractor(StaffCombRegionDetector regionDetector) : ITablatureLineExtractor
+public sealed class StaticSwappingLineExtractor(
+    StaffCombRegionDetector regionDetector,
+    ILoggingService? loggingService = null) : ITablatureLineExtractor
 {
     private const int _signatureMaxWidth = 360;
     private const int _playheadPixelDiffThreshold = 12;
@@ -60,9 +63,16 @@ public sealed class StaticSwappingLineExtractor(StaffCombRegionDetector regionDe
         for (var i = 0; i < slotRectsInFrame.Count; i++)
             trackers[i] = new SlotTracker(i, opts);
 
+        var decodedFrames = 0;
+        var presentFrames = 0;
+        var emittedSegments = 0;
+        var maxPresence = 0.0;
+        string? sampleRejection = null;
+
         await foreach (var frame in frames.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            decodedFrames++;
 
             for (var s = 0; s < slotRectsInFrame.Count; s++)
             {
@@ -73,16 +83,25 @@ public sealed class StaticSwappingLineExtractor(StaffCombRegionDetector regionDe
                 var cropped = frame.Image.Crop(cropRect);
                 var gray = ImageProcessingPrimitives.ToGrayscale(cropped);
                 var presence = regionDetector.EvaluateTabPresenceConfidence(gray, cropped.Width, cropped.Height);
+                if (presence > maxPresence)
+                    maxPresence = presence;
 
                 if (presence < opts.PresenceConfidenceThreshold)
                 {
+                    if (sampleRejection == null && decodedFrames >= 5)
+                        sampleRejection = $"t={frame.TimestampSeconds:F1}s: {regionDetector.DiagnosePresence(gray, cropped.Width, cropped.Height)}";
+
                     var flushed = trackers[s].HandleMissingFrame();
                     if (flushed != null)
+                    {
+                        emittedSegments++;
                         yield return flushed;
+                    }
 
                     continue;
                 }
 
+                presentFrames++;
                 var smallGray = ImageProcessingPrimitives.DownsampleGray(
                     gray, cropped.Width, cropped.Height, _signatureMaxWidth, out var sw, out var sh);
                 var inkMask = ImageProcessingPrimitives.ComputeAdaptiveInkStrokeMask(smallGray, sw, sh);
@@ -92,7 +111,10 @@ public sealed class StaticSwappingLineExtractor(StaffCombRegionDetector regionDe
 
                 var emitted = trackers[s].HandleTabFrame(frame.TimestampSeconds, cropped, signature);
                 if (emitted != null)
+                {
+                    emittedSegments++;
                     yield return emitted;
+                }
             }
         }
 
@@ -100,8 +122,15 @@ public sealed class StaticSwappingLineExtractor(StaffCombRegionDetector regionDe
         {
             var flushed = trackers[s].Flush();
             if (flushed != null)
+            {
+                emittedSegments++;
                 yield return flushed;
+            }
         }
+
+        loggingService?.Information(
+            $"[TabExtract] decoded={decodedFrames}, present={presentFrames} (maxPresence={maxPresence:F2}), segments={emittedSegments}" +
+            (sampleRejection != null ? $", sampleRejection=({sampleRejection})" : string.Empty));
     }
 
     private sealed record FrameSignature(int Width, int Height, byte[] Mask, byte[] DilatedMask);

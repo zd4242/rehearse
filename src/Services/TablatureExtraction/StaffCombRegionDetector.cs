@@ -131,6 +131,139 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
     }
 
     /// <summary>
+    /// Returns a one-line diagnostic explaining why a cropped frame did or did not pass 6-line
+    /// presence detection. Used only for debug logging when extraction yields zero segments.
+    /// </summary>
+    public string DiagnosePresence(ReadOnlySpan<byte> gray, int width, int height)
+    {
+        var profile = ImageProcessingPrimitives.ComputeHorizontalLineProfile(gray, width, height, 1, width - 1);
+        var peaks = FindProfilePeaks(profile);
+        if (peaks.Count < 6)
+            return $"only {peaks.Count} peaks (maxProfile={profile.DefaultIfEmpty().Max():F1}) in {width}x{height}";
+
+        var minSpacing = Math.Max(4.0, height * 0.008);
+        var maxSpacing = Math.Max(14.0, (height - 4.0) / 5.0);
+        var combsFound = 0;
+        var lastRejection = "no 6-peak comb";
+
+        for (var i = 0; i < peaks.Count; i++)
+        {
+            for (var j = i + 1; j < peaks.Count; j++)
+            {
+                var d = (double)(peaks[j] - peaks[i]);
+                if (d < minSpacing)
+                    continue;
+
+                if (d > maxSpacing)
+                    break;
+
+                var rows = new int[6];
+                rows[0] = peaks[i];
+                rows[1] = peaks[j];
+                var ok = true;
+                for (var k = 2; k < 6; k++)
+                {
+                    var p = FindClosestPeak(peaks, peaks[i] + k * d, _maxSpacingJitterPx);
+                    if (p < 0)
+                    {
+                        ok = false;
+                        break;
+                    }
+
+                    rows[k] = p;
+                }
+
+                if (!ok)
+                    continue;
+
+                combsFound++;
+                lastRejection = ExplainBandRejection(gray, width, height, rows, d, 0.50);
+                if (lastRejection == "valid")
+                    return $"valid comb d={d:F1} rows=[{string.Join(',', rows)}]";
+            }
+        }
+
+        return $"peaks={peaks.Count} [{string.Join(',', peaks.Take(12))}], combs={combsFound}, spacingRange=[{minSpacing:F1}..{maxSpacing:F1}], reason={lastRejection}";
+    }
+
+    private static string ExplainBandRejection(
+        ReadOnlySpan<byte> gray,
+        int width,
+        int height,
+        int[] lineRows,
+        double spacing,
+        double minSpanRatio)
+    {
+        if (lineRows[0] < 2 || lineRows[^1] >= height - 2)
+            return $"edge-clipped top={lineRows[0]} bottom={lineRows[^1]} h={height}";
+
+        var minActiveRows = Math.Max(3, (int)Math.Ceiling(lineRows.Length * 0.66));
+        var activeCols = new bool[width];
+        for (var x = 1; x < width - 1; x++)
+        {
+            var hits = 0;
+            for (var r = 0; r < lineRows.Length; r++)
+            {
+                var y = lineRows[r];
+                var center = gray[y * width + x];
+                var r1 = Math.Abs(center - ((gray[(y - 1) * width + x] + gray[(y + 1) * width + x]) * 0.5));
+                var r2 = Math.Abs(center - ((gray[(y - 2) * width + x] + gray[(y + 2) * width + x]) * 0.5));
+                if (Math.Max(r1, r2) >= 16.0)
+                    hits++;
+            }
+
+            if (hits >= minActiveRows)
+                activeCols[x] = true;
+        }
+
+        var (xLeft, xRight) = FindLongestHorizontalRun(activeCols, Math.Max(12, (int)Math.Round(spacing * 3.0)));
+        var spanWidth = xRight - xLeft + 1;
+        var spanRatio = (double)spanWidth / width;
+        if (spanRatio < minSpanRatio)
+            return $"spanRatio={spanRatio:F2} < {minSpanRatio:F2}";
+
+        var rowEnergySum = 0.0;
+        for (var r = 0; r < lineRows.Length; r++)
+            rowEnergySum += ComputeRowSpanRidge(gray, width, lineRows[r], xLeft, xRight);
+
+        var gapEnergySum = 0.0;
+        for (var r = 0; r < lineRows.Length - 1; r++)
+            gapEnergySum += ComputeRowSpanRidge(gray, width, (lineRows[r] + lineRows[r + 1]) / 2, xLeft, xRight);
+
+        var avgRowEnergy = rowEnergySum / lineRows.Length;
+        var avgGapEnergy = gapEnergySum / (lineRows.Length - 1);
+        var peakToValley = avgRowEnergy / Math.Max(1.0, avgGapEnergy);
+        if (avgRowEnergy < 18.0 || peakToValley < 2.1)
+            return $"rowEnergy={avgRowEnergy:F1}, peakToValley={peakToValley:F2}";
+
+        var third = Math.Max(1, spanWidth / 3);
+        var minLineBalance = 1.0;
+        for (var r = 0; r < lineRows.Length; r++)
+        {
+            var leftE = ComputeRowSpanRidge(gray, width, lineRows[r], xLeft, xLeft + third);
+            var rightE = ComputeRowSpanRidge(gray, width, lineRows[r], xRight - third, xRight);
+            minLineBalance = Math.Min(minLineBalance, Math.Min(leftE, rightE) / Math.Max(1.0, Math.Max(leftE, rightE)));
+        }
+
+        if (minLineBalance < 0.55)
+            return $"minLineBalance={minLineBalance:F2}";
+
+        var flatRatio = ComputeFlatBackgroundRatio(gray, width, lineRows, xLeft, xRight);
+        if (flatRatio < _minFlatBackgroundRatio)
+            return $"flatRatio={flatRatio:F2}";
+
+        var smoothness = ComputeInterLineSmoothnessRatio(gray, width, lineRows, xLeft, xRight);
+        if (smoothness < 0.72)
+            return $"smoothness={smoothness:F2}";
+
+        var clutter = ComputeFullHeightVerticalEdgeRatio(gray, width, lineRows, xLeft, xRight);
+        if (clutter > 0.14)
+            return $"verticalClutter={clutter:F2}";
+
+        return "valid";
+    }
+
+    /// <summary>
     /// Detects all valid N-line horizontal staff bands in a single grayscale frame.
     /// </summary>
     public List<StaffBand> DetectStaffBandsInFrame(
