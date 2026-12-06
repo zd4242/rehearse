@@ -80,9 +80,9 @@ public sealed record VideoStreamOption(
 
     public static IReadOnlyList<VideoStreamOption> BuildOptions(
         IReadOnlyList<IVideoStreamInfo> deduplicatedStreams,
-        bool showSmallerAv1Options)
+        bool showAv1Options)
     {
-        var selectedStreams = showSmallerAv1Options
+        var selectedStreams = showAv1Options
             ? deduplicatedStreams
             : deduplicatedStreams
                 .GroupBy(s => s.VideoQuality.Label)
@@ -96,7 +96,7 @@ public sealed record VideoStreamOption(
             .Select(s =>
             {
                 var codec = ClassifyCodec(s.VideoCodec);
-                var label = FormatLabel(s, codec, showSmallerAv1Options);
+                var label = FormatLabel(s, codec, showAv1Options);
                 return new VideoStreamOption(s, codec, label);
             })
             .ToList();
@@ -118,8 +118,8 @@ public sealed record VideoStreamOption(
 
         return codec switch
         {
-            VideoCodecFamily.H264 => $"{quality} · H.264 — Smooth seeking ({size})",
-            VideoCodecFamily.Av1 => $"{quality} · AV1 — Smaller file ({size})",
+            VideoCodecFamily.H264 => $"{quality} · H.264 ({size})",
+            VideoCodecFamily.Av1 => $"{quality} · AV1 ({size})",
             VideoCodecFamily.Hevc => $"{quality} · HEVC ({size})",
             VideoCodecFamily.Vp9 => $"{quality} · VP9 ({size})",
             _ => $"{quality} ({size})"

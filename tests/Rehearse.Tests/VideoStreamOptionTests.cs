@@ -91,7 +91,7 @@ public class VideoStreamOptionTests
         var av1_720 = MakeStream("720p", 720, 30, "av01.0.05M.08", 14.4, 1_500_000);
 
         var deduplicated = VideoStreamOption.DeduplicateMp4Streams([av1_1440, av1_1080, h264_1080, av1_720, h264_720]);
-        var options = VideoStreamOption.BuildOptions(deduplicated, showSmallerAv1Options: false);
+        var options = VideoStreamOption.BuildOptions(deduplicated, showAv1Options: false);
 
         Assert.Equal(3, options.Count);
         Assert.Same(av1_1440, options[0].Stream);
@@ -103,18 +103,18 @@ public class VideoStreamOptionTests
     }
 
     [Fact]
-    public void BuildOptionsIncludesAv1WithClearLabelsWhenEnabled()
+    public void BuildOptionsIncludesAv1WithCodecLabelsWhenEnabled()
     {
         var h264_1080 = MakeStream("1080p", 1080, 30, "avc1.640028", 89.4, 5_000_000);
         var av1_1080 = MakeStream("1080p", 1080, 30, "av01.0.08M.08", 61.4, 3_200_000);
 
         var deduplicated = VideoStreamOption.DeduplicateMp4Streams([av1_1080, h264_1080]);
-        var options = VideoStreamOption.BuildOptions(deduplicated, showSmallerAv1Options: true);
+        var options = VideoStreamOption.BuildOptions(deduplicated, showAv1Options: true);
 
         Assert.Equal(2, options.Count);
         Assert.Same(h264_1080, options[0].Stream);
-        Assert.Equal("1080p · H.264 — Smooth seeking (89.4 MB)", options[0].DisplayLabel);
+        Assert.Equal("1080p · H.264 (89.4 MB)", options[0].DisplayLabel);
         Assert.Same(av1_1080, options[1].Stream);
-        Assert.Equal("1080p · AV1 — Smaller file (61.4 MB)", options[1].DisplayLabel);
+        Assert.Equal("1080p · AV1 (61.4 MB)", options[1].DisplayLabel);
     }
 }

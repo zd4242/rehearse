@@ -44,10 +44,10 @@
 
                 <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2"
                             IsVisible="{Binding HasAlternativeAv1Options}">
-                    <CheckBox Content="Show smaller file options (AV1)"
-                              IsChecked="{Binding ShowSmallerAv1Options}"
+                    <CheckBox Content="Show alternative codecs (AV1)"
+                              IsChecked="{Binding ShowAv1Options}"
                               IsEnabled="{Binding !IsDownloading}"/>
-                    <TextBlock Text="AV1 files are smaller, while standard H.264 seeks and loops more smoothly."
+                    <TextBlock Text="H.264 is recommended for smooth seeking and looping. AV1 is a newer codec whose file size and quality vary by video."
                                FontSize="11"
                                Foreground="{DynamicResource SubtleForeground}"
                                TextWrapping="Wrap"

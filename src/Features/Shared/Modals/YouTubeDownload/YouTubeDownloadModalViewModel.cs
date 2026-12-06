@@ -23,7 +23,7 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
     [Reactive] public VideoStreamOption? SelectedVideoStream { get; set; }
     [Reactive] public IAudioStreamInfo? SelectedAudioStream { get; set; }
 
-    [Reactive] public bool ShowSmallerAv1Options { get; set; }
+    [Reactive] public bool ShowAv1Options { get; set; }
     [Reactive] public bool HasAlternativeAv1Options { get; set; }
 
     [Reactive] public double DownloadProgress { get; set; }
@@ -42,7 +42,7 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
         _videoUrl = videoUrl;
         _downloaderService = downloaderService;
 
-        this.WhenAnyValue(x => x.ShowSmallerAv1Options)
+        this.WhenAnyValue(x => x.ShowAv1Options)
             .Skip(1)
             .Subscribe(_ => RebuildVideoOptions())
             .DisposeWith(Disposables);
@@ -99,7 +99,7 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
     private void RebuildVideoOptions()
     {
         var previousSelection = SelectedVideoStream;
-        var options = VideoStreamOption.BuildOptions(_allVideoStreams, ShowSmallerAv1Options);
+        var options = VideoStreamOption.BuildOptions(_allVideoStreams, ShowAv1Options);
         VideoStreams = new ObservableCollection<VideoStreamOption>(options);
 
         if (previousSelection != null)
