@@ -183,6 +183,7 @@
                     SelectedLoopSections="{Binding LoopingManager.SelectedLoopSections}"
                     ExternalPreviewedLoopSections="{Binding LoopingManager.PreviewedLoopSections}"
                     Waveform="{Binding CurrentWaveform}"
+                    ShowSectionLabels="{Binding ShowTimelineSectionLabels}"
                     AlwaysShowGroupLabels="{Binding AlwaysShowTimelineGroupLabels}"
                     IsRippleModeEnabled="{Binding IsRippleModeEnabled}"
                     TickFiredCount="{Binding TickFiredCount}"

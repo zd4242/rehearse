@@ -56,6 +56,7 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public bool CanMergeSelectedSections { get; }
     [Reactive] public bool CanUndo { get; private set; }
     [Reactive] public bool CanRedo { get; private set; }
+    [Reactive] public bool ShowTimelineSectionLabels { get; private set; }
     [Reactive] public bool AlwaysShowTimelineGroupLabels { get; private set; }
     [Reactive] public double AutoGenerateLengthSeconds { get; set; } = 8.0;
     [Reactive] public bool AutoGenerateReplaceExisting { get; set; } = true;
@@ -207,6 +208,7 @@ public class MediaControlsViewModel : ViewModelBase
         Disposables.Add(_audioPreviewController);
 
         IsAudioPreviewEnabled = settingsService.Current.EnableBoundaryAvFeedback;
+        ShowTimelineSectionLabels = settingsService.Current.ShowTimelineSectionLabels;
         AlwaysShowTimelineGroupLabels = settingsService.Current.AlwaysShowTimelineGroupLabels;
         AutoGenerateLengthSeconds = Math.Clamp(settingsService.Current.LastAutoGenerateLengthSeconds, 0.5, 600.0);
 
@@ -214,6 +216,13 @@ public class MediaControlsViewModel : ViewModelBase
             .Skip(1)
             .DistinctUntilChanged()
             .Subscribe(enabled => _settingsService.Update(s => s.EnableBoundaryAvFeedback = enabled))
+            .DisposeWith(Disposables);
+
+        settingsService.SettingsChanged
+            .Select(s => s.ShowTimelineSectionLabels)
+            .DistinctUntilChanged()
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(show => ShowTimelineSectionLabels = show)
             .DisposeWith(Disposables);
 
         settingsService.SettingsChanged

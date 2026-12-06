@@ -16,6 +16,7 @@ public class PlaybackSettingsViewModel : ViewModelBase
     [Reactive] public bool AutoplayOnSongOpen { get; set; }
     [Reactive] public double DefaultPlaybackSpeed { get; set; }
     [Reactive] public double LoopBoundaryAudioPreviewSeconds { get; set; }
+    [Reactive] public bool ShowTimelineSectionLabels { get; set; }
     [Reactive] public bool AlwaysShowTimelineGroupLabels { get; set; }
 
     public IReadOnlyList<VideoPlayerType> VideoPlayerOptions { get; } =
@@ -33,6 +34,7 @@ public class PlaybackSettingsViewModel : ViewModelBase
         AutoplayOnSongOpen = current.AutoplayOnSongOpen;
         DefaultPlaybackSpeed = current.DefaultPlaybackSpeed;
         LoopBoundaryAudioPreviewSeconds = current.LoopBoundaryAudioPreviewSeconds;
+        ShowTimelineSectionLabels = current.ShowTimelineSectionLabels;
         AlwaysShowTimelineGroupLabels = current.AlwaysShowTimelineGroupLabels;
 
         this.WhenAnyValue(x => x.DefaultVideoPlayer)
@@ -53,6 +55,11 @@ public class PlaybackSettingsViewModel : ViewModelBase
         this.WhenAnyValue(x => x.LoopBoundaryAudioPreviewSeconds)
             .Skip(1)
             .Subscribe(v => _settingsService.Update(s => s.LoopBoundaryAudioPreviewSeconds = v))
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.ShowTimelineSectionLabels)
+            .Skip(1)
+            .Subscribe(v => _settingsService.Update(s => s.ShowTimelineSectionLabels = v))
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.AlwaysShowTimelineGroupLabels)

@@ -94,6 +94,21 @@
             </StackPanel>
         </StackPanel>
 
+        <!-- Timeline Section Labels -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Show Loop Section Names on Timeline"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Display loop section names inside timeline bars when a section is wide enough to fit the full name without truncation."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ToggleSwitch IsChecked="{Binding ShowTimelineSectionLabels}"
+                          OnContent="When Name Fits"
+                          OffContent="Off"
+                          Margin="0,4,0,0"/>
+        </StackPanel>
+
         <!-- Timeline Group Labels -->
         <StackPanel Spacing="6">
             <TextBlock Text="Always Show Timeline Group Labels"

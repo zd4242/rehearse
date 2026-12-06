@@ -14,6 +14,7 @@ public class AppSettings
     public double DefaultPlaybackSpeed { get; set; } = 1.0;
     public double LoopBoundaryAudioPreviewSeconds { get; set; } = 0.5;
     public bool EnableBoundaryAvFeedback { get; set; } = true;
+    public bool ShowTimelineSectionLabels { get; set; } = false;
     public bool AlwaysShowTimelineGroupLabels { get; set; } = false;
     public double LastAutoGenerateLengthSeconds { get; set; } = 8.0;
 

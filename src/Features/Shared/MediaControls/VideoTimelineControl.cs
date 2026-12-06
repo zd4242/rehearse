@@ -62,6 +62,9 @@ public class VideoTimelineControl : Control
     public static readonly StyledProperty<AudioWaveform?> WaveformProperty =
         AvaloniaProperty.Register<VideoTimelineControl, AudioWaveform?>(nameof(Waveform));
 
+    public static readonly StyledProperty<bool> ShowSectionLabelsProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, bool>(nameof(ShowSectionLabels));
+
     public static readonly StyledProperty<bool> AlwaysShowGroupLabelsProperty =
         AvaloniaProperty.Register<VideoTimelineControl, bool>(nameof(AlwaysShowGroupLabels));
 
@@ -162,6 +165,12 @@ public class VideoTimelineControl : Control
     {
         get => GetValue(WaveformProperty);
         set => SetValue(WaveformProperty, value);
+    }
+
+    public bool ShowSectionLabels
+    {
+        get => GetValue(ShowSectionLabelsProperty);
+        set => SetValue(ShowSectionLabelsProperty, value);
     }
 
     public bool AlwaysShowGroupLabels
@@ -367,6 +376,7 @@ public class VideoTimelineControl : Control
             AudioPreviewWindowStartProperty,
             AudioPreviewWindowEndProperty,
             WaveformProperty,
+            ShowSectionLabelsProperty,
             AlwaysShowGroupLabelsProperty,
             IsRippleModeEnabledProperty);
 
@@ -1123,6 +1133,7 @@ public class VideoTimelineControl : Control
             ? (anySelected ? (byte)178 : (byte)196)
             : (anySelected ? (byte)215 : (byte)235);
         byte selectedAlpha = hasWaveform ? (byte)215 : (byte)255;
+        bool showLabels = ShowSectionLabels;
         var popMax = TimelineSectionLayout.HoverPopAmount(metrics.LaneCount);
         var segRadius = metrics.LaneCount == 1 ? Math.Min(metrics.LaneHeight / 2.0, 5.0) : 3.0;
 
@@ -1135,7 +1146,7 @@ public class VideoTimelineControl : Control
             if (isSelected || hoverT > 0.01)
                 continue;
 
-            DrawSectionSegment(ctx, pl, restingBaseAlpha, popPx: 0, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.0);
+            DrawSectionSegment(ctx, pl, restingBaseAlpha, popPx: 0, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.0, showLabels);
         }
 
         // Second pass: hovered sections (drawn above resting neighbors so hover pop is unobstructed)
@@ -1148,7 +1159,7 @@ public class VideoTimelineControl : Control
                 continue;
 
             byte alpha = (byte)Math.Round(Lerp(restingBaseAlpha, selectedAlpha, hoverT));
-            DrawSectionSegment(ctx, pl, alpha, popPx: popMax * hoverT, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: hoverT > 0.2, liftColor: 0.1 * hoverT);
+            DrawSectionSegment(ctx, pl, alpha, popPx: popMax * hoverT, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: hoverT > 0.2, liftColor: 0.1 * hoverT, showLabels);
         }
 
         // Third pass: selected section(s)
@@ -1160,7 +1171,7 @@ public class VideoTimelineControl : Control
                 if (!selectedSet.Contains(pl.Section))
                     continue;
 
-                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx: 0.5, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.05);
+                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx: 0.5, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.05, showLabels);
             }
 
             if (p.Intersects(mergedSpan.Value.Start, mergedSpan.Value.End))
@@ -1184,7 +1195,7 @@ public class VideoTimelineControl : Control
 
                 var hoverT = _anim.GetSectionHoverT(pl.Section);
                 var popPx = 1.0 + popMax * hoverT * 0.75;
-                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx, segRadius, playedX, dur, isEmphasized: true, showBrightBorder: true, liftColor: 0.08 + 0.06 * hoverT);
+                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx, segRadius, playedX, dur, isEmphasized: true, showBrightBorder: true, liftColor: 0.08 + 0.06 * hoverT, showLabels);
                 break;
             }
         }
@@ -1200,7 +1211,8 @@ public class VideoTimelineControl : Control
         double dur,
         bool isEmphasized,
         bool showBrightBorder,
-        double liftColor)
+        double liftColor,
+        bool showSectionLabels)
     {
         var width = Math.Max(0, pl.X1 - pl.X0);
         if (width <= 0)
@@ -1252,40 +1264,37 @@ public class VideoTimelineControl : Control
                 }
             }
 
-            // Inline section name inside taller bars when there is room to read it.
-            if (rect.Width >= 34.0 && rect.Height >= 13.0 && !string.IsNullOrWhiteSpace(pl.Section.Name))
+            // Inline section name — only shown when enabled and the bar can fit the entire name without truncation.
+            if (showSectionLabels && rect.Height >= 13.0 && !string.IsNullOrWhiteSpace(pl.Section.Name))
             {
-                var fontSize = rect.Height >= 22.0 ? 11.0 : 9.5;
-                var maxTextW = Math.Max(1.0, rect.Width - 12.0);
-                var shadowText = new FormattedText(
-                    pl.Section.Name,
-                    CultureInfo.InvariantCulture,
-                    FlowDirection.LeftToRight,
-                    _labelTypeface,
-                    fontSize,
-                    new SolidColorBrush(Color.FromArgb(185, 14, 12, 10)))
+                var availableW = rect.Width - 12.0;
+                if (availableW > 0)
                 {
-                    MaxTextWidth = maxTextW,
-                    MaxLineCount = 1,
-                    Trimming = TextTrimming.CharacterEllipsis
-                };
-                var labelText = new FormattedText(
-                    pl.Section.Name,
-                    CultureInfo.InvariantCulture,
-                    FlowDirection.LeftToRight,
-                    _labelTypeface,
-                    fontSize,
-                    Brushes.White)
-                {
-                    MaxTextWidth = maxTextW,
-                    MaxLineCount = 1,
-                    Trimming = TextTrimming.CharacterEllipsis
-                };
+                    var fontSize = rect.Height >= 22.0 ? 11.0 : 9.5;
+                    var labelText = new FormattedText(
+                        pl.Section.Name,
+                        CultureInfo.InvariantCulture,
+                        FlowDirection.LeftToRight,
+                        _labelTypeface,
+                        fontSize,
+                        Brushes.White);
 
-                var textX = rect.X + 6.0;
-                var textY = rect.Y + (rect.Height - labelText.Height) / 2.0 - 0.5;
-                ctx.DrawText(shadowText, new Point(textX + 0.75, textY + 0.75));
-                ctx.DrawText(labelText, new Point(textX, textY));
+                    if (labelText.Width <= availableW)
+                    {
+                        var shadowText = new FormattedText(
+                            pl.Section.Name,
+                            CultureInfo.InvariantCulture,
+                            FlowDirection.LeftToRight,
+                            _labelTypeface,
+                            fontSize,
+                            new SolidColorBrush(Color.FromArgb(185, 14, 12, 10)));
+
+                        var textX = rect.X + (rect.Width - labelText.Width) / 2.0;
+                        var textY = rect.Y + (rect.Height - labelText.Height) / 2.0 - 0.5;
+                        ctx.DrawText(shadowText, new Point(textX + 0.75, textY + 0.75));
+                        ctx.DrawText(labelText, new Point(textX, textY));
+                    }
+                }
             }
         }
 
