@@ -8,6 +8,56 @@
              x:Class="Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer.LocalVideoPlayerView"
              x:DataType="localVideo:LocalVideoPlayerViewModel">
 
+    <UserControl.Styles>
+        <Style Selector="Button.videoPreviewOverlay">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalContentAlignment="Stretch"
+                                          VerticalContentAlignment="Stretch"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="Border.previewPlayBadge">
+            <Setter Property="Background" Value="#B81F1C1A"/>
+            <Setter Property="BorderBrush" Value="#4DFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="BoxShadow" Value="0 4 16 0 #66000000"/>
+            <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+            <Setter Property="RenderTransform" Value="scale(1)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <Style Selector="Button.videoPreviewOverlay:pointerover Border.previewPlayBadge">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
+            <Setter Property="RenderTransform" Value="scale(1.06)"/>
+        </Style>
+
+        <Style Selector="Button.videoPreviewOverlay:pressed Border.previewPlayBadge">
+            <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}"/>
+            <Setter Property="RenderTransform" Value="scale(0.97)"/>
+        </Style>
+
+        <Style Selector="Border.previewPausedPill">
+            <Setter Property="Background" Value="#A61D1A18"/>
+            <Setter Property="BorderBrush" Value="#2EFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+    </UserControl.Styles>
+
     <Panel Background="{DynamicResource DeepBackground}">
         <!-- Video Area -->
         <Border x:Name="playerCard"
@@ -15,14 +65,73 @@
                 IsVisible="{Binding CanShowPlayer}"
                 CornerRadius="8"
                 ClipToBounds="True">
-            <!-- Counter-transform: cancels the window-level LayoutTransformControl so the native
-                 VideoView HWND is placed at its correct physical bounds at any zoom level. -->
-            <LayoutTransformControl>
-                <LayoutTransformControl.LayoutTransform>
-                    <ScaleTransform ScaleX="{Binding InverseUiScale}" ScaleY="{Binding InverseUiScale}"/>
-                </LayoutTransformControl.LayoutTransform>
-                <vlc:VideoView x:Name="videoView" MediaPlayer="{Binding MediaPlayer}"/>
-            </LayoutTransformControl>
+            <Panel>
+                <!-- Counter-transform: cancels the window-level LayoutTransformControl so the native
+                     VideoView HWND is placed at its correct physical bounds at any zoom level. -->
+                <LayoutTransformControl>
+                    <LayoutTransformControl.LayoutTransform>
+                        <ScaleTransform ScaleX="{Binding InverseUiScale}" ScaleY="{Binding InverseUiScale}"/>
+                    </LayoutTransformControl.LayoutTransform>
+                    <vlc:VideoView x:Name="videoView"
+                                   MediaPlayer="{Binding MediaPlayer}"
+                                   IsVisible="{Binding ShowVideoView}"/>
+                </LayoutTransformControl>
+
+                <!-- Preview thumbnail & paused overlay shown before playback starts -->
+                <Button Classes="videoPreviewOverlay"
+                        IsVisible="{Binding ShowPausedOverlay}"
+                        Command="{Binding PlayFromOverlayCommand}"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        Cursor="Hand"
+                        Focusable="False">
+                    <Panel>
+                        <Image Source="{Binding Thumbnail}"
+                               Stretch="Uniform"
+                               IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+                        <Border IsHitTestVisible="False">
+                            <Border.Background>
+                                <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%" RadiusX="70%" RadiusY="70%">
+                                    <GradientStop Offset="0" Color="#18000000"/>
+                                    <GradientStop Offset="1" Color="#48000000"/>
+                                </RadialGradientBrush>
+                            </Border.Background>
+                        </Border>
+
+                        <StackPanel VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    Spacing="10"
+                                    IsHitTestVisible="False">
+                            <Border Classes="previewPlayBadge"
+                                    Width="60"
+                                    Height="60"
+                                    CornerRadius="30"
+                                    HorizontalAlignment="Center">
+                                <Path Data="M 10,7 L 10,23 L 23,15 Z"
+                                      Width="24"
+                                      Height="24"
+                                      Stretch="Uniform"
+                                      Fill="#F2ECE6"
+                                      Margin="3,0,0,0"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                            </Border>
+
+                            <Border Classes="previewPausedPill"
+                                    Padding="10,4"
+                                    CornerRadius="12"
+                                    HorizontalAlignment="Center">
+                                <TextBlock Text="Paused"
+                                           FontSize="12"
+                                           FontWeight="Medium"
+                                           Foreground="#E0DBD5"
+                                           HorizontalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                    </Panel>
+                </Button>
+            </Panel>
         </Border>
     </Panel>
 </UserControl>

@@ -15,6 +15,14 @@ public partial class LocalVideoPlayerView : ReactiveUserControl<LocalVideoPlayer
 
         videoView.SizeChanged += (_, _) => _cornerClipper.Clip();
 
+        // VideoView starts hidden behind the thumbnail overlay, so WindowFromPoint can't locate
+        // its companion HWND until playback first reveals it.
+        videoView.GetObservable(IsVisibleProperty).Subscribe(visible =>
+        {
+            if (visible && _cornerClipper.CompanionHwnd == IntPtr.Zero)
+                _cornerClipper.ScheduleClipWithRetry();
+        });
+
         videoView.EffectiveViewportChanged += (_, _) =>
         {
             if (videoView.IsEffectivelyVisible && _cornerClipper.CompanionHwnd == IntPtr.Zero)

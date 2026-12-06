@@ -1,8 +1,10 @@
 using System.IO;
+using System.Reactive;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Threading;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using LibVLCSharp.Shared;
 using ReactiveUI;
@@ -20,18 +22,26 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     private readonly IVideoStorageService _videoStorageService;
     private readonly IVideoStoryboardService _storyboardService;
     private readonly IVideoWaveformService _waveformService;
+    private readonly IVideoThumbnailService _thumbnailService;
     private readonly ILoggingService _loggingService;
     private LibVLC? _libVlc;
     private CancellationTokenSource? _storyboardCts;
     private CancellationTokenSource? _waveformCts;
+    private CancellationTokenSource? _thumbnailCts;
     private TimeSpan? _pendingStartSeek;
     private bool _hasAppliedInitialPlaybackSettings;
 
     private bool _isDisposed;
 
     [Reactive] public MediaPlayer? MediaPlayer { get; set; }
+    [Reactive] public Bitmap? Thumbnail { get; private set; }
+    [Reactive] public bool HasStartedPlayback { get; private set; }
 
     [ObservableAsProperty] public bool CanShowPlayer { get; }
+    [ObservableAsProperty] public bool ShowVideoView { get; }
+    [ObservableAsProperty] public bool ShowPausedOverlay { get; }
+
+    public ReactiveCommand<Unit, Unit> PlayFromOverlayCommand { get; }
 
     /// <summary>
     /// Completes once VLC has stopped and released the video file. Disposal hands the player off
@@ -47,6 +57,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         IVideoStorageService videoStorageService,
         IVideoStoryboardService storyboardService,
         IVideoWaveformService waveformService,
+        IVideoThumbnailService thumbnailService,
         ILoggingService loggingService,
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, settingsService, songStateService, mediaControlsFactory)
@@ -55,7 +66,13 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         _videoStorageService = videoStorageService;
         _storyboardService = storyboardService;
         _waveformService = waveformService;
+        _thumbnailService = thumbnailService;
         _loggingService = loggingService;
+
+        PlayFromOverlayCommand = ReactiveCommand.Create(
+                Play,
+                this.WhenAnyValue(x => x.InternalIsReady))
+            .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.Media, x => x.MediaPlayer, x => x.HasConfiguredState)
             .Where(tuple => tuple.Item1 != null && tuple.Item2 != null && tuple.Item3)
@@ -69,6 +86,16 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
                 (media, player) => media != null && player != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .ToPropertyEx(this, x => x.CanShowPlayer)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.CanShowPlayer, x => x.HasStartedPlayback,
+                (canShow, started) => canShow && started)
+            .ToPropertyEx(this, x => x.ShowVideoView)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.CanShowPlayer, x => x.HasStartedPlayback,
+                (canShow, started) => canShow && !started)
+            .ToPropertyEx(this, x => x.ShowPausedOverlay)
             .DisposeWith(Disposables);
 
         RxApp.MainThreadScheduler.Schedule(InitializeAsync);
@@ -124,6 +151,9 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
         player.Playing += (_, _) => Dispatcher.UIThread.Post(() =>
         {
+            if (!HasStartedPlayback)
+                HasStartedPlayback = true;
+
             UpdateState(true, "Playing");
             ApplyPendingPlaybackSettings();
         });
@@ -189,6 +219,9 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         try
         {
             _hasAppliedInitialPlaybackSettings = false;
+            HasStartedPlayback = false;
+            CancelThumbnailLoad();
+            SetThumbnail(null);
 
             using var vlcMedia = new Media(_libVlc, videoPath);
             MediaPlayer.Media = vlcMedia;
@@ -231,7 +264,14 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             }
 
             if (InitialRestorePlan?.Autoplay == true)
+            {
+                HasStartedPlayback = true;
                 MediaPlayer.Play();
+            }
+            else
+            {
+                _ = LoadThumbnailAsync(media.VideoId, videoPath, targetStart);
+            }
         }
         catch (Exception ex)
         {
@@ -311,11 +351,69 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         }
     }
 
+    private async Task LoadThumbnailAsync(Guid videoId, string videoPath, TimeSpan position)
+    {
+        CancelThumbnailLoad();
+        if (_isDisposed || HasStartedPlayback)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _thumbnailCts = cts;
+        var thumbnail = await _thumbnailService.GetLocalThumbnailAsync(videoId, videoPath, position, cts.Token);
+
+        if (_isDisposed || cts.IsCancellationRequested)
+        {
+            thumbnail?.Dispose();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_isDisposed || cts.IsCancellationRequested || HasStartedPlayback)
+            {
+                thumbnail?.Dispose();
+                return;
+            }
+
+            SetThumbnail(thumbnail);
+        });
+    }
+
+    private void CancelThumbnailLoad()
+    {
+        var cts = _thumbnailCts;
+        _thumbnailCts = null;
+        if (cts != null)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+
+    private void SetThumbnail(Bitmap? next)
+    {
+        var previous = Thumbnail;
+        Thumbnail = next;
+        previous?.Dispose();
+    }
+
     // --- IMediaPlayerAdapter Methods ---
     public override bool SupportsFinePlaybackRate => true;
     public override bool SupportsLiveScrubSeek => true;
 
-    public override void Play() => MediaPlayer?.Play();
+    public override void Play()
+    {
+        if (MediaPlayer == null)
+            return;
+
+        if (!HasStartedPlayback)
+        {
+            HasStartedPlayback = true;
+            CancelThumbnailLoad();
+        }
+
+        MediaPlayer.Play();
+    }
     public override void Pause() => MediaPlayer?.Pause();
 
     public override void SeekTo(TimeSpan time)
@@ -385,6 +483,8 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         {
             CancelStoryboardLoad();
             CancelWaveformLoad();
+            CancelThumbnailLoad();
+            SetThumbnail(null);
             var playerToDispose = MediaPlayer;
             MediaPlayer = null;
 
