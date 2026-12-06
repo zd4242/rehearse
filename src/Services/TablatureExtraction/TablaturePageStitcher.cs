@@ -1,0 +1,206 @@
+using Rehearse.Models;
+using Rehearse.Services.TablatureExtraction.Models;
+using SkiaSharp;
+
+namespace Rehearse.Services.TablatureExtraction;
+
+/// <summary>
+/// Composites cleaned tablature lines into uniform-width, multi-page lossless PNG sheets using
+/// SkiaSharp, applying optional sharpening and Light/Dark polarity normalization and emitting
+/// normalized vertical sync metadata for each line.
+/// </summary>
+public sealed class TablaturePageStitcher
+{
+    public IReadOnlyList<StitchedTablaturePage> StitchPages(
+        IReadOnlyList<CleanedTabLine> includedLines,
+        PageStitchOptions? options = null,
+        IReadOnlyDictionary<int, List<TablatureTimeRange>>? alternateOccurrencesByLineIndex = null)
+    {
+        if (includedLines.Count == 0)
+            return [];
+
+        var opts = options ?? new PageStitchOptions();
+        var linesPerPage = Math.Clamp(opts.LinesPerPage, 1, 20);
+        var pageGroups = PartitionIntoPages(includedLines, linesPerPage, opts.ManualPageBreakBeforeIndices);
+
+        // Normalize all pages to the same crisp horizontal line width.
+        var targetLineWidth = includedLines.Max(l => l.CleanedImage.Width);
+        var pages = new List<StitchedTablaturePage>(pageGroups.Count);
+
+        foreach (var group in pageGroups)
+        {
+            var page = RenderSinglePage(group, targetLineWidth, opts, alternateOccurrencesByLineIndex);
+            pages.Add(page);
+        }
+
+        return pages;
+    }
+
+    public static List<List<CleanedTabLine>> PartitionIntoPages(
+        IReadOnlyList<CleanedTabLine> lines,
+        int linesPerPage,
+        IReadOnlySet<int>? manualBreakBeforeIndices)
+    {
+        var pages = new List<List<CleanedTabLine>>();
+        var current = new List<CleanedTabLine>();
+
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            var hasManualBreak = i > 0
+                                 && manualBreakBeforeIndices != null
+                                 && manualBreakBeforeIndices.Contains(line.Index);
+
+            if (current.Count > 0 && (hasManualBreak || current.Count >= linesPerPage))
+            {
+                pages.Add(current);
+                current = [];
+            }
+
+            current.Add(line);
+        }
+
+        if (current.Count > 0)
+            pages.Add(current);
+
+        return pages;
+    }
+
+    private static StitchedTablaturePage RenderSinglePage(
+        List<CleanedTabLine> pageLines,
+        int targetLineWidth,
+        PageStitchOptions opts,
+        IReadOnlyDictionary<int, List<TablatureTimeRange>>? alternateOccurrencesByLineIndex)
+    {
+        var processedImages = new List<(CleanedTabLine Line, BgrImage Image, int ScaledHeight)>(pageLines.Count);
+
+        foreach (var line in pageLines)
+        {
+            var img = line.CleanedImage;
+
+            if (opts.Sharpen)
+                img = ImageProcessingPrimitives.ApplyLuminanceSharpen(img);
+
+            var shouldInvert = (opts.ColorMode == TablatureColorMode.Light && line.IsDarkMode)
+                               || (opts.ColorMode == TablatureColorMode.Dark && !line.IsDarkMode);
+            if (shouldInvert)
+                img = ImageProcessingPrimitives.InvertLightness(img);
+
+            var scale = (double)targetLineWidth / img.Width;
+            var scaledHeight = Math.Max(1, (int)Math.Round(img.Height * scale));
+            processedImages.Add((line, img, scaledHeight));
+        }
+
+        var pageWidth = targetLineWidth + 2 * opts.PagePaddingPx;
+        var pageHeight = 2 * opts.PagePaddingPx
+                         + processedImages.Sum(p => p.ScaledHeight)
+                         + Math.Max(0, processedImages.Count - 1) * opts.LineSpacingPx;
+
+        var pageBg = ResolvePageBackground(pageLines[0], opts.ColorMode);
+
+        using var surface = SKSurface.Create(new SKImageInfo(pageWidth, pageHeight, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        var canvas = surface.Canvas;
+        canvas.Clear(new SKColor(pageBg.R, pageBg.G, pageBg.B));
+
+        var syncInfos = new List<TablatureLineSyncInfo>(processedImages.Count);
+        var currentY = opts.PagePaddingPx;
+
+        using var paint = new SKPaint
+        {
+            IsAntialias = true,
+            FilterQuality = SKFilterQuality.High
+        };
+
+        foreach (var (line, img, scaledHeight) in processedImages)
+        {
+            using var lineBitmap = CreateSkBitmapFromBgr(img);
+            var destRect = new SKRect(
+                opts.PagePaddingPx,
+                currentY,
+                opts.PagePaddingPx + targetLineWidth,
+                currentY + scaledHeight);
+
+            canvas.DrawBitmap(lineBitmap, destRect, paint);
+
+            List<TablatureTimeRange>? alternates = null;
+            if (alternateOccurrencesByLineIndex != null
+                && alternateOccurrencesByLineIndex.TryGetValue(line.Index, out var foundAlternates)
+                && foundAlternates.Count > 0)
+            {
+                alternates = foundAlternates;
+            }
+
+            syncInfos.Add(new TablatureLineSyncInfo(
+                StartSeconds: line.StartSeconds,
+                EndSeconds: line.EndSeconds,
+                NormalizedTopY: Math.Round((double)currentY / pageHeight, 4),
+                NormalizedBottomY: Math.Round((double)(currentY + scaledHeight) / pageHeight, 4),
+                AlternateOccurrences: alternates));
+
+            currentY += scaledHeight + opts.LineSpacingPx;
+        }
+
+        using var snapshot = surface.Snapshot();
+        using var data = snapshot.Encode(SKEncodedImageFormat.Png, 100);
+        return new StitchedTablaturePage(data.ToArray(), pageWidth, pageHeight, syncInfos);
+    }
+
+    private static RgbColor ResolvePageBackground(CleanedTabLine referenceLine, TablatureColorMode colorMode)
+    {
+        var shouldInvert = (colorMode == TablatureColorMode.Light && referenceLine.IsDarkMode)
+                           || (colorMode == TablatureColorMode.Dark && !referenceLine.IsDarkMode);
+
+        if (!shouldInvert)
+            return referenceLine.BackgroundColor;
+
+        var bg = referenceLine.BackgroundColor;
+        var luma = bg.Luma;
+        var shift = (255.0 - luma) - luma;
+        return new RgbColor(
+            (byte)Math.Clamp(Math.Round(bg.R + shift), 0, 255),
+            (byte)Math.Clamp(Math.Round(bg.G + shift), 0, 255),
+            (byte)Math.Clamp(Math.Round(bg.B + shift), 0, 255));
+    }
+
+    public static SKBitmap CreateSkBitmapFromBgr(BgrImage image)
+    {
+        var bitmap = new SKBitmap(new SKImageInfo(image.Width, image.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        var src = image.Pixels;
+        var pixelCount = image.Width * image.Height;
+        var bgra = new byte[pixelCount * 4];
+
+        for (int s = 0, d = 0; s < pixelCount * 3; s += 3, d += 4)
+        {
+            bgra[d] = src[s];
+            bgra[d + 1] = src[s + 1];
+            bgra[d + 2] = src[s + 2];
+            bgra[d + 3] = 255;
+        }
+
+        System.Runtime.InteropServices.Marshal.Copy(bgra, 0, bitmap.GetPixels(), bgra.Length);
+        return bitmap;
+    }
+
+    public static BgrImage CreateBgrFromSkBitmap(SKBitmap bitmap)
+    {
+        using var converted = bitmap.ColorType == SKColorType.Bgra8888
+            ? null
+            : bitmap.Copy(SKColorType.Bgra8888);
+        var source = converted ?? bitmap;
+
+        var width = source.Width;
+        var height = source.Height;
+        var bgra = new byte[width * height * 4];
+        System.Runtime.InteropServices.Marshal.Copy(source.GetPixels(), bgra, 0, bgra.Length);
+
+        var bgr = new byte[width * height * 3];
+        for (int s = 0, d = 0; s < bgra.Length; s += 4, d += 3)
+        {
+            bgr[d] = bgra[s];
+            bgr[d + 1] = bgra[s + 1];
+            bgr[d + 2] = bgra[s + 2];
+        }
+
+        return new BgrImage(width, height, bgr);
+    }
+}

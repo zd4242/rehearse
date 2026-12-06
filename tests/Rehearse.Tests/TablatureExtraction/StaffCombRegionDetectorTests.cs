@@ -1,0 +1,86 @@
+using Rehearse.Services.TablatureExtraction;
+using Rehearse.Services.TablatureExtraction.Models;
+
+namespace Rehearse.Tests.TablatureExtraction;
+
+public class StaffCombRegionDetectorTests
+{
+    private readonly StaffCombRegionDetector _detector = new();
+
+    [Fact]
+    public async Task DetectAsync_LightModeWithFretboardDistractor_FindsTabOnlyAndPairsNotation()
+    {
+        var frames = new List<VideoFrame>
+        {
+            new(1.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, darkMode: false, SyntheticTabFrameBuilder.PatternA, verticalPlayheadXRatio: 0.2)),
+            new(3.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, darkMode: false, SyntheticTabFrameBuilder.PatternA, verticalPlayheadXRatio: 0.6)),
+            new(6.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, darkMode: false, SyntheticTabFrameBuilder.PatternB, verticalPlayheadXRatio: 0.4))
+        };
+
+        var proposal = await _detector.DetectAsync(frames);
+
+        Assert.True(proposal.Found);
+        Assert.Equal(TablatureLayoutMode.SingleLine, proposal.LayoutMode);
+        Assert.True(proposal.Confidence >= 0.5);
+
+        // Must select the TAB staff in the bottom half (y ~ 390..460), not the guitar fretboard at top (y ~ 30..160).
+        Assert.True(proposal.TabOnlyRect.Y >= 340, $"Expected TAB rect in lower half, got Y={proposal.TabOnlyRect.Y}");
+        Assert.True(proposal.TabOnlyRect.Bottom <= 520);
+
+        // Must pair the 5-line standard notation above into FullSystemRect.
+        Assert.NotNull(proposal.FullSystemRect);
+        Assert.True(proposal.FullSystemRect!.Value.Y < proposal.TabOnlyRect.Y - 40);
+        Assert.True(proposal.FullSystemRect.Value.Bottom >= proposal.TabOnlyRect.Bottom);
+    }
+
+    [Fact]
+    public async Task DetectAsync_DarkModeWithMeasureHighlightAndFretboard_FindsDarkTabCleanly()
+    {
+        var frames = new List<VideoFrame>
+        {
+            new(2.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, darkMode: true, SyntheticTabFrameBuilder.PatternA, highlightedMeasureIndex: 0)),
+            new(4.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, darkMode: true, SyntheticTabFrameBuilder.PatternA, highlightedMeasureIndex: 2)),
+            new(7.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, darkMode: true, SyntheticTabFrameBuilder.PatternB, highlightedMeasureIndex: 1))
+        };
+
+        var proposal = await _detector.DetectAsync(frames);
+
+        Assert.True(proposal.Found);
+        Assert.Equal(TablatureLayoutMode.SingleLine, proposal.LayoutMode);
+        Assert.True(proposal.TabOnlyRect.Y >= 340);
+        Assert.NotNull(proposal.FullSystemRect);
+    }
+
+    [Fact]
+    public async Task DetectAsync_DualAlternatingLayout_FindsBothVerticalSlots()
+    {
+        var frames = new List<VideoFrame>
+        {
+            new(1.0, SyntheticTabFrameBuilder.RenderDualAlternatingFrame(800, 380, darkMode: false, SyntheticTabFrameBuilder.PatternA, SyntheticTabFrameBuilder.PatternB, topPlayheadRatio: 0.3)),
+            new(4.0, SyntheticTabFrameBuilder.RenderDualAlternatingFrame(800, 380, darkMode: false, SyntheticTabFrameBuilder.PatternA, SyntheticTabFrameBuilder.PatternB, bottomPlayheadRatio: 0.5))
+        };
+
+        var proposal = await _detector.DetectAsync(frames);
+
+        Assert.True(proposal.Found);
+        Assert.Equal(TablatureLayoutMode.DualAlternating, proposal.LayoutMode);
+        Assert.NotNull(proposal.SecondaryTabRect);
+        Assert.True(proposal.TabOnlyRect.Bottom < proposal.SecondaryTabRect!.Value.Y);
+    }
+
+    [Fact]
+    public async Task DetectAsync_NonTabFramesOnly_ReturnsNotFound()
+    {
+        var frames = new List<VideoFrame>
+        {
+            new(1.0, SyntheticTabFrameBuilder.RenderNonTabFrame(640, 360, seed: 1)),
+            new(3.0, SyntheticTabFrameBuilder.RenderNonTabFrame(640, 360, seed: 2)),
+            new(5.0, SyntheticTabFrameBuilder.RenderNonTabFrame(640, 360, seed: 3))
+        };
+
+        var proposal = await _detector.DetectAsync(frames);
+
+        Assert.False(proposal.Found);
+        Assert.Equal(TablatureLayoutMode.None, proposal.LayoutMode);
+    }
+}
