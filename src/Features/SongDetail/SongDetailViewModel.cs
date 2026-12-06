@@ -44,7 +44,12 @@ public class SongDetailViewModel : ViewModelBase
     [Reactive] public string? Notes { get; set; }
 
     [Reactive] public ObservableCollection<SongTabViewModel> SongTabViewModels { get; set; } = [];
+    [Reactive] public SongTabViewModel? HomeTab { get; private set; }
     [Reactive] public SongTabViewModel? SelectedTab { get; set; }
+    [Reactive] public SongTabViewModel? SelectedMediaTab { get; set; }
+
+    // Scrollable media tabs shown in the header TabStrip (excludes the pinned Home tab).
+    public ObservableCollection<SongTabViewModel> MediaTabViewModels { get; } = [];
 
     // The video whose loop sections and transport controls are shown. Stays set while a
     // non-video tab is selected, since a hidden video keeps playing and remains controllable.
@@ -84,6 +89,7 @@ public class SongDetailViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsSecondaryPaneActive { get; }
 
     public ICommand NavigateBackCommand { get; }
+    public ICommand SelectHomeTabCommand { get; }
     public ICommand SelectSidebarPanelCommand { get; }
     public ICommand CloseSidebarCommand { get; }
     public ICommand ToggleTransportBarCommand { get; }
@@ -303,6 +309,12 @@ public class SongDetailViewModel : ViewModelBase
                 _modalService.ShowModal(CreateEditSongViewModel(_currentSong));
         });
 
+        SelectHomeTabCommand = ReactiveCommand.Create(() =>
+        {
+            if (HomeTab != null)
+                SelectedTab = HomeTab;
+        });
+
         // Manage the IsSelected state of tabs
         this.WhenAnyValue(x => x.SelectedTab)
             .Subscribe(selected =>
@@ -319,6 +331,8 @@ public class SongDetailViewModel : ViewModelBase
                 if (_isReorderingTabs || selected == null)
                     return;
 
+                SelectedMediaTab = selected.IsHome ? null : selected;
+
                 if (selected.IsVideo)
                     ActiveVideoTab = selected;
 
@@ -331,6 +345,16 @@ public class SongDetailViewModel : ViewModelBase
 
                 ActivePane = SplitPane.Primary;
                 PersistSelectedTabState();
+            })
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.SelectedMediaTab)
+            .Subscribe(mediaTab =>
+            {
+                if (_isReorderingTabs || mediaTab == null || SelectedTab == mediaTab)
+                    return;
+
+                SelectedTab = mediaTab;
             })
             .DisposeWith(Disposables);
 
@@ -361,6 +385,9 @@ public class SongDetailViewModel : ViewModelBase
                             RemoveFromMirrors(item);
                     break;
                 case System.Collections.Specialized.NotifyCollectionChangedAction.Reset:
+                    HomeTab = null;
+                    MediaTabViewModels.Clear();
+                    SelectedMediaTab = null;
                     SongTabViewModelsForContent.Clear();
                     VideoTabViewModels.Clear();
                     ActiveVideoTab = null;
@@ -424,6 +451,11 @@ public class SongDetailViewModel : ViewModelBase
 
     private void AddToMirrors(SongTabViewModel tab)
     {
+        if (tab.IsHome)
+            HomeTab = tab;
+        else
+            MediaTabViewModels.Add(tab);
+
         SongTabViewModelsForContent.Add(tab);
         if (tab.IsVideo)
             VideoTabViewModels.Add(tab);
@@ -431,6 +463,10 @@ public class SongDetailViewModel : ViewModelBase
 
     private void RemoveFromMirrors(SongTabViewModel tab)
     {
+        if (HomeTab == tab)
+            HomeTab = null;
+
+        MediaTabViewModels.Remove(tab);
         SongTabViewModelsForContent.Remove(tab);
         VideoTabViewModels.Remove(tab);
         if (ActiveVideoTab == tab)
@@ -1003,13 +1039,14 @@ public class SongDetailViewModel : ViewModelBase
         tab.EditingName = tab.Title;
     }
 
-    public void MoveTab(SongTabViewModel tab, int targetIndex)
+    public void MoveTab(SongTabViewModel tab, int targetMediaIndex)
     {
         if (tab.Media == null || _currentSong == null)
             return;
 
         var sourceIdx = SongTabViewModels.IndexOf(tab);
-        if (sourceIdx < 0)
+        var mediaSourceTabIdx = MediaTabViewModels.IndexOf(tab);
+        if (sourceIdx < 0 || mediaSourceTabIdx < 0)
             return;
 
         var firstMediaIdx = -1;
@@ -1025,7 +1062,8 @@ public class SongDetailViewModel : ViewModelBase
         if (firstMediaIdx < 0)
             return;
 
-        var clampedTargetIdx = Math.Clamp(targetIndex, firstMediaIdx, SongTabViewModels.Count - 1);
+        var clampedMediaTargetIdx = Math.Clamp(targetMediaIndex, 0, MediaTabViewModels.Count - 1);
+        var clampedTargetIdx = Math.Clamp(firstMediaIdx + clampedMediaTargetIdx, firstMediaIdx, SongTabViewModels.Count - 1);
         if (sourceIdx == clampedTargetIdx)
             return;
 
@@ -1035,12 +1073,14 @@ public class SongDetailViewModel : ViewModelBase
         try
         {
             SongTabViewModels.Move(sourceIdx, clampedTargetIdx);
+            MediaTabViewModels.Move(mediaSourceTabIdx, clampedMediaTargetIdx);
         }
         finally
         {
             _isReorderingTabs = false;
         }
         SelectedTab = previousSelected;
+        SelectedMediaTab = previousSelected is { IsHome: false } ? previousSelected : null;
 
         var mediaSourceIdx = _currentSong.Media.IndexOf(tab.Media);
         if (mediaSourceIdx < 0)

@@ -164,7 +164,6 @@ public class TablatureCarouselControl : Control
 
     private int LastIndex => _items.Count - 1;
     private bool IsReordering => _reorderSourceIndex >= 0;
-    private bool IsFreeScrolling => TablatureZoom.IsZoomed(Zoom);
     private Point ViewportCentre => new(Bounds.Width / 2, Bounds.Height / 2);
     private double WheelStepPixels => Bounds.Height * _wheelStepViewportFraction;
     private static double NowMs => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
@@ -818,13 +817,13 @@ public class TablatureCarouselControl : Control
             return;
 
         // A press that never became a drag is a click: bring whichever page was hit to rest.
-        // Zoomed in, the page being read stays where the user left it.
         var clickedIndex = HitTestIndex(releasePoint);
-        if (clickedIndex < 0 || (IsFreeScrolling && clickedIndex == SelectedIndex))
+        if (clickedIndex < 0)
             return;
 
-        PublishSelection(RestingOffsetFor(clickedIndex));
-        AnimateTo(RestingOffsetFor(clickedIndex));
+        var targetOffset = RestingOffsetFor(clickedIndex);
+        PublishSelection(targetOffset);
+        AnimateTo(targetOffset);
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)

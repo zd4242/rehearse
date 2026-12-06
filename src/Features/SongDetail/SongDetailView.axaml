@@ -163,6 +163,56 @@
             <Setter Property="BoxShadow" Value="0 4 12 0 #66000000"/>
         </Style>
 
+        <!-- Pinned Home tab styled identically to TabStripItem -->
+        <Style Selector="Button.pinnedHomeTab">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="MinWidth" Value="36"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_LayoutRoot"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            ClipToBounds="True">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Padding="{TemplateBinding Padding}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.pinnedHomeTab:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+            <Setter Property="Foreground" Value="#F0ECE8"/>
+        </Style>
+        <Style Selector="Button.pinnedHomeTab:pressed">
+            <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+        </Style>
+        <Style Selector="Button.pinnedHomeTab.selected">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.pinnedHomeTab.selected:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+        </Style>
+
         <!-- Media-type tab icons and matching active indicator bar -->
         <Style Selector="Border.songTab PathIcon.tabTypeIcon">
             <Setter Property="Width" Value="14"/>
@@ -294,44 +344,61 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Inline Tab Bar -->
-                <ScrollViewer x:Name="SongTabsScrollViewer"
-                              Grid.Column="2"
-                              HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Disabled"
-                              AllowAutoHide="False"
-                              input:MiddleMouseAutoScroll.IsEnabled="True"
-                              VerticalAlignment="Center">
-                    <TabStrip x:Name="SongTabsStrip"
-                              ItemsSource="{Binding SongTabViewModels}"
-                              SelectedItem="{Binding SelectedTab}">
-                        <TabStrip.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal"/>
-                            </ItemsPanelTemplate>
-                        </TabStrip.ItemsPanel>
-                        <TabStrip.ItemTemplate>
-                            <DataTemplate x:DataType="tabs1:SongTabViewModel">
-                                <Border Classes="songTab"
-                                        Classes.tablature="{Binding IsTablature}"
-                                        Classes.youtube="{Binding IsYouTube}"
-                                        Classes.localVideo="{Binding IsLocalVideo}"
-                                        Background="Transparent"
-                                        HorizontalAlignment="Stretch"
-                                        VerticalAlignment="Stretch"
-                                        ToolTip.Tip="{Binding Title}">
+                <!-- Inline Tab Bar (pinned Home tab + scrollable media tabs) -->
+                <Grid Grid.Column="2"
+                      ColumnDefinitions="Auto,*"
+                      VerticalAlignment="Center">
+                    <Button Grid.Column="0"
+                            Classes="pinnedHomeTab"
+                            Classes.selected="{Binding HomeTab.IsSelected, FallbackValue=False}"
+                            Command="{Binding SelectHomeTabCommand}"
+                            VerticalAlignment="Top"
+                            ToolTip.Tip="Home">
+                        <Border Classes="songTab"
+                                Background="Transparent"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch">
+                            <Panel>
+                                <PathIcon Data="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"
+                                          Width="16"
+                                          Height="16"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+                                <Border Classes="tabSelectedPipe"
+                                        IsVisible="{Binding HomeTab.IsSelected, FallbackValue=False}"/>
+                            </Panel>
+                        </Border>
+                    </Button>
+
+                    <ScrollViewer x:Name="SongTabsScrollViewer"
+                                  Grid.Column="1"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled"
+                                  AllowAutoHide="False"
+                                  input:MiddleMouseAutoScroll.IsEnabled="True"
+                                  VerticalAlignment="Top">
+                        <TabStrip x:Name="SongTabsStrip"
+                                  ItemsSource="{Binding MediaTabViewModels}"
+                                  SelectedItem="{Binding SelectedMediaTab, Mode=TwoWay}">
+                            <TabStrip.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </TabStrip.ItemsPanel>
+                            <TabStrip.ItemTemplate>
+                                <DataTemplate x:DataType="tabs1:SongTabViewModel">
+                                    <Border Classes="songTab"
+                                            Classes.tablature="{Binding IsTablature}"
+                                            Classes.youtube="{Binding IsYouTube}"
+                                            Classes.localVideo="{Binding IsLocalVideo}"
+                                            Background="Transparent"
+                                            HorizontalAlignment="Stretch"
+                                            VerticalAlignment="Stretch"
+                                            ToolTip.Tip="{Binding Title}">
                                         <Panel>
-                                            <PathIcon Data="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"
-                                                      Width="16"
-                                                      Height="16"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center"
-                                                      IsVisible="{Binding IsHome}"/>
-                                            <!-- Keep the context menu on the non-home container so the home tab never shows one. -->
                                             <Border Background="Transparent"
                                                     MinWidth="136"
-                                                    Padding="10,0,10,0"
-                                                    IsVisible="{Binding !IsHome}">
+                                                    Padding="10,0,10,0">
                                                 <Border.ContextMenu>
                                                     <ContextMenu>
                                                         <MenuItem Header="Rename"
@@ -390,7 +457,8 @@
                                 </DataTemplate>
                             </TabStrip.ItemTemplate>
                         </TabStrip>
-                </ScrollViewer>
+                    </ScrollViewer>
+                </Grid>
 
                 <!-- Top-right workspace panel toggles + overflow menu -->
                 <StackPanel Grid.Column="3"
