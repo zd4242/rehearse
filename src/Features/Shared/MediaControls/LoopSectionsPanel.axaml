@@ -371,8 +371,7 @@
                             Padding="{TemplateBinding Padding}"
                             MinHeight="{TemplateBinding MinHeight}">
                         <Grid ColumnDefinitions="*,Auto">
-                            <ContentPresenter x:Name="PART_ContentPresenter"
-                                              Grid.Column="0"
+                            <ContentPresenter Grid.Column="0"
                                               Content="{TemplateBinding Content}"
                                               ContentTemplate="{TemplateBinding ContentTemplate}"
                                               VerticalAlignment="Center"/>
