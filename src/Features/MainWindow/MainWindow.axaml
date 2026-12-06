@@ -216,7 +216,7 @@ mc:Ignorable="d"
         </Grid>
 
         <!-- Main Content -->
-        <Panel Grid.Row="1" Background="{DynamicResource DeepBackground}">
+        <Panel x:Name="MainContentPanel" Grid.Row="1" Background="{DynamicResource DeepBackground}">
             <!-- Keep the active page mounted while Settings is open so native video HWNDs
                  (WebView and VLC) are merely hidden instead of torn down and recreated. -->
             <TransitioningContentControl Content="{Binding CurrentPage}"

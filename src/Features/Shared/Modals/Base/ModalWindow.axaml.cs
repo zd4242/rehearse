@@ -10,10 +10,12 @@ public partial class ModalWindow : Window
     {
         InitializeComponent();
 
-        // Prevent Alt+F4 or other OS-driven closes — always close via ModalService.CloseModal().
+        // Prevent Alt+F4 or other OS-driven closes — always close via ModalService.CloseModal(),
+        // except when the owner window or application itself is shutting down.
         Closing += (_, e) =>
         {
-            if (!_isClosingIntentionally)
+            if (!_isClosingIntentionally
+                && e.CloseReason is not (WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown))
                 e.Cancel = true;
         };
     }

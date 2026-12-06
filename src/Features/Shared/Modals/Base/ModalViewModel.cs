@@ -23,6 +23,15 @@ public class ModalViewModel : ViewModelBase
         {
             this.RaiseAndSetIfChanged(ref _content, value);
         }
+    }
 
+    private CornerRadius _overlayCornerRadius;
+    public CornerRadius OverlayCornerRadius
+    {
+        get => _overlayCornerRadius;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _overlayCornerRadius, value);
+        }
     }
 }

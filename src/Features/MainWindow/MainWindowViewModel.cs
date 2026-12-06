@@ -61,6 +61,7 @@ public class MainWindowViewModel : ViewModelBase
         ISettingsService settingsService,
         ISongStateService songStateService,
         ISongDataService songDataService,
+        IModalService modalService,
         ILoggingService loggingService)
     {
         _settingsService = settingsService;
@@ -100,7 +101,7 @@ public class MainWindowViewModel : ViewModelBase
             .DisposeWith(Disposables);
 
         var canOpenSettings = this.WhenAnyValue(x => x.IsSettingsOpen)
-            .Select(isOpen => !isOpen);
+            .CombineLatest(modalService.IsModalOpenObservable, (isSettingsOpen, isModalOpen) => !isSettingsOpen && !isModalOpen);
 
         OpenSettingsCommand = ReactiveCommand.Create(OpenSettings, canOpenSettings);
 

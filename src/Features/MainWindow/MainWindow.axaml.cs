@@ -90,12 +90,23 @@ public partial class MainWindow : Window
         _modalWindow = new ModalWindow { DataContext = modalVm };
 
         SyncModalBounds();
+
+        void OnLayoutUpdated(object? sender, EventArgs e) => SyncModalBounds();
+        void OnPositionChanged(object? sender, PixelPointEventArgs e) => SyncModalBounds();
+        void OnScalingChanged(object? sender, EventArgs e) => SyncModalBounds();
+
+        MainContentPanel.LayoutUpdated += OnLayoutUpdated;
+        PositionChanged += OnPositionChanged;
+        ScalingChanged += OnScalingChanged;
+
         _modalBoundsSync = new CompositeDisposable(
-            this.GetObservable(BoundsProperty).Select(_ => Unit.Default)
-                .Merge(Observable.FromEventPattern<PixelPointEventArgs>(
-                    h => PositionChanged += h, h => PositionChanged -= h)
-                    .Select(_ => Unit.Default))
-                .Subscribe(_ => SyncModalBounds()));
+            Disposable.Create(() =>
+            {
+                MainContentPanel.LayoutUpdated -= OnLayoutUpdated;
+                PositionChanged -= OnPositionChanged;
+                ScalingChanged -= OnScalingChanged;
+            }),
+            this.GetObservable(WindowStateProperty).Subscribe(_ => SyncModalBounds()));
 
         _modalWindow.Show(this);
 
@@ -117,10 +128,38 @@ public partial class MainWindow : Window
 
     private void SyncModalBounds()
     {
-        if (_modalWindow is null) return;
-        _modalWindow.Width = ClientSize.Width;
-        _modalWindow.Height = ClientSize.Height;
-        _modalWindow.Position = Position;
+        if (_modalWindow is null || WindowState == WindowState.Minimized)
+            return;
+
+        var contentBounds = MainContentPanel.Bounds;
+        if (contentBounds.Width <= 0 || contentBounds.Height <= 0)
+            return;
+
+        var topLeft = MainContentPanel.PointToScreen(default);
+        var bottomRight = MainContentPanel.PointToScreen(new Point(contentBounds.Width, contentBounds.Height));
+        var scaling = DesktopScaling;
+        var width = Math.Max(0, (bottomRight.X - topLeft.X) / scaling);
+        var height = Math.Max(0, (bottomRight.Y - topLeft.Y) / scaling);
+
+        if (_modalWindow.Position != topLeft)
+            _modalWindow.Position = topLeft;
+        if (Math.Abs(_modalWindow.Width - width) > 0.01)
+            _modalWindow.Width = width;
+        if (Math.Abs(_modalWindow.Height - height) > 0.01)
+            _modalWindow.Height = height;
+
+        if (_modalWindow.DataContext is ModalViewModel modalVm)
+            modalVm.OverlayCornerRadius = GetModalOverlayCornerRadius();
+    }
+
+    private CornerRadius GetModalOverlayCornerRadius()
+    {
+        // Windows 11 DWM rounds non-maximized top-level windows with an 8 DIP radius;
+        // match the bottom corners so the borderless modal backdrop doesn't extend past them.
+        if (WindowState == WindowState.Normal && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            return new CornerRadius(0, 0, 8, 8);
+
+        return new CornerRadius(0);
     }
 
     private void UpdateMaximizeRestoreButton()
@@ -191,6 +230,9 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        _modalBoundsSync?.Dispose();
+        _modalBoundsSync = null;
+
         if (DataContext is MainWindowViewModel vm)
             vm.FlushPendingSongState();
 
