@@ -33,6 +33,7 @@ public sealed class ScrubbableTimecodeControl : UserControl
     }
 
     public event EventHandler<double>? WheelDeltaRequested;
+    public event EventHandler? DragStarted;
     public event EventHandler<double>? DragDeltaRequested;
     public event EventHandler? DragCompleted;
     public event EventHandler<TimeSpan>? DirectTimeCommitted;
@@ -201,6 +202,7 @@ public sealed class ScrubbableTimecodeControl : UserControl
             _isDragging = true;
             _lastDragX = pos.X;
             _pillBorder.Background = _activeBg;
+            DragStarted?.Invoke(this, EventArgs.Empty);
             return;
         }
 

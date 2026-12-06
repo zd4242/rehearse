@@ -76,13 +76,13 @@
             <TextBlock Text="Loop Boundary Audio Preview"
                        FontWeight="SemiBold"
                        FontSize="13"/>
-            <TextBlock Text="Length of the audio window looped at a loop section's start or end while fine-tuning the boundary (scroll wheel or marker drag)."
+            <TextBlock Text="Length of the audio window auditioned at a loop section's start or end when fine-tuning a boundary."
                        Opacity="0.6"
                        FontSize="12"
                        TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0" VerticalAlignment="Center">
-                <Slider Minimum="0.05"
-                        Maximum="1.0"
+                <Slider Minimum="0.15"
+                        Maximum="1.5"
                         TickFrequency="0.05"
                         IsSnapToTickEnabled="True"
                         Value="{Binding LoopBoundaryAudioPreviewSeconds}"
@@ -92,6 +92,21 @@
                            VerticalAlignment="Center"
                            MinWidth="48"/>
             </StackPanel>
+        </StackPanel>
+
+        <!-- Timeline Group Labels -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Always Show Timeline Group Labels"
+                       FontWeight="SemiBold"
+                       FontSize="13"/>
+            <TextBlock Text="Display group names permanently below timeline group brackets instead of only on hover."
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"/>
+            <ToggleSwitch IsChecked="{Binding AlwaysShowTimelineGroupLabels}"
+                          OnContent="Always Visible"
+                          OffContent="On Hover"
+                          Margin="0,4,0,0"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

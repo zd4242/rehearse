@@ -19,9 +19,11 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     private readonly IVlcInitializationService _vlcInitializationService;
     private readonly IVideoStorageService _videoStorageService;
     private readonly IVideoStoryboardService _storyboardService;
+    private readonly IVideoWaveformService _waveformService;
     private readonly ILoggingService _loggingService;
     private LibVLC? _libVlc;
     private CancellationTokenSource? _storyboardCts;
+    private CancellationTokenSource? _waveformCts;
     private TimeSpan? _pendingStartSeek;
     private bool _hasAppliedInitialPlaybackSettings;
 
@@ -44,6 +46,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         IVlcInitializationService vlcInitializationService,
         IVideoStorageService videoStorageService,
         IVideoStoryboardService storyboardService,
+        IVideoWaveformService waveformService,
         ILoggingService loggingService,
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, settingsService, songStateService, mediaControlsFactory)
@@ -51,6 +54,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         _vlcInitializationService = vlcInitializationService;
         _videoStorageService = videoStorageService;
         _storyboardService = storyboardService;
+        _waveformService = waveformService;
         _loggingService = loggingService;
 
         this.WhenAnyValue(x => x.Media, x => x.MediaPlayer, x => x.HasConfiguredState)
@@ -210,6 +214,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             {
                 InternalDuration = duration;
                 _ = LoadStoryboardAsync(media.VideoId, videoPath, duration);
+                _ = LoadWaveformAsync(media.VideoId, videoPath, duration);
             }
 
             var targetStart = InitialRestorePlan?.ResolveStartPosition(duration) ?? TimeSpan.Zero;
@@ -273,18 +278,73 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         }
     }
 
+    private async Task LoadWaveformAsync(Guid videoId, string videoPath, TimeSpan duration)
+    {
+        CancelWaveformLoad();
+        if (_isDisposed)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _waveformCts = cts;
+        var waveform = await _waveformService.GetLocalWaveformAsync(videoId, videoPath, duration, cts.Token);
+
+        if (_isDisposed || cts.IsCancellationRequested)
+            return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_isDisposed || cts.IsCancellationRequested)
+                return;
+
+            MediaControlsViewModel.SetWaveform(waveform);
+        });
+    }
+
+    private void CancelWaveformLoad()
+    {
+        var cts = _waveformCts;
+        _waveformCts = null;
+        if (cts != null)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+
     // --- IMediaPlayerAdapter Methods ---
     public override bool SupportsFinePlaybackRate => true;
+    public override bool SupportsLiveScrubSeek => true;
 
     public override void Play() => MediaPlayer?.Play();
     public override void Pause() => MediaPlayer?.Pause();
 
     public override void SeekTo(TimeSpan time)
     {
+        var clamped = ClampToDuration(time);
+        ApplySeek(clamped);
+        PersistPositionNow(clamped);
+    }
+
+    public override void SeekPausedTo(TimeSpan time)
+    {
+        var clamped = ClampToDuration(time);
+        if (MediaPlayer != null && MediaPlayer.IsPlaying)
+            MediaPlayer.Pause();
+
+        ApplySeek(clamped);
+    }
+
+    private TimeSpan ClampToDuration(TimeSpan time)
+    {
         var clamped = time < TimeSpan.Zero ? TimeSpan.Zero : time;
         if (InternalDuration > TimeSpan.Zero && clamped > InternalDuration)
             clamped = InternalDuration;
 
+        return clamped;
+    }
+
+    private void ApplySeek(TimeSpan clamped)
+    {
         if (MediaPlayer != null && MediaPlayer.IsSeekable)
         {
             _pendingStartSeek = null;
@@ -296,8 +356,6 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             _pendingStartSeek = clamped;
             InternalCurrentTime = clamped;
         }
-
-        PersistPositionNow(clamped);
     }
 
     public override void SetPlaybackRate(double rate)
@@ -326,6 +384,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         if (disposing)
         {
             CancelStoryboardLoad();
+            CancelWaveformLoad();
             var playerToDispose = MediaPlayer;
             MediaPlayer = null;
 

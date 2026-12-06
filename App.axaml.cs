@@ -55,6 +55,7 @@ public partial class App : Application
         services.AddSingleton<IHotkeyService, HotkeyService>();
         services.AddSingleton<IVlcInitializationService, VlcInitializationService>();
         services.AddSingleton<IVideoStoryboardService, VideoStoryboardService>();
+        services.AddSingleton<IVideoWaveformService, LocalVideoWaveformProvider>();
         services.AddSingleton<IVideoStorageService, FileVideoStorageService>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
         services.AddSingleton<IMediaLinkService, MediaLinkService>();

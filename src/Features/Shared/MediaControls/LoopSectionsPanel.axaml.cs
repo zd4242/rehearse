@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.ReactiveUI;
@@ -5,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReactiveUI;
 using Rehearse.Models;
+using System.Globalization;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 
@@ -91,29 +93,8 @@ public partial class LoopSectionsPanel : ReactiveUserControl<MediaControlsViewMo
         _draggedItem = section;
         _pressPoint = e.GetPosition(this);
 
-        // Selection
-        var multi = viewModel.LoopingManager.MultiLoopSectionModeActive;
-        var selected = viewModel.LoopingManager.SelectedLoopSections;
-        if (multi)
-        {
-            if (selected.Contains(section))
-                selected.Remove(section);
-            else
-                selected.Add(section);
-        }
-        else
-        {
-            var alreadyOnly = selected.Count == 1 && selected[0] == section;
-            if (alreadyOnly)
-            {
-                viewModel.SeekToLoopSection(section);
-            }
-            else
-            {
-                selected.Clear();
-                selected.Add(section);
-            }
-        }
+        // Selection (supports plain click, Shift+click range, Ctrl+click toggle, and Multi-section mode)
+        viewModel.HandleSectionClicked(section, e.KeyModifiers, seekIfSingle: true);
     }
 
     private static bool IsClickOnInteractiveDescendant(Visual source, Control row)
@@ -579,8 +560,83 @@ public partial class LoopSectionsPanel : ReactiveUserControl<MediaControlsViewMo
 
     private void OnNumLoopIntroTicksWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        if (ViewModel is not { } viewModel) return;
-        if (e.Delta.Y > 0) viewModel.LoopingManager.IncreaseNumLoopIntroTicks();
-        else if (e.Delta.Y < 0) viewModel.LoopingManager.DecreaseNumLoopIntroTicks();
+        if (ViewModel is not { } viewModel)
+            return;
+
+        if (e.Delta.Y > 0)
+            viewModel.LoopingManager.IncreaseNumLoopIntroTicks();
+        else if (e.Delta.Y < 0)
+            viewModel.LoopingManager.DecreaseNumLoopIntroTicks();
+    }
+
+    // ---------- Auto-Generate flyout & Insert Gap handlers ----------
+
+    private void OnAutoGenPresetClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm)
+            return;
+
+        if (sender is Control { Tag: string raw }
+            && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
+        {
+            vm.AutoGenerateLengthSeconds = seconds;
+        }
+    }
+
+    private async void OnAutoGenFromStartClick(object? sender, RoutedEventArgs e)
+    {
+        await RunAutoGenerateAsync(AutoGenerateMode.FromStart);
+    }
+
+    private async void OnAutoGenFromPlayheadClick(object? sender, RoutedEventArgs e)
+    {
+        await RunAutoGenerateAsync(AutoGenerateMode.FromPlayhead);
+    }
+
+    private async void OnAutoGenTileSelectedClick(object? sender, RoutedEventArgs e)
+    {
+        await RunAutoGenerateAsync(AutoGenerateMode.TileFromSelected);
+    }
+
+    private async Task RunAutoGenerateAsync(AutoGenerateMode mode)
+    {
+        if (ViewModel is not { } vm)
+            return;
+
+        double? parsedSeconds = null;
+        if (this.FindControl<TextBox>("AutoGenSecondsInput") is { Text: { } text }
+            && double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var sec))
+        {
+            parsedSeconds = sec;
+        }
+
+        if (this.FindControl<Button>("AutoGenerateButton")?.Flyout is FlyoutBase flyout)
+            flyout.Hide();
+
+        await vm.AutoGenerateLoopSectionsAsync(mode, parsedSeconds);
+    }
+
+    private async void OnInsertGapMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm)
+            return;
+
+        if (sender is not MenuItem { DataContext: LoopSection section, Tag: string tag })
+            return;
+
+        var parts = tag.Split(':');
+        if (parts.Length != 2
+            || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return;
+        }
+
+        var isAfter = parts[0].Equals("After", StringComparison.OrdinalIgnoreCase);
+        var pivot = isAfter ? section.EndTime : section.StartTime;
+        if (!pivot.HasValue)
+            return;
+
+        var direction = isAfter ? GapDirection.PushFollowingForward : GapDirection.PushPrecedingBackward;
+        await vm.InsertGapAtTimeAsync(pivot.Value, TimeSpan.FromSeconds(seconds), direction);
     }
 }

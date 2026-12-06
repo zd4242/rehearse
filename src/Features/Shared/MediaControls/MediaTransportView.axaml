@@ -182,6 +182,9 @@
                     LoopGroups="{Binding LoopingManager.LoopGroups}"
                     SelectedLoopSections="{Binding LoopingManager.SelectedLoopSections}"
                     ExternalPreviewedLoopSections="{Binding LoopingManager.PreviewedLoopSections}"
+                    Waveform="{Binding CurrentWaveform}"
+                    AlwaysShowGroupLabels="{Binding AlwaysShowTimelineGroupLabels}"
+                    IsRippleModeEnabled="{Binding IsRippleModeEnabled}"
                     TickFiredCount="{Binding TickFiredCount}"
                     IsLastTickFired="{Binding IsLastTickFired}"
                     IsLocked="{Binding IsLocked}"
@@ -192,15 +195,15 @@
                     AudioPreviewWindowStart="{Binding LoopingManager.AudioPreviewWindowStart}"
                     AudioPreviewWindowEnd="{Binding LoopingManager.AudioPreviewWindowEnd}"
                     IsEnabled="{Binding AreControlsEnabled}"
-                    Height="84"/>
+                    Height="112"/>
 
                 <timeline:TimelinePreviewPopup x:Name="PreviewPopupHost"/>
             </Panel>
 
-            <!-- Footer Row: Timecode + Unified Active Section/Boundary Capsule | Zoom Reset -->
+            <!-- Footer Row: Timecode + Unified Active Section/Boundary Capsule + Mode Toggles | Zoom Reset -->
             <Grid Grid.Row="1"
                   ColumnDefinitions="Auto,*,Auto"
-                  Margin="12,2,12,0"
+                  Margin="12,3,12,0"
                   MinHeight="26"
                   IsEnabled="{Binding AreControlsEnabled}">
 
@@ -229,86 +232,159 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Left-Center: Unified Active Section Label + Loop Boundary Controls -->
-                <Border Grid.Column="1"
-                        Classes="activeSectionCapsule"
-                        Margin="8,0,0,0"
-                        HorizontalAlignment="Left"
-                        IsVisible="{Binding LoopingManager.SingleActiveLoopSection}">
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                        <!-- Section Name Segment -->
-                        <Border Grid.Column="0"
-                                Background="{DynamicResource SurfaceBackground}"
-                                Padding="9,3">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <Ellipse Grid.Column="0"
-                                         Width="8"
-                                         Height="8"
-                                         Margin="0,0,7,0"
-                                         Fill="{Binding LoopingManager.SingleSelectedSection?.ColorBrush}"
-                                         VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding LoopingManager.SingleSelectedSection?.Name}"
-                                           Foreground="#F0ECE8"
-                                           FontSize="13"
-                                           FontWeight="SemiBold"
-                                           MaxWidth="220"
-                                           TextTrimming="CharacterEllipsis"
-                                           ToolTip.Tip="{Binding LoopingManager.SingleSelectedSection?.Name}"
-                                           VerticalAlignment="Center"/>
-                            </Grid>
-                        </Border>
+                <!-- Left-Center: Unified Active Section Label + Loop Boundary Controls + Footer Toggles -->
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="6"
+                            Margin="8,0,0,0"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center">
+                    <Border Classes="activeSectionCapsule"
+                            IsVisible="{Binding LoopingManager.SingleActiveLoopSection}">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                            <!-- Section Name + Duration Segment -->
+                            <Border Grid.Column="0"
+                                    Background="{DynamicResource SurfaceBackground}"
+                                    Padding="9,3">
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="6"
+                                            VerticalAlignment="Center">
+                                    <Ellipse Width="8"
+                                             Height="8"
+                                             Fill="{Binding LoopingManager.SingleSelectedSection?.ColorBrush}"
+                                             VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding LoopingManager.SingleSelectedSection?.Name}"
+                                               Foreground="#F0ECE8"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               MaxWidth="180"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding LoopingManager.SingleSelectedSection?.Name}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding LoopingManager.SingleSelectedDurationText}"
+                                               Foreground="{DynamicResource SubtleForeground}"
+                                               FontSize="11"
+                                               FontWeight="Medium"
+                                               IsVisible="{Binding LoopingManager.SingleSelectedDurationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
 
-                        <!-- Divider -->
-                        <Border Grid.Column="1"
-                                Width="1"
-                                Background="{DynamicResource BorderBrush}"
-                                VerticalAlignment="Stretch"/>
+                            <!-- Divider -->
+                            <Border Grid.Column="1"
+                                    Width="1"
+                                    Background="{DynamicResource BorderBrush}"
+                                    VerticalAlignment="Stretch"/>
 
-                        <!-- Loop Boundary Controls -->
-                        <StackPanel Grid.Column="2"
-                                    Orientation="Horizontal"
-                                    Spacing="2"
+                            <!-- Loop Boundary Controls -->
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Spacing="1"
+                                        Margin="3,1"
+                                        VerticalAlignment="Center">
+                                <Button Classes="boundarySetButton"
+                                        Command="{Binding SetLoopStartCommand}"
+                                        IsEnabled="{Binding !IsLocked}"
+                                        ToolTip.Tip="Set loop start to current time ([)">
+                                    <PathIcon Data="M6,5H8V19H6V5M10,12L18,6V18L10,12Z"
+                                              Width="10"
+                                              Height="10"/>
+                                </Button>
+
+                                <Button Classes="boundaryNudgeButton"
+                                        Content="−"
+                                        IsEnabled="{Binding !IsLocked}"
+                                        Tag="StartMinus"
+                                        PointerPressed="OnBoundaryNudgePointerPressed"
+                                        ToolTip.Tip="Nudge Start earlier −0.05s (Alt+Left; Shift ±0.01s, Ctrl ±0.25s)"/>
+
+                                <timeline:ScrubbableTimecodeControl
+                                    x:Name="StartTimecode"
+                                    Time="{Binding LoopingManager.SingleSelectedSection?.StartTime}"
+                                    IsLocked="{Binding IsLocked}"
+                                    ToolTip.Tip="Loop Start — scroll to nudge (±0.05s, Shift ±0.01s, Ctrl ±0.25s), drag horizontally to scrub, or click to type"/>
+
+                                <Button Classes="boundaryNudgeButton"
+                                        Content="+"
+                                        IsEnabled="{Binding !IsLocked}"
+                                        Tag="StartPlus"
+                                        PointerPressed="OnBoundaryNudgePointerPressed"
+                                        ToolTip.Tip="Nudge Start later +0.05s (Alt+Right; Shift ±0.01s, Ctrl ±0.25s)"/>
+
+                                <TextBlock Text="–"
+                                           Foreground="{DynamicResource SubtleForeground}"
+                                           FontSize="11"
+                                           VerticalAlignment="Center"
+                                           Margin="2,0"/>
+
+                                <Button Classes="boundaryNudgeButton"
+                                        Content="−"
+                                        IsEnabled="{Binding !IsLocked}"
+                                        Tag="EndMinus"
+                                        PointerPressed="OnBoundaryNudgePointerPressed"
+                                        ToolTip.Tip="Nudge End earlier −0.05s (Ctrl+Left; Shift ±0.01s, Ctrl ±0.25s)"/>
+
+                                <timeline:ScrubbableTimecodeControl
+                                    x:Name="EndTimecode"
+                                    Time="{Binding LoopingManager.SingleSelectedSection?.EndTime}"
+                                    IsLocked="{Binding IsLocked}"
+                                    ToolTip.Tip="Loop End — scroll to nudge (±0.05s, Shift ±0.01s, Ctrl ±0.25s), drag horizontally to scrub, or click to type"/>
+
+                                <Button Classes="boundaryNudgeButton"
+                                        Content="+"
+                                        IsEnabled="{Binding !IsLocked}"
+                                        Tag="EndPlus"
+                                        PointerPressed="OnBoundaryNudgePointerPressed"
+                                        ToolTip.Tip="Nudge End later +0.05s (Ctrl+Right; Shift ±0.01s, Ctrl ±0.25s)"/>
+
+                                <Button Classes="boundarySetButton"
+                                        Command="{Binding SetLoopEndCommand}"
+                                        IsEnabled="{Binding !IsLocked}"
+                                        ToolTip.Tip="Set loop end to current time (])">
+                                    <PathIcon Data="M16,5H18V19H16V5M6,6L14,12L6,18V6Z"
+                                              Width="10"
+                                              Height="10"/>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Divider -->
+                            <Border Grid.Column="3"
+                                    Width="1"
+                                    Background="{DynamicResource BorderBrush}"
+                                    VerticalAlignment="Stretch"/>
+
+                            <!-- Test Seam Turnaround Button -->
+                            <Button Grid.Column="4"
+                                    Classes="boundarySetButton"
                                     Margin="3,1"
-                                    VerticalAlignment="Center">
-                            <Button Classes="boundarySetButton"
-                                    Command="{Binding SetLoopStartCommand}"
-                                    IsEnabled="{Binding !IsLocked}"
-                                    ToolTip.Tip="Set loop start to current time ([)">
-                                <PathIcon Data="M6,5H8V19H6V5M10,12L18,6V18L10,12Z"
-                                          Width="10"
-                                          Height="10"/>
+                                    Command="{Binding TestLoopSeamCommand}"
+                                    ToolTip.Tip="Test loop seam turnaround (T)">
+                                <PathIcon Data="M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z"
+                                          Width="11"
+                                          Height="11"/>
                             </Button>
+                        </Grid>
+                    </Border>
 
-                            <timeline:ScrubbableTimecodeControl
-                                x:Name="StartTimecode"
-                                Time="{Binding LoopingManager.SingleSelectedSection?.StartTime}"
-                                IsLocked="{Binding IsLocked}"
-                                ToolTip.Tip="Loop Start — scroll to nudge (±0.05s, Shift ±0.01s, Ctrl ±0.25s), drag horizontally to scrub, or click to type"/>
+                    <!-- Quick Footer Mode Toggles: AV Boundary Feedback & Ripple / Chain Mode -->
+                    <Button Classes="footerTogglePill"
+                            Classes.active="{Binding IsAudioPreviewEnabled}"
+                            Command="{Binding ToggleAudioPreviewCommand}"
+                            ToolTip.Tip="Boundary AV Feedback — live frame scrub while dragging + audio audition on nudge/release">
+                        <PathIcon Data="M12,1C7,1 3,5 3,10V17A3,3 0 0,0 6,20H9V12H5V10A7,7 0 0,1 12,3A7,7 0 0,1 19,10V12H15V20H18A3,3 0 0,0 21,17V10C21,5 17,1 12,1Z"
+                                  Width="12"
+                                  Height="12"/>
+                    </Button>
 
-                            <TextBlock Text="–"
-                                       Foreground="{DynamicResource SubtleForeground}"
-                                       FontSize="11"
-                                       VerticalAlignment="Center"
-                                       Margin="1,0"/>
-
-                            <timeline:ScrubbableTimecodeControl
-                                x:Name="EndTimecode"
-                                Time="{Binding LoopingManager.SingleSelectedSection?.EndTime}"
-                                IsLocked="{Binding IsLocked}"
-                                ToolTip.Tip="Loop End — scroll to nudge (±0.05s, Shift ±0.01s, Ctrl ±0.25s), drag horizontally to scrub, or click to type"/>
-
-                            <Button Classes="boundarySetButton"
-                                    Command="{Binding SetLoopEndCommand}"
-                                    IsEnabled="{Binding !IsLocked}"
-                                    ToolTip.Tip="Set loop end to current time (])">
-                                <PathIcon Data="M16,5H18V19H16V5M6,6L14,12L6,18V6Z"
-                                          Width="10"
-                                          Height="10"/>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                    <Button Classes="footerTogglePill"
+                            Classes.active="{Binding IsRippleModeEnabled}"
+                            Command="{Binding ToggleRippleModeCommand}"
+                            ToolTip.Tip="{Binding RippleButtonTooltip}">
+                        <PathIcon Data="M10.59,13.41C11,13.8 11,14.44 10.59,14.83C10.2,15.22 9.56,15.22 9.17,14.83C7.22,12.88 7.22,9.71 9.17,7.76V7.76L12.71,4.22C14.66,2.27 17.83,2.27 19.78,4.22C21.73,6.17 21.73,9.34 19.78,11.29L18.29,12.78C18.3,11.96 18.17,11.14 17.89,10.36L18.36,9.88C19.54,8.71 19.54,6.81 18.36,5.64C17.19,4.46 15.29,4.46 14.12,5.64L10.59,9.17C9.41,10.34 9.41,12.24 10.59,13.41M13.41,9.17C13.8,8.78 14.44,8.78 14.83,9.17C16.78,11.12 16.78,14.29 14.83,16.24V16.24L11.29,19.78C9.34,21.73 6.17,21.73 4.22,19.78C2.27,17.83 2.27,14.66 4.22,12.71L5.71,11.22C5.7,12.04 5.83,12.86 6.11,13.65L5.64,14.12C4.46,15.29 4.46,17.19 5.64,18.36C6.81,19.54 8.71,19.54 9.88,18.36L13.41,14.83C14.59,13.66 14.59,11.76 13.41,10.59C13,10.2 13,9.56 13.41,9.17Z"
+                                  Width="12"
+                                  Height="12"/>
+                    </Button>
+                </StackPanel>
 
                 <!-- Far Right: Clickable Zoom Reset Pill (visible only when zoomed) -->
                 <Button Grid.Column="2"

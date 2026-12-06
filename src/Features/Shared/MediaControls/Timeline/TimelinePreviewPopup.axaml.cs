@@ -65,6 +65,11 @@ public partial class TimelinePreviewPopup : UserControl
             DragPrefixText.Text = state.DragEdge.Value == BoundaryEdge.Start ? "Start" : "End";
             DragPrefixText.IsVisible = true;
         }
+        else if (state.IsBoundaryDrag)
+        {
+            DragPrefixText.Text = "Move";
+            DragPrefixText.IsVisible = true;
+        }
         else
         {
             DragPrefixText.IsVisible = false;
@@ -74,10 +79,37 @@ public partial class TimelinePreviewPopup : UserControl
             ? TimecodeParser.FormatPrecise(state.Time)
             : TimecodeParser.FormatCompact(state.Time);
 
-        if (state.PrimarySection is { } primary)
+        if (state.HoveredGroup is { } hoveredGroup)
+        {
+            PrimarySectionDot.Fill = new SolidColorBrush(hoveredGroup.BaseColor);
+            PrimarySectionName.Text = string.IsNullOrWhiteSpace(hoveredGroup.Name) ? "Group" : hoveredGroup.Name;
+            SectionBadge.IsVisible = true;
+            OverlapCountText.Text = $"({hoveredGroup.Sections.Count})";
+            OverlapCountText.IsVisible = true;
+        }
+        else if (state.IsBoundaryDrag && state.ActiveLoopDuration.HasValue)
+        {
+            if (state.PrimarySection is { } dragged)
+            {
+                PrimarySectionDot.Fill = new SolidColorBrush(dragged.SectionColor);
+                PrimarySectionName.Text = $"{state.ActiveLoopDuration.Value.TotalSeconds:0.00}s";
+                SectionBadge.IsVisible = true;
+                OverlapCountText.IsVisible = false;
+            }
+            else
+            {
+                SectionBadge.IsVisible = false;
+                OverlapCountText.IsVisible = false;
+            }
+        }
+        else if (state.PrimarySection is { } primary)
         {
             PrimarySectionDot.Fill = new SolidColorBrush(primary.SectionColor);
-            PrimarySectionName.Text = string.IsNullOrWhiteSpace(primary.Name) ? "Loop Section" : primary.Name;
+            var sectionLabel = string.IsNullOrWhiteSpace(primary.Name) ? "Loop Section" : primary.Name;
+            if (primary.Group is { } parentGroup && !string.IsNullOrWhiteSpace(parentGroup.Name))
+                sectionLabel = $"{parentGroup.Name} › {sectionLabel}";
+
+            PrimarySectionName.Text = sectionLabel;
             SectionBadge.IsVisible = true;
 
             var extraCount = state.OverlappingSections.Count(s => !ReferenceEquals(s, primary));

@@ -7,6 +7,7 @@ using Rehearse.Models;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
@@ -57,6 +58,15 @@ public class VideoTimelineControl : Control
 
     public static readonly StyledProperty<TimeSpan?> AudioPreviewWindowEndProperty =
         AvaloniaProperty.Register<VideoTimelineControl, TimeSpan?>(nameof(AudioPreviewWindowEnd));
+
+    public static readonly StyledProperty<AudioWaveform?> WaveformProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, AudioWaveform?>(nameof(Waveform));
+
+    public static readonly StyledProperty<bool> AlwaysShowGroupLabelsProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, bool>(nameof(AlwaysShowGroupLabels));
+
+    public static readonly StyledProperty<bool> IsRippleModeEnabledProperty =
+        AvaloniaProperty.Register<VideoTimelineControl, bool>(nameof(IsRippleModeEnabled));
 
     public TimeSpan CurrentTime
     {
@@ -148,27 +158,54 @@ public class VideoTimelineControl : Control
         set => SetValue(AudioPreviewWindowEndProperty, value);
     }
 
+    public AudioWaveform? Waveform
+    {
+        get => GetValue(WaveformProperty);
+        set => SetValue(WaveformProperty, value);
+    }
+
+    public bool AlwaysShowGroupLabels
+    {
+        get => GetValue(AlwaysShowGroupLabelsProperty);
+        set => SetValue(AlwaysShowGroupLabelsProperty, value);
+    }
+
+    public bool IsRippleModeEnabled
+    {
+        get => GetValue(IsRippleModeEnabledProperty);
+        set => SetValue(IsRippleModeEnabledProperty, value);
+    }
+
     // --- Events ---
     public event EventHandler<TimeSpan>? SeekRequested;
-    public event EventHandler<LoopSection>? LoopSectionClicked;
+    public event EventHandler<(LoopSection Section, KeyModifiers Modifiers)>? SectionSelected;
     public event EventHandler<LoopSection>? SectionDoubleClicked;
+    public event EventHandler<(LoopSectionGroup Group, bool IsDoubleClick)>? GroupBracketClicked;
     public event EventHandler<IReadOnlyList<LoopSection>?>? PreviewedSectionsChanged;
     public event EventHandler<double>? StartTimeWheelRequested;
     public event EventHandler<double>? EndTimeWheelRequested;
-    public event EventHandler<(TimeSpan Start, TimeSpan End, BoundaryEdge ActiveEdge)>? LoopRangeDragMoved;
+    public event EventHandler<(LoopSection Section, BoundaryEdge Edge)>? BoundaryDragStarted;
+    public event EventHandler<(LoopSection Section, BoundaryEdge Edge, TimeSpan EdgeTime, TimeSpan Start, TimeSpan End, KeyModifiers Modifiers)>? BoundaryDragMoved;
     public event EventHandler? MarkerDragCompleted;
+    public event EventHandler<LoopSection>? BodySlideStarted;
+    public event EventHandler<(LoopSection Section, TimeSpan Start, TimeSpan End)>? BodySlideMoved;
+    public event EventHandler? BodySlideCompleted;
+    public event EventHandler<(Point Position, TimeSpan Time, LoopSection? Section, LoopSectionGroup? Group)>? ContextMenuRequested;
     public event EventHandler<TimelineHoverPreviewState?>? HoverPreviewChanged;
     public event EventHandler<TimelineZoomState>? ZoomStateChanged;
     public event EventHandler<TimeSpan>? DisplayTimeChanged;
 
     // --- Layout constants ---
     private const double _trackPadX = 12.0;
-    private const double _groupBracketGap = 8.0;
+    private const double _rulerHeight = 19.0;
+    private const double _rulerTrackGap = 6.0;
+    private const double _groupBracketGap = 6.0;
     private const double _groupBracketHeight = 5.5;
     private const double _groupBracketRowGap = 3.5;
+    private const double _groupLabelHeight = 11.5;
 
     private const double _overviewHeight = 12.0;
-    private const double _overviewGap = 6.0;
+    private const double _overviewGap = 5.0;
     private const double _overviewBottomGap = 3.0;
     private const double _overviewBandMaxHeight = _overviewGap + _overviewHeight + _overviewBottomGap;
     private const double _overviewRimThickness = 1.0;
@@ -179,7 +216,8 @@ public class VideoTimelineControl : Control
 
     private const double _minBarWidth = 4.5;
     private const double _viewEpsilon = 1e-6;
-    private const double _handleGrabTolerance = 7.5;
+    private const double _handleGrabTolerance = 9.5;
+    private const double _bodySlideThresholdPx = 4.0;
     private const double _snapTolerancePx = 6.0;
     private const double _precisionDragScale = 0.2;
 
@@ -207,9 +245,18 @@ public class VideoTimelineControl : Control
     private static readonly Color _multiSelectColor = Color.FromArgb(255, 64, 196, 255);
     private static readonly Color _normalGlowColor = Colors.White;
     private static readonly Color _downbeatGlowColor = Color.FromRgb(0xE8, 0xA8, 0x56);
-    private static readonly Color _loopInactiveScrimColor = Color.FromArgb(62, 16, 14, 13);
+    private static readonly Color _loopInactiveScrimColor = Color.FromArgb(115, 16, 14, 13);
     private static readonly Color _audioPreviewFillColor = Color.FromArgb(95, 232, 168, 86);
     private static readonly Color _audioPreviewEdgeColor = Color.FromArgb(230, 255, 224, 178);
+    private static readonly Color _rulerLineColor = Color.FromArgb(46, 255, 255, 255);
+    private static readonly Color _rulerTickMajorColor = Color.FromArgb(115, 240, 234, 228);
+    private static readonly Color _rulerTickMinorColor = Color.FromArgb(52, 240, 234, 228);
+    private static readonly Color _rulerLabelColor = Color.FromArgb(175, 220, 214, 208);
+    private static readonly Color _gridLineColor = Color.FromArgb(22, 255, 255, 255);
+    private static readonly Color _waveformFillColor = Color.FromArgb(88, 214, 202, 190);
+    private static readonly Color _snapGuideColor = Color.FromArgb(215, 232, 168, 86);
+    private static readonly Typeface _labelTypeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
+    private static readonly Typeface _rulerTypeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.Medium);
 
     private static readonly Color _overviewWellColor = Color.FromRgb(0x1D, 0x1A, 0x18);
     private static readonly Color _overviewRimColor = Color.FromRgb(0x48, 0x43, 0x40);
@@ -228,16 +275,28 @@ public class VideoTimelineControl : Control
     private double? _hoverX;
     private Point _lastPointerPos;
     private LoopSection? _hoveredSection;
+    private LoopSectionGroup? _hoveredGroup;
 
     private List<TimelineSectionPlacement> _lastPlacements = [];
     private Dictionary<LoopSection, int>? _lastLaneMap;
     private LoopSection? _lastModifiedSection;
     private readonly List<(Rect Bounds, bool IsStart)> _handleHits = [];
+    private readonly List<TimelineGroupBracketHit> _groupBracketHits = [];
+    private float[] _waveformScratch = [];
     private bool _isDraggingMarker;
     private bool _isDraggingStartMarker;
     private double _markerDragSeconds;
     private double _markerDragPivotSeconds;
     private double _markerDragLastX;
+    private double? _activeSnapSeconds;
+
+    private LoopSection? _pressedSection;
+    private Point _sectionPressPoint;
+    private bool _isSlidingSection;
+    private double _slideOrigStart;
+    private double _slideOrigEnd;
+    private double _slideLastX;
+    private double _slideDeltaSeconds;
 
     // --- Viewport state ---
     private double _viewStart;
@@ -289,7 +348,7 @@ public class VideoTimelineControl : Control
         Duration.TotalSeconds > 0 && VisibleSpanSeconds < Duration.TotalSeconds - _viewEpsilon;
 
     private bool IsGestureActive =>
-        _isScrubbing || _isDraggingMarker || _isPanning || _isDraggingOverview;
+        _isScrubbing || _isDraggingMarker || _isSlidingSection || _isPanning || _isDraggingOverview;
 
     private double OverviewCurrentBandHeight => _overviewBandMaxHeight * _anim.OverviewRevealT;
     private double OverviewBandTop => Bounds.Height - OverviewCurrentBandHeight;
@@ -306,7 +365,10 @@ public class VideoTimelineControl : Control
             LoopingActiveProperty,
             IsAudioPreviewingBoundaryProperty,
             AudioPreviewWindowStartProperty,
-            AudioPreviewWindowEndProperty);
+            AudioPreviewWindowEndProperty,
+            WaveformProperty,
+            AlwaysShowGroupLabelsProperty,
+            IsRippleModeEnabledProperty);
 
         FocusableProperty.OverrideDefaultValue<VideoTimelineControl>(false);
         ClipToBoundsProperty.OverrideDefaultValue<VideoTimelineControl>(false);
@@ -839,6 +901,7 @@ public class VideoTimelineControl : Control
     public override void Render(DrawingContext ctx)
     {
         _handleHits.Clear();
+        _groupBracketHits.Clear();
 
         var w = Bounds.Width;
         var h = Bounds.Height;
@@ -848,13 +911,16 @@ public class VideoTimelineControl : Control
         var dur = Duration.TotalSeconds;
         var p = TrackProjection;
         var overviewBandH = OverviewCurrentBandHeight;
-        var trackAreaH = Math.Max(24.0, h - overviewBandH);
+        var trackAreaBottom = Math.Max(_rulerHeight + 28.0, h - overviewBandH);
         var groups = LoopGroups?.ToList() ?? [];
         var (groupPlacements, groupRowCount) = TimelineSectionLayout.AssignGroupRows(groups);
+        var rowHeight = _groupBracketHeight + (AlwaysShowGroupLabels ? _groupLabelHeight : 0.0);
         var groupReserve = groupRowCount > 0
-            ? _groupBracketGap + groupRowCount * _groupBracketHeight + (groupRowCount - 1) * _groupBracketRowGap
+            ? _groupBracketGap + groupRowCount * rowHeight + (groupRowCount - 1) * _groupBracketRowGap
             : 0.0;
-        var trackCenterY = Math.Max(14.0, (trackAreaH - groupReserve) / 2.0);
+        var trackRegionTop = _rulerHeight + _rulerTrackGap;
+        var trackRegionBottom = Math.Max(trackRegionTop + 26.0, trackAreaBottom - groupReserve);
+        var trackCenterY = (trackRegionTop + trackRegionBottom) / 2.0;
 
         var sections = LoopSections?.ToList() ?? [];
         var selectedList = (SelectedLoopSections ?? [])
@@ -863,7 +929,7 @@ public class VideoTimelineControl : Control
         var selectedSet = selectedList.ToHashSet();
         var mergedSpan = ComputeMergedSpan(selectedList);
 
-        var activeSection = _isDraggingMarker ? GetSoleSelectedSection() : _lastModifiedSection;
+        var activeSection = (_isDraggingMarker || _isSlidingSection) ? GetSoleSelectedSection() : _lastModifiedSection;
         var (laneMap, laneCount) = TimelineSectionLayout.AssignLanes(sections, _lastLaneMap, activeSection);
         _lastLaneMap = laneMap;
         var metrics = TimelineSectionLayout.ComputeTrackMetrics(laneCount, trackCenterY, _anim.TrackHoverT);
@@ -872,8 +938,13 @@ public class VideoTimelineControl : Control
         if (_anim.GlowIntensity > 0)
             DrawGlow(ctx, w, metrics.TrackTop, metrics.TrackHeight);
 
-        // Full-band transparent hit-test target so pointer hover stays continuous above/below thin resting tracks.
+        // Full-band transparent hit-test target so pointer hover stays continuous across all bands.
         ctx.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
+
+        var rulerTicks = dur > 0
+            ? TimelineRulerTicks.ComputeTicks(p.Start, p.Span, dur, p.Width)
+            : [];
+        DrawTimeRuler(ctx, p, rulerTicks);
 
         var trackCornerR = Math.Min(metrics.TrackHeight / 2.0, 6.0);
         var trackRect = new Rect(p.X, metrics.TrackTop, p.Width, metrics.TrackHeight);
@@ -887,13 +958,18 @@ public class VideoTimelineControl : Control
             trackCornerR,
             trackCornerR);
 
-        using (ctx.PushClip(new Rect(p.X - 8.0, 0, p.Width + 16.0, trackAreaH)))
+        using (ctx.PushClip(new Rect(p.X - 8.0, 0, p.Width + 16.0, trackAreaBottom)))
         {
-            // Played progress on the base track (visible cleanly in gaps outside loop sections)
             var playedX = dur > 0 ? p.ClampX(p.XFromSeconds(_displayFraction * dur)) : p.X;
-            if (playedX > p.X && dur > 0)
+
+            using (ctx.PushClip(new RoundedRect(trackRect, trackCornerR)))
             {
-                using (ctx.PushClip(new RoundedRect(trackRect, trackCornerR)))
+                if (IsZoomed && rulerTicks.Count > 0)
+                    DrawZoomGridLines(ctx, p, metrics, rulerTicks);
+
+                DrawWaveform(ctx, trackRect, p, dur);
+
+                if (playedX > p.X && dur > 0)
                 {
                     ctx.DrawRectangle(
                         new SolidColorBrush(_playedFillColor),
@@ -903,12 +979,13 @@ public class VideoTimelineControl : Control
             }
 
             // Clip section bodies & hover sweep strictly to the track column
-            using (ctx.PushClip(new Rect(p.X, 0, p.Width, trackAreaH)))
+            using (ctx.PushClip(new Rect(p.X, 0, p.Width, trackAreaBottom)))
             {
                 DrawSections(ctx, _lastPlacements, selectedList, selectedSet, mergedSpan, metrics, p, playedX, dur);
                 DrawHoverSeekPreview(ctx, metrics, p, playedX, dur);
                 DrawLoopingActiveOverlay(ctx, selectedList, mergedSpan, metrics, p);
                 DrawAudioPreviewHighlight(ctx, metrics, p);
+                DrawSnapGuide(ctx, metrics, p);
                 DrawGroupBrackets(ctx, p, metrics.TrackTop + metrics.TrackHeight, groupPlacements, selectedSet);
             }
 
@@ -919,6 +996,113 @@ public class VideoTimelineControl : Control
 
         if (_anim.OverviewRevealT > 0.01 && dur > 0)
             DrawOverviewStrip(ctx, sections, dur);
+    }
+
+    private void DrawTimeRuler(DrawingContext ctx, in TimelineProjection p, List<TimelineRulerTick> ticks)
+    {
+        var rulerBottom = _rulerHeight;
+        ctx.DrawLine(
+            new Pen(new SolidColorBrush(_rulerLineColor), 1.0),
+            new Point(p.X, rulerBottom),
+            new Point(p.Right, rulerBottom));
+
+        if (ticks.Count == 0)
+            return;
+
+        var majorPen = new Pen(new SolidColorBrush(_rulerTickMajorColor), 1.0);
+        var minorPen = new Pen(new SolidColorBrush(_rulerTickMinorColor), 1.0);
+        var labelBrush = new SolidColorBrush(_rulerLabelColor);
+
+        for (int i = 0; i < ticks.Count; i++)
+        {
+            var tick = ticks[i];
+            var x = p.XFromSeconds(tick.Seconds);
+            if (x < p.X - 0.5 || x > p.Right + 0.5)
+                continue;
+
+            var tickTop = tick.IsMajor ? rulerBottom - 5.0 : rulerBottom - 3.0;
+            ctx.DrawLine(tick.IsMajor ? majorPen : minorPen, new Point(x, tickTop), new Point(x, rulerBottom));
+
+            if (tick.IsMajor && !string.IsNullOrEmpty(tick.Label))
+            {
+                var ft = new FormattedText(
+                    tick.Label,
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    _rulerTypeface,
+                    9.5,
+                    labelBrush);
+
+                var labelX = Math.Clamp(x - ft.Width / 2.0, p.X + 1.0, Math.Max(p.X + 1.0, p.Right - ft.Width - 1.0));
+                ctx.DrawText(ft, new Point(labelX, 1.5));
+            }
+        }
+    }
+
+    private static void DrawZoomGridLines(
+        DrawingContext ctx,
+        in TimelineProjection p,
+        TimelineTrackMetrics metrics,
+        List<TimelineRulerTick> ticks)
+    {
+        var pen = new Pen(new SolidColorBrush(_gridLineColor), 1.0);
+        for (int i = 0; i < ticks.Count; i++)
+        {
+            if (!ticks[i].IsMajor)
+                continue;
+
+            var x = p.XFromSeconds(ticks[i].Seconds);
+            if (x <= p.X + 1.0 || x >= p.Right - 1.0)
+                continue;
+
+            ctx.DrawLine(pen, new Point(x, metrics.TrackTop), new Point(x, metrics.TrackTop + metrics.TrackHeight));
+        }
+    }
+
+    private void DrawWaveform(DrawingContext ctx, Rect trackRect, in TimelineProjection p, double dur)
+    {
+        var waveform = Waveform;
+        if (waveform == null || waveform.BucketCount == 0 || dur <= 0 || trackRect.Width < 4.0)
+            return;
+
+        var columnCount = Math.Clamp((int)Math.Floor(trackRect.Width / 2.2), 16, 1200);
+        if (_waveformScratch.Length < columnCount)
+            _waveformScratch = new float[columnCount];
+
+        var peaks = _waveformScratch.AsSpan(0, columnCount);
+        waveform.SampleRange(p.Start, p.End, peaks);
+
+        var colWidth = trackRect.Width / columnCount;
+        var barWidth = Math.Max(1.0, colWidth - 0.6);
+        var centerY = trackRect.Y + trackRect.Height / 2.0;
+        var maxHalfH = Math.Max(2.0, trackRect.Height * 0.44);
+        var brush = new SolidColorBrush(_waveformFillColor);
+
+        for (int i = 0; i < columnCount; i++)
+        {
+            var amp = peaks[i];
+            if (amp <= 0.015f)
+                continue;
+
+            var halfH = Math.Max(1.2, amp * maxHalfH);
+            var x = trackRect.X + i * colWidth;
+            ctx.DrawRectangle(brush, null, new Rect(x, centerY - halfH, barWidth, halfH * 2.0));
+        }
+    }
+
+    private void DrawSnapGuide(DrawingContext ctx, TimelineTrackMetrics metrics, in TimelineProjection p)
+    {
+        if (!_activeSnapSeconds.HasValue || (!_isDraggingMarker && !_isSlidingSection))
+            return;
+
+        var x = p.XFromSeconds(_activeSnapSeconds.Value);
+        if (!p.ContainsX(x))
+            return;
+
+        ctx.DrawLine(
+            new Pen(new SolidColorBrush(_snapGuideColor), 1.25),
+            new Point(x, _rulerHeight),
+            new Point(x, metrics.TrackTop + metrics.TrackHeight + 5.0));
     }
 
     private void DrawSections(
@@ -934,8 +1118,13 @@ public class VideoTimelineControl : Control
     {
         bool isMultiSelect = selectedList.Count > 1;
         bool anySelected = selectedList.Count > 0;
+        bool hasWaveform = Waveform != null && Waveform.BucketCount > 0;
+        byte restingBaseAlpha = hasWaveform
+            ? (anySelected ? (byte)178 : (byte)196)
+            : (anySelected ? (byte)215 : (byte)235);
+        byte selectedAlpha = hasWaveform ? (byte)215 : (byte)255;
         var popMax = TimelineSectionLayout.HoverPopAmount(metrics.LaneCount);
-        var segRadius = metrics.LaneCount == 1 ? Math.Min(metrics.LaneHeight / 2.0, 4.5) : 2.5;
+        var segRadius = metrics.LaneCount == 1 ? Math.Min(metrics.LaneHeight / 2.0, 5.0) : 3.0;
 
         // First pass: non-selected, non-hovered sections
         for (int i = 0; i < placements.Count; i++)
@@ -946,8 +1135,7 @@ public class VideoTimelineControl : Control
             if (isSelected || hoverT > 0.01)
                 continue;
 
-            byte alpha = anySelected ? (byte)215 : (byte)235;
-            DrawSectionSegment(ctx, pl, alpha, popPx: 0, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.0);
+            DrawSectionSegment(ctx, pl, restingBaseAlpha, popPx: 0, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.0);
         }
 
         // Second pass: hovered sections (drawn above resting neighbors so hover pop is unobstructed)
@@ -959,8 +1147,7 @@ public class VideoTimelineControl : Control
             if (isSelected || hoverT <= 0.01)
                 continue;
 
-            byte baseAlpha = anySelected ? (byte)215 : (byte)235;
-            byte alpha = (byte)Math.Round(Lerp(baseAlpha, 255, hoverT));
+            byte alpha = (byte)Math.Round(Lerp(restingBaseAlpha, selectedAlpha, hoverT));
             DrawSectionSegment(ctx, pl, alpha, popPx: popMax * hoverT, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: hoverT > 0.2, liftColor: 0.1 * hoverT);
         }
 
@@ -973,7 +1160,7 @@ public class VideoTimelineControl : Control
                 if (!selectedSet.Contains(pl.Section))
                     continue;
 
-                DrawSectionSegment(ctx, pl, alpha: 235, popPx: 0.5, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.05);
+                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx: 0.5, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.05);
             }
 
             if (p.Intersects(mergedSpan.Value.Start, mergedSpan.Value.End))
@@ -997,7 +1184,7 @@ public class VideoTimelineControl : Control
 
                 var hoverT = _anim.GetSectionHoverT(pl.Section);
                 var popPx = 1.0 + popMax * hoverT * 0.75;
-                DrawSectionSegment(ctx, pl, alpha: 255, popPx, segRadius, playedX, dur, isEmphasized: true, showBrightBorder: true, liftColor: 0.08 + 0.06 * hoverT);
+                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx, segRadius, playedX, dur, isEmphasized: true, showBrightBorder: true, liftColor: 0.08 + 0.06 * hoverT);
                 break;
             }
         }
@@ -1063,6 +1250,42 @@ public class VideoTimelineControl : Control
                             new Rect(pl.X0, rect.Bottom - 1.5, playedW, 1.5));
                     }
                 }
+            }
+
+            // Inline section name inside taller bars when there is room to read it.
+            if (rect.Width >= 34.0 && rect.Height >= 13.0 && !string.IsNullOrWhiteSpace(pl.Section.Name))
+            {
+                var fontSize = rect.Height >= 22.0 ? 11.0 : 9.5;
+                var maxTextW = Math.Max(1.0, rect.Width - 12.0);
+                var shadowText = new FormattedText(
+                    pl.Section.Name,
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    _labelTypeface,
+                    fontSize,
+                    new SolidColorBrush(Color.FromArgb(185, 14, 12, 10)))
+                {
+                    MaxTextWidth = maxTextW,
+                    MaxLineCount = 1,
+                    Trimming = TextTrimming.CharacterEllipsis
+                };
+                var labelText = new FormattedText(
+                    pl.Section.Name,
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    _labelTypeface,
+                    fontSize,
+                    Brushes.White)
+                {
+                    MaxTextWidth = maxTextW,
+                    MaxLineCount = 1,
+                    Trimming = TextTrimming.CharacterEllipsis
+                };
+
+                var textX = rect.X + 6.0;
+                var textY = rect.Y + (rect.Height - labelText.Height) / 2.0 - 0.5;
+                ctx.DrawText(shadowText, new Point(textX + 0.75, textY + 0.75));
+                ctx.DrawText(labelText, new Point(textX, textY));
             }
         }
 
@@ -1322,32 +1545,37 @@ public class VideoTimelineControl : Control
         if (!p.ContainsX(headX))
             return;
 
-        // Crisp vertical needle cutting cleanly across all swimlanes
-        var needleTop = metrics.TrackTop - 4.0;
-        var needleHeight = metrics.TrackHeight + 8.0;
+        // Crisp vertical needle cutting cleanly from top ruler across all swimlanes
+        var needleTop = _rulerHeight - 2.0;
+        var needleBottom = metrics.TrackTop + metrics.TrackHeight + 4.0;
         ctx.DrawRectangle(
             Brushes.White,
             new Pen(new SolidColorBrush(Color.FromArgb(175, 0, 0, 0)), 0.85),
-            new Rect(headX - 1.0, needleTop, 2.0, needleHeight),
+            new Rect(headX - 1.0, needleTop, 2.0, Math.Max(4.0, needleBottom - needleTop)),
             1.0, 1.0);
 
-        // Top-anchored scrubber head stays clear of the loop-start trim handle when parked on it.
+        // Downward pointer head anchored inside the top time ruler so it never collides with section bars or trim handles.
         var knobT = _isScrubbing ? 1.0 : _anim.TrackHoverT;
-        var diameter = Lerp(8.0, 12.0, knobT);
-        var radius = diameter / 2.0;
-        var headCenterY = Math.Max(radius + 1.5, metrics.TrackTop - 4.5);
+        var halfW = Lerp(4.5, 5.8, knobT);
+        var headTop = 4.0;
+        var headMidY = _rulerHeight - 6.0;
+        var headTipY = _rulerHeight + 1.0;
 
-        ctx.DrawEllipse(
-            new SolidColorBrush(Color.FromArgb((byte)Math.Round(Lerp(135, 185, knobT)), 0, 0, 0)),
-            null,
-            new Point(headX, headCenterY),
-            radius + 1.3, radius + 1.3);
+        var headGeo = new StreamGeometry();
+        using (var sgc = headGeo.Open())
+        {
+            sgc.BeginFigure(new Point(headX - halfW, headTop), isFilled: true);
+            sgc.LineTo(new Point(headX + halfW, headTop));
+            sgc.LineTo(new Point(headX + halfW, headMidY));
+            sgc.LineTo(new Point(headX, headTipY));
+            sgc.LineTo(new Point(headX - halfW, headMidY));
+            sgc.EndFigure(isClosed: true);
+        }
 
-        ctx.DrawEllipse(
+        ctx.DrawGeometry(
             Brushes.White,
-            null,
-            new Point(headX, headCenterY),
-            radius, radius);
+            new Pen(new SolidColorBrush(Color.FromArgb(185, 0, 0, 0)), 0.9),
+            headGeo);
     }
 
     private void DrawGroupBrackets(
@@ -1373,12 +1601,19 @@ public class VideoTimelineControl : Control
                 xe -= 1.0;
             }
 
-            var top = trackBottom + _groupBracketGap + placement.Row * (_groupBracketHeight + _groupBracketRowGap);
+            var rowStride = _groupBracketHeight + (AlwaysShowGroupLabels ? _groupLabelHeight : 0.0) + _groupBracketRowGap;
+            var top = trackBottom + _groupBracketGap + placement.Row * rowStride;
             var bottom = top + _groupBracketHeight;
+
+            var hitHeight = _groupBracketHeight + (AlwaysShowGroupLabels ? _groupLabelHeight : 4.0);
+            _groupBracketHits.Add(new TimelineGroupBracketHit(
+                placement.Group,
+                new Rect(xs - 2.0, top - 2.0, Math.Max(8.0, xe - xs + 4.0), hitHeight + 2.0)));
 
             var members = placement.Group.Sections.Where(s => s.StartTime.HasValue && s.EndTime.HasValue).ToList();
             bool isActive = members.Count > 0 && members.All(selectedSet.Contains);
-            bool isHovered = members.Any(s => _anim.GetSectionHoverT(s) > 0.05);
+            bool isHovered = ReferenceEquals(_hoveredGroup, placement.Group)
+                || members.Any(s => _anim.GetSectionHoverT(s) > 0.05);
 
             byte alpha = isActive ? (byte)255 : isHovered ? (byte)245 : (byte)205;
             double strokeThickness = isActive ? 2.5 : isHovered ? 2.3 : 2.0;
@@ -1416,6 +1651,25 @@ public class VideoTimelineControl : Control
             }
 
             ctx.DrawGeometry(null, pen, geometry);
+
+            if (AlwaysShowGroupLabels && xe - xs >= 28.0 && !string.IsNullOrWhiteSpace(placement.Group.Name))
+            {
+                var labelText = new FormattedText(
+                    placement.Group.Name,
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    _rulerTypeface,
+                    9.5,
+                    new SolidColorBrush(Color.FromArgb(alpha, strokeColor.R, strokeColor.G, strokeColor.B)))
+                {
+                    MaxTextWidth = Math.Max(1.0, xe - xs - 4.0),
+                    MaxLineCount = 1,
+                    Trimming = TextTrimming.CharacterEllipsis
+                };
+
+                var labelX = xs + Math.Max(2.0, (xe - xs - labelText.Width) / 2.0);
+                ctx.DrawText(labelText, new Point(labelX, bottom + 1.0));
+            }
         }
     }
 
@@ -1585,6 +1839,7 @@ public class VideoTimelineControl : Control
         if (dur <= 0 || overOverview || !TrackProjection.ContainsX(pos.X))
         {
             _hoverX = null;
+            _hoveredGroup = null;
             _anim.HoverPreviewTarget = 0.0;
             _anim.TrackHoverTarget = overOverview ? 0.0 : (_isPointerInside ? 1.0 : 0.0);
             _anim.StartHandleHoverTarget = 0.0;
@@ -1599,10 +1854,10 @@ public class VideoTimelineControl : Control
         _hoverX = pos.X;
         _anim.TrackHoverTarget = 1.0;
 
-        // Handle hover takes precedence over seek preview
+        bool overRuler = pos.Y <= _rulerHeight;
         bool overStartHandle = false;
         bool overEndHandle = false;
-        if (!IsLocked)
+        if (!IsLocked && !overRuler)
         {
             for (int i = 0; i < _handleHits.Count; i++)
             {
@@ -1616,15 +1871,22 @@ public class VideoTimelineControl : Control
             }
         }
 
+        var hoveredGroup = (!overRuler && !overStartHandle && !overEndHandle)
+            ? TimelineSectionLayout.HitTestGroupBracket(_groupBracketHits, pos)
+            : null;
+        _hoveredGroup = hoveredGroup;
+
         _anim.StartHandleHoverTarget = overStartHandle ? 1.0 : 0.0;
         _anim.EndHandleHoverTarget = overEndHandle ? 1.0 : 0.0;
-        _anim.HoverPreviewTarget = (overStartHandle || overEndHandle) ? 0.0 : 1.0;
+        _anim.HoverPreviewTarget = (overStartHandle || overEndHandle || hoveredGroup != null) ? 0.0 : 1.0;
 
         var hoverTime = XToTime(pos.X);
         var sections = LoopSections?.ToList() ?? [];
-        var primarySection = TimelineSectionLayout.HitTestSection(_lastPlacements, pos);
+        var primarySection = (overRuler || hoveredGroup != null)
+            ? null
+            : TimelineSectionLayout.HitTestSection(_lastPlacements, pos, verticalMargin: 4.0);
         var overlapping = TimelineSectionLayout.GetSectionsAtTime(sections, hoverTime);
-        if (primarySection == null && overlapping.Count > 0)
+        if (primarySection == null && hoveredGroup == null && !overRuler && overlapping.Count > 0)
             primarySection = overlapping[0];
 
         SetHoveredSection(primarySection);
@@ -1639,7 +1901,8 @@ public class VideoTimelineControl : Control
             IsBoundaryDrag: false,
             DragEdge: null,
             PrimarySection: primarySection,
-            OverlappingSections: overlapping));
+            OverlappingSections: overlapping,
+            HoveredGroup: hoveredGroup));
 
         EnsureRenderTimerRunning();
         InvalidateVisual();
@@ -1659,6 +1922,8 @@ public class VideoTimelineControl : Control
     {
         _isPointerInside = false;
         _hoverX = null;
+        _hoveredGroup = null;
+        _activeSnapSeconds = null;
         _anim.TrackHoverTarget = 0.0;
         _anim.HoverPreviewTarget = 0.0;
         _anim.StartHandleHoverTarget = 0.0;
@@ -1672,7 +1937,7 @@ public class VideoTimelineControl : Control
 
     private void UpdateCursor(Point pos, bool overOverview)
     {
-        if (_isPanning)
+        if (_isPanning || _isSlidingSection)
         {
             Cursor = _panCursor;
             return;
@@ -1684,7 +1949,7 @@ public class VideoTimelineControl : Control
             return;
         }
 
-        if (!overOverview && !IsLocked)
+        if (!overOverview && !IsLocked && pos.Y > _rulerHeight)
         {
             for (int i = 0; i < _handleHits.Count; i++)
             {
@@ -1733,12 +1998,16 @@ public class VideoTimelineControl : Control
         InvalidateVisual();
     }
 
-    private double ApplyMagneticSnap(double candidateSeconds, LoopSection activeSection, in TimelineProjection p)
+    private (double SnappedSeconds, double? SnapTarget) ApplyMagneticSnap(
+        double candidateSeconds,
+        LoopSection activeSection,
+        in TimelineProjection p)
     {
         var dur = Duration.TotalSeconds;
         var toleranceSec = (_snapTolerancePx / p.Width) * p.Span;
         double best = candidateSeconds;
         double bestDist = toleranceSec;
+        double? snapTarget = null;
 
         void Consider(double target)
         {
@@ -1747,6 +2016,7 @@ public class VideoTimelineControl : Control
             {
                 bestDist = dist;
                 best = target;
+                snapTarget = target;
             }
         }
 
@@ -1768,7 +2038,7 @@ public class VideoTimelineControl : Control
             }
         }
 
-        return best;
+        return (best, snapTarget);
     }
 
     private LoopSection? GetSoleSelectedSection()
@@ -1812,7 +2082,7 @@ public class VideoTimelineControl : Control
         var pos = e.GetPosition(this);
 
         // Scrolling directly over a selected trim handle fine-tunes that boundary instead of zooming.
-        if (!IsLocked)
+        if (!IsLocked && pos.Y > _rulerHeight)
         {
             for (int i = 0; i < _handleHits.Count; i++)
             {
@@ -1879,6 +2149,32 @@ public class VideoTimelineControl : Control
             return;
         }
 
+        if (_isSlidingSection)
+        {
+            HandleBodySlideMoved(pos.X, e.KeyModifiers);
+            return;
+        }
+
+        if (_pressedSection != null && !IsLocked && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            if (Math.Abs(pos.X - _sectionPressPoint.X) >= _bodySlideThresholdPx
+                && _pressedSection.StartTime.HasValue
+                && _pressedSection.EndTime.HasValue)
+            {
+                _isSlidingSection = true;
+                _slideOrigStart = _pressedSection.StartTime.Value.TotalSeconds;
+                _slideOrigEnd = _pressedSection.EndTime.Value.TotalSeconds;
+                _slideLastX = pos.X;
+                _slideDeltaSeconds = 0.0;
+                Cursor = _panCursor;
+                BodySlideStarted?.Invoke(this, _pressedSection);
+                HandleBodySlideMoved(pos.X, e.KeyModifiers);
+                return;
+            }
+
+            return;
+        }
+
         if (_isScrubbing)
         {
             UpdateScrubPosition(pos.X);
@@ -1904,25 +2200,58 @@ public class VideoTimelineControl : Control
         _markerDragSeconds = Math.Clamp(_markerDragSeconds + (dx / p.Width) * p.Span * scale, 0.0, dur);
 
         var appliedSeconds = _markerDragSeconds;
+        _activeSnapSeconds = null;
         if (!modifiers.HasFlag(KeyModifiers.Alt) && !modifiers.HasFlag(KeyModifiers.Shift))
-            appliedSeconds = ApplyMagneticSnap(appliedSeconds, section, p);
+        {
+            var (snapped, snapTarget) = ApplyMagneticSnap(appliedSeconds, section, p);
+            appliedSeconds = snapped;
+            _activeSnapSeconds = snapTarget;
+        }
 
         var currentEdge = _isDraggingStartMarker ? BoundaryEdge.Start : BoundaryEdge.End;
-        var (startSec, endSec, activeEdge) = TimelineSectionLayout.ResolveBoundaryDrag(
-            appliedSeconds,
-            _markerDragPivotSeconds,
-            currentEdge,
-            dur,
-            LoopSection.MinDuration.TotalSeconds);
+        double startSec;
+        double endSec;
+        BoundaryEdge activeEdge;
 
-        _isDraggingStartMarker = activeEdge == BoundaryEdge.Start;
+        // In Ripple mode (unless overridden with Alt), clamp against the opposite edge without
+        // inverting the section so neighboring section ordering remains well-defined.
+        var useRippleClamp = IsRippleModeEnabled && !modifiers.HasFlag(KeyModifiers.Alt);
+        if (useRippleClamp)
+        {
+            var minDur = LoopSection.MinDuration.TotalSeconds;
+            activeEdge = currentEdge;
+            if (activeEdge == BoundaryEdge.Start)
+            {
+                startSec = Math.Clamp(appliedSeconds, 0.0, Math.Max(0.0, _markerDragPivotSeconds - minDur));
+                endSec = _markerDragPivotSeconds;
+            }
+            else
+            {
+                startSec = _markerDragPivotSeconds;
+                endSec = Math.Clamp(appliedSeconds, Math.Min(dur, _markerDragPivotSeconds + minDur), dur);
+            }
+        }
+        else
+        {
+            (startSec, endSec, activeEdge) = TimelineSectionLayout.ResolveBoundaryDrag(
+                appliedSeconds,
+                _markerDragPivotSeconds,
+                currentEdge,
+                dur,
+                LoopSection.MinDuration.TotalSeconds);
+            _isDraggingStartMarker = activeEdge == BoundaryEdge.Start;
+        }
+
         var newStart = TimeSpan.FromSeconds(startSec);
         var newEnd = TimeSpan.FromSeconds(endSec);
+        var edgeTime = activeEdge == BoundaryEdge.Start ? newStart : newEnd;
 
-        LoopRangeDragMoved?.Invoke(this, (newStart, newEnd, activeEdge));
+        BoundaryDragMoved?.Invoke(this, (section, activeEdge, edgeTime, newStart, newEnd, modifiers));
 
-        var actualTime = (_isDraggingStartMarker ? section.StartTime : section.EndTime)
-            ?? (_isDraggingStartMarker ? newStart : newEnd);
+        var actualTime = (activeEdge == BoundaryEdge.Start ? section.StartTime : section.EndTime) ?? edgeTime;
+        var actualDur = section.StartTime.HasValue && section.EndTime.HasValue && section.EndTime > section.StartTime
+            ? section.EndTime.Value - section.StartTime.Value
+            : (TimeSpan?)(newEnd - newStart);
         var anchorX = p.ClampX(p.XFromTime(actualTime));
 
         HoverPreviewChanged?.Invoke(this, new TimelineHoverPreviewState(
@@ -1934,7 +2263,71 @@ public class VideoTimelineControl : Control
             IsBoundaryDrag: true,
             DragEdge: activeEdge,
             PrimarySection: section,
-            OverlappingSections: [section]));
+            OverlappingSections: [section],
+            ActiveLoopDuration: actualDur));
+
+        InvalidateVisual();
+    }
+
+    private void HandleBodySlideMoved(double pointerX, KeyModifiers modifiers)
+    {
+        var dur = Duration.TotalSeconds;
+        var section = _pressedSection;
+        if (dur <= 0 || section == null)
+            return;
+
+        var p = TrackProjection;
+        var dx = pointerX - _slideLastX;
+        _slideLastX = pointerX;
+
+        var scale = modifiers.HasFlag(KeyModifiers.Shift) ? _precisionDragScale : 1.0;
+        _slideDeltaSeconds += (dx / p.Width) * p.Span * scale;
+
+        var (candStart, candEnd) = TimelineSectionLayout.ResolveBodySlide(
+            _slideOrigStart, _slideOrigEnd, _slideDeltaSeconds, dur);
+        var length = candEnd - candStart;
+
+        _activeSnapSeconds = null;
+        if (!modifiers.HasFlag(KeyModifiers.Alt) && !modifiers.HasFlag(KeyModifiers.Shift))
+        {
+            var (snapStart, targetStart) = ApplyMagneticSnap(candStart, section, p);
+            var (snapEnd, targetEnd) = ApplyMagneticSnap(candEnd, section, p);
+
+            var distStart = targetStart.HasValue ? Math.Abs(snapStart - candStart) : double.MaxValue;
+            var distEnd = targetEnd.HasValue ? Math.Abs(snapEnd - candEnd) : double.MaxValue;
+
+            if (distStart <= distEnd && targetStart.HasValue && snapStart + length <= dur)
+            {
+                candStart = snapStart;
+                candEnd = snapStart + length;
+                _activeSnapSeconds = targetStart;
+            }
+            else if (targetEnd.HasValue && snapEnd - length >= 0.0)
+            {
+                candEnd = snapEnd;
+                candStart = snapEnd - length;
+                _activeSnapSeconds = targetEnd;
+            }
+        }
+
+        var newStart = TimeSpan.FromSeconds(candStart);
+        var newEnd = TimeSpan.FromSeconds(candEnd);
+        BodySlideMoved?.Invoke(this, (section, newStart, newEnd));
+
+        var anchorX = p.ClampX(p.XFromTime(newStart));
+        HoverPreviewChanged?.Invoke(this, new TimelineHoverPreviewState(
+            AnchorX: anchorX,
+            TrackPadX: _trackPadX,
+            ControlWidth: Bounds.Width,
+            Time: newStart,
+            ShowPreciseTime: true,
+            IsBoundaryDrag: true,
+            DragEdge: null,
+            PrimarySection: section,
+            OverlappingSections: [section],
+            ActiveLoopDuration: newEnd - newStart));
+
+        InvalidateVisual();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -1943,6 +2336,19 @@ public class VideoTimelineControl : Control
 
         var pos = e.GetPosition(this);
         var props = e.GetCurrentPoint(this).Properties;
+
+        if (props.IsRightButtonPressed)
+        {
+            var hitGroup = pos.Y > _rulerHeight
+                ? TimelineSectionLayout.HitTestGroupBracket(_groupBracketHits, pos)
+                : null;
+            var hitSection = pos.Y > _rulerHeight && hitGroup == null
+                ? TimelineSectionLayout.HitTestSection(_lastPlacements, pos, verticalMargin: 4.0)
+                : null;
+            ContextMenuRequested?.Invoke(this, (pos, XToTime(pos.X), hitSection, hitGroup));
+            e.Handled = true;
+            return;
+        }
 
         if (props.IsMiddleButtonPressed)
         {
@@ -1970,7 +2376,16 @@ public class VideoTimelineControl : Control
             return;
         }
 
-        if (!IsLocked && !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        // Top time ruler always scrubs the playhead.
+        if (pos.Y <= _rulerHeight)
+        {
+            _isScrubbing = true;
+            UpdateScrubPosition(pos.X);
+            e.Pointer.Capture(this);
+            return;
+        }
+
+        if (!IsLocked)
         {
             for (int i = 0; i < _handleHits.Count; i++)
             {
@@ -1991,29 +2406,42 @@ public class VideoTimelineControl : Control
                     ?? _markerDragSeconds;
                 Cursor = _resizeCursor;
                 e.Pointer.Capture(this);
+                BoundaryDragStarted?.Invoke(this, (selected, isStart ? BoundaryEdge.Start : BoundaryEdge.End));
                 HandleMarkerDragMoved(pos.X, e.KeyModifiers);
                 return;
             }
         }
 
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        var clickedGroup = TimelineSectionLayout.HitTestGroupBracket(_groupBracketHits, pos);
+        if (clickedGroup != null)
         {
-            var clickedSection = TimelineSectionLayout.HitTestSection(_lastPlacements, pos);
-            if (clickedSection != null)
-            {
-                LoopSectionClicked?.Invoke(this, clickedSection);
-                return;
-            }
+            GroupBracketClicked?.Invoke(this, (clickedGroup, e.ClickCount == 2));
+            e.Handled = true;
+            return;
         }
 
-        if (e.ClickCount == 2)
+        var clickedSection = TimelineSectionLayout.HitTestSection(_lastPlacements, pos, verticalMargin: 3.0);
+        if (clickedSection != null)
         {
-            var doubleClicked = TimelineSectionLayout.HitTestSection(_lastPlacements, pos);
-            if (doubleClicked != null)
+            if (e.ClickCount == 2)
             {
-                SectionDoubleClicked?.Invoke(this, doubleClicked);
+                _pressedSection = null;
+                SectionDoubleClicked?.Invoke(this, clickedSection);
+                e.Handled = true;
                 return;
             }
+
+            SectionSelected?.Invoke(this, (clickedSection, e.KeyModifiers));
+
+            if (!IsLocked && !e.KeyModifiers.HasFlag(KeyModifiers.Shift) && !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                _pressedSection = clickedSection;
+                _sectionPressPoint = pos;
+                e.Pointer.Capture(this);
+            }
+
+            e.Handled = true;
+            return;
         }
 
         _isScrubbing = true;
@@ -2041,8 +2469,26 @@ public class VideoTimelineControl : Control
         if (_isDraggingMarker)
         {
             _isDraggingMarker = false;
+            _activeSnapSeconds = null;
             e.Pointer.Capture(null);
             MarkerDragCompleted?.Invoke(this, EventArgs.Empty);
+            if (_isPointerInside)
+                UpdateHoverState(pos);
+            else
+                ClearHoverState();
+            return;
+        }
+
+        if (_isSlidingSection || _pressedSection != null)
+        {
+            var wasSliding = _isSlidingSection;
+            _isSlidingSection = false;
+            _pressedSection = null;
+            _activeSnapSeconds = null;
+            e.Pointer.Capture(null);
+            if (wasSliding)
+                BodySlideCompleted?.Invoke(this, EventArgs.Empty);
+
             if (_isPointerInside)
                 UpdateHoverState(pos);
             else
@@ -2072,14 +2518,18 @@ public class VideoTimelineControl : Control
     {
         base.OnPointerCaptureLost(e);
 
-        if (!IsGestureActive)
+        if (!IsGestureActive && _pressedSection == null)
             return;
 
         bool wasDraggingMarker = _isDraggingMarker;
+        bool wasSliding = _isSlidingSection;
         _isScrubbing = false;
         _isDraggingMarker = false;
+        _isSlidingSection = false;
+        _pressedSection = null;
         _isPanning = false;
         _isDraggingOverview = false;
+        _activeSnapSeconds = null;
 
         var dur = Duration.TotalSeconds;
         _displayFraction = dur > 0 ? Math.Clamp(CurrentTime.TotalSeconds / dur, 0, 1) : 0;
@@ -2087,6 +2537,8 @@ public class VideoTimelineControl : Control
 
         if (wasDraggingMarker)
             MarkerDragCompleted?.Invoke(this, EventArgs.Empty);
+        else if (wasSliding)
+            BodySlideCompleted?.Invoke(this, EventArgs.Empty);
     }
 
     private static double Lerp(double a, double b, double t) => a + (b - a) * t;

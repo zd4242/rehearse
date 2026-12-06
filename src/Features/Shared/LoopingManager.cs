@@ -56,6 +56,7 @@ public class LoopingManager : ReactiveObject, IDisposable
     [ObservableAsProperty] public bool LoopSectionTimesValid { get; }
     [ObservableAsProperty] public bool SingleActiveLoopSection { get; }
     [ObservableAsProperty] public LoopSection? SingleSelectedSection { get; }
+    [ObservableAsProperty] public string? SingleSelectedDurationText { get; }
     [ObservableAsProperty] public SelectionMode CurrentLoopSectionSelectionMode { get; }
 
     private readonly CompositeDisposable _disposables = new();
@@ -162,6 +163,21 @@ public class LoopingManager : ReactiveObject, IDisposable
         selectedSectionsChanged
             .Select(s => s.Count == 1 ? s[0] : null)
             .ToPropertyEx(this, x => x.SingleSelectedSection)
+            .DisposeWith(_disposables);
+
+        selectedSectionsChanged
+            .Select(s =>
+            {
+                if (s.Count != 1 || !s[0].StartTime.HasValue || !s[0].EndTime.HasValue)
+                    return null;
+
+                var len = s[0].EndTime!.Value - s[0].StartTime!.Value;
+                if (len < TimeSpan.Zero)
+                    return null;
+
+                return $"{len.TotalSeconds:0.00}s";
+            })
+            .ToPropertyEx(this, x => x.SingleSelectedDurationText)
             .DisposeWith(_disposables);
 
         this.WhenAnyValue(x => x.MultiLoopSectionModeActive)

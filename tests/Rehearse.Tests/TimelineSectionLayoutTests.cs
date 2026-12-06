@@ -336,4 +336,36 @@ public class TimelineSectionLayoutTests
         Assert.Equal(99.8, end, precision: 5);
         Assert.Equal(BoundaryEdge.Start, edge);
     }
+
+    [Fact]
+    public void ResolveBodySlidePreservesLengthAndClampsToTrackBounds()
+    {
+        var (start, end) = TimelineSectionLayout.ResolveBodySlide(10, 20, deltaSeconds: 5, durationSeconds: 100);
+        Assert.Equal(15.0, start, precision: 5);
+        Assert.Equal(25.0, end, precision: 5);
+
+        (start, end) = TimelineSectionLayout.ResolveBodySlide(10, 20, deltaSeconds: -50, durationSeconds: 100);
+        Assert.Equal(0.0, start, precision: 5);
+        Assert.Equal(10.0, end, precision: 5);
+
+        (start, end) = TimelineSectionLayout.ResolveBodySlide(10, 20, deltaSeconds: 200, durationSeconds: 100);
+        Assert.Equal(90.0, start, precision: 5);
+        Assert.Equal(100.0, end, precision: 5);
+    }
+
+    [Fact]
+    public void HitTestGroupBracketFindsMatchingGroup()
+    {
+        var g1 = new LoopSectionGroup { Name = "Verse" };
+        var g2 = new LoopSectionGroup { Name = "Chorus" };
+        var hits = new List<TimelineGroupBracketHit>
+        {
+            new(g1, new Rect(10, 60, 100, 12)),
+            new(g2, new Rect(120, 60, 100, 12)),
+        };
+
+        Assert.Same(g1, TimelineSectionLayout.HitTestGroupBracket(hits, new Point(50, 65)));
+        Assert.Same(g2, TimelineSectionLayout.HitTestGroupBracket(hits, new Point(150, 65)));
+        Assert.Null(TimelineSectionLayout.HitTestGroupBracket(hits, new Point(50, 20)));
+    }
 }

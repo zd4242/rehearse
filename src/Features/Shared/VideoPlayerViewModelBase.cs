@@ -61,6 +61,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     public IObservable<double> Volume => this.WhenAnyValue(x => x.InternalVolume);
     public virtual IObservable<bool> CanControlPlayer => IsReady;
     public virtual bool SupportsFinePlaybackRate => false;
+    public virtual bool SupportsLiveScrubSeek => false;
 
     // Compensates for the window-level LayoutTransformControl so native video controls
     // (WebView, VideoView) are sized to their correct physical bounds at any zoom level.
@@ -69,6 +70,11 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     public abstract void Play();
     public abstract void Pause();
     public abstract void SeekTo(TimeSpan time);
+    public virtual void SeekPausedTo(TimeSpan time)
+    {
+        Pause();
+        SeekTo(time);
+    }
     public abstract void SetPlaybackRate(double rate);
     public virtual void SetVolume(double volume)
     {

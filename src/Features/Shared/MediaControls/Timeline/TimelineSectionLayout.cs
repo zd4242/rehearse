@@ -19,6 +19,10 @@ public readonly record struct TimelineGroupRowPlacement(
     TimeSpan EndTime,
     int Row);
 
+public readonly record struct TimelineGroupBracketHit(
+    LoopSectionGroup Group,
+    Rect Bounds);
+
 public readonly record struct TimelineTrackMetrics(
     int LaneCount,
     double BaseTrackHeight,
@@ -108,6 +112,38 @@ public static class TimelineSectionLayout
 
         var end = Math.Clamp(Math.Max(candidate, pivot + minDur), 0.0, durationSeconds);
         return (pivot, end, BoundaryEdge.End);
+    }
+
+    /// <summary>
+    /// Slides an entire section by <paramref name="deltaSeconds"/> while preserving its exact
+    /// duration and clamping within [0, <paramref name="durationSeconds"/>].
+    /// </summary>
+    public static (double StartSeconds, double EndSeconds) ResolveBodySlide(
+        double originalStartSeconds,
+        double originalEndSeconds,
+        double deltaSeconds,
+        double durationSeconds)
+    {
+        if (durationSeconds <= 0)
+            return (0.0, 0.0);
+
+        var length = Math.Clamp(originalEndSeconds - originalStartSeconds, 0.0, durationSeconds);
+        var maxStart = Math.Max(0.0, durationSeconds - length);
+        var newStart = Math.Clamp(originalStartSeconds + deltaSeconds, 0.0, maxStart);
+        return (newStart, newStart + length);
+    }
+
+    public static LoopSectionGroup? HitTestGroupBracket(
+        IReadOnlyList<TimelineGroupBracketHit> hits,
+        Point pointerPos)
+    {
+        for (int i = 0; i < hits.Count; i++)
+        {
+            if (hits[i].Bounds.Contains(pointerPos))
+                return hits[i].Group;
+        }
+
+        return null;
     }
 
     private static (Dictionary<LoopSection, int> Lanes, int LaneCount) AssignLanesGreedy(
@@ -477,17 +513,17 @@ public static class TimelineSectionLayout
         switch (laneCount)
         {
             case 1:
-                laneH = Lerp(11.0, 15.0, hoverT);
+                laneH = Lerp(24.0, 28.0, hoverT);
                 laneGap = 0.0;
                 baseH = laneH;
                 break;
             case 2:
-                laneH = Lerp(7.5, 10.0, hoverT);
+                laneH = Lerp(14.0, 16.5, hoverT);
                 laneGap = Lerp(3.0, 3.5, hoverT);
                 baseH = laneH * 2 + laneGap;
                 break;
             default:
-                laneH = Lerp(6.0, 8.0, hoverT);
+                laneH = Lerp(10.0, 11.5, hoverT);
                 laneGap = Lerp(2.5, 3.0, hoverT);
                 baseH = laneH * 3 + laneGap * 2;
                 break;

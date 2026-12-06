@@ -17,6 +17,13 @@ using System.Threading;
 
 namespace Rehearse.Features.Shared.MediaControls;
 
+public enum AutoGenerateMode
+{
+    FromStart,
+    FromPlayhead,
+    TileFromSelected
+}
+
 public delegate MediaControlsViewModel MediaControlsFactory(
     IMediaPlayerAdapter player,
     LoopingManager loopingManager,
@@ -29,10 +36,12 @@ public class MediaControlsViewModel : ViewModelBase
     private readonly IModalService _modalService;
     private readonly INotificationService _notificationService;
     private readonly IMediaLinkService _mediaLinkService;
+    private readonly ISettingsService _settingsService;
 
     private readonly Func<Task> _saveSong; // Injected from the parent so that it can save changes
     private double _previousVolume = PlaybackDefaults.Volume; // Default restore point
     private readonly LoopBoundaryAudioPreviewController _audioPreviewController;
+    private readonly LoopHistoryStack _historyStack = new();
     public LoopingManager LoopingManager { get; }
 
     [Reactive] public Song? Song { get; set; }
@@ -42,6 +51,15 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public string? LinkButtonTooltip { get; }
     [ObservableAsProperty] public bool IsLocked { get; }
     [ObservableAsProperty] public string? LockButtonTooltip { get; }
+    [ObservableAsProperty] public bool IsRippleModeEnabled { get; }
+    [ObservableAsProperty] public string? RippleButtonTooltip { get; }
+    [ObservableAsProperty] public bool CanMergeSelectedSections { get; }
+    [Reactive] public bool CanUndo { get; private set; }
+    [Reactive] public bool CanRedo { get; private set; }
+    [Reactive] public bool AlwaysShowTimelineGroupLabels { get; private set; }
+    [Reactive] public double AutoGenerateLengthSeconds { get; set; } = 8.0;
+    [Reactive] public bool AutoGenerateReplaceExisting { get; set; } = true;
+    [Reactive] public double InsertGapSeconds { get; set; } = 2.0;
 
     // --- State observed from the Adapter ---
     [ObservableAsProperty] public TimeSpan CurrentTime { get; }
@@ -65,6 +83,7 @@ public class MediaControlsViewModel : ViewModelBase
 
     [Reactive] public bool IsAudioPreviewEnabled { get; set; }
     [Reactive] public VideoStoryboard? CurrentStoryboard { get; private set; }
+    [Reactive] public AudioWaveform? CurrentWaveform { get; private set; }
 
     // --- Commands ---
     public ReactiveCommand<Unit, Unit> PlayPauseCommand { get; }
@@ -88,8 +107,19 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSection, Unit> CommitRenameLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> CancelRenameLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
+    public ReactiveCommand<Unit, Unit> DeleteSelectedSectionsCommand { get; }
+    public ReactiveCommand<LoopSection, Unit> DeleteSectionsFromHereToEndCommand { get; }
     public ReactiveCommand<Unit, Unit> ManageLinkCommand { get; }
     public ReactiveCommand<Unit, Unit> ToggleLockCommand { get; }
+    public ReactiveCommand<Unit, Unit> ToggleRippleModeCommand { get; }
+    public ReactiveCommand<Unit, Unit> ToggleAudioPreviewCommand { get; }
+    public ReactiveCommand<Unit, Unit> UndoLoopEditCommand { get; }
+    public ReactiveCommand<Unit, Unit> RedoLoopEditCommand { get; }
+    public ReactiveCommand<Unit, Unit> TestLoopSeamCommand { get; }
+    public ReactiveCommand<Unit, Unit> SplitOrPunchAtPlayheadCommand { get; }
+    public ReactiveCommand<Unit, Unit> MergeSelectedSectionsCommand { get; }
+    public ReactiveCommand<double, Unit> NudgeLoopStartCommand { get; }
+    public ReactiveCommand<double, Unit> NudgeLoopEndCommand { get; }
 
     /// <summary>
     /// A bare signal the timeline acts on; the viewport lives in the control, so there is nothing
@@ -102,6 +132,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> GroupSelectedSectionsCommand { get; }
     public ReactiveCommand<LoopSectionGroup, Unit> UngroupCommand { get; }
     public ReactiveCommand<LoopSectionGroup, Unit> DeleteGroupCommand { get; }
+    public ReactiveCommand<LoopSectionGroup, Unit> DeleteGroupAndSectionsCommand { get; }
     public ReactiveCommand<LoopSectionGroup, Unit> BeginRenameGroupCommand { get; }
     public ReactiveCommand<LoopSectionGroup, Unit> CommitRenameGroupCommand { get; }
     public ReactiveCommand<LoopSectionGroup, Unit> CancelRenameGroupCommand { get; }
@@ -109,6 +140,8 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSection, Unit> RemoveSectionFromGroupCommand { get; }
 
     private static readonly TimeSpan _loopStartSeekTolerance = TimeSpan.FromMilliseconds(250);
+    private const double _defaultNudgeStepSec = 0.05;
+    private const double _fineNudgeStepSec = 0.01;
 
     // Volume points per keypress. The slider is square-law, so this is a fine ~2.5 points of slider
     // travel near full volume and a coarser jump down in the quiet end where the curve is steep.
@@ -118,6 +151,15 @@ public class MediaControlsViewModel : ViewModelBase
     private bool IsLoopRestartInProgress => _loopRestartCts != null;
     private bool _isProgrammaticSelectionChange;
     private bool _syncingVolume;
+    private LoopSection? _selectionAnchorSection;
+
+    // Active drag gesture state (boundary trim or body slide) for live ripple preview + single Undo entry
+    private LoopItemsSnapshot? _dragUndoSnapshot;
+    private List<SectionTimeSnapshot>? _dragTimeSnapshot;
+    private LoopSection? _dragActiveSection;
+    private BoundaryEdge? _dragActiveEdge;
+    private IReadOnlyList<LoopSection> _dragPendingOverflow = [];
+    private bool _dragModifiedAnySection;
 
     public Action<Action>? AutoTrackSelectionWrapper { get; set; }
     public bool SuppressAutoTrackSelection { get; set; }
@@ -159,9 +201,27 @@ public class MediaControlsViewModel : ViewModelBase
         _modalService = modalService;
         _notificationService = notificationService;
         _mediaLinkService = mediaLinkService;
+        _settingsService = settingsService;
         _saveSong = onSaveRequired;
         _audioPreviewController = new LoopBoundaryAudioPreviewController(player, loopingManager, settingsService);
         Disposables.Add(_audioPreviewController);
+
+        IsAudioPreviewEnabled = settingsService.Current.EnableBoundaryAvFeedback;
+        AlwaysShowTimelineGroupLabels = settingsService.Current.AlwaysShowTimelineGroupLabels;
+        AutoGenerateLengthSeconds = Math.Clamp(settingsService.Current.LastAutoGenerateLengthSeconds, 0.5, 600.0);
+
+        this.WhenAnyValue(x => x.IsAudioPreviewEnabled)
+            .Skip(1)
+            .DistinctUntilChanged()
+            .Subscribe(enabled => _settingsService.Update(s => s.EnableBoundaryAvFeedback = enabled))
+            .DisposeWith(Disposables);
+
+        settingsService.SettingsChanged
+            .Select(s => s.AlwaysShowTimelineGroupLabels)
+            .DistinctUntilChanged()
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(show => AlwaysShowTimelineGroupLabels = show)
+            .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.VideoMedia)
             .Select(m => m != null
@@ -187,6 +247,38 @@ public class MediaControlsViewModel : ViewModelBase
         this.WhenAnyValue(x => x.IsLocked)
             .Select(locked => locked ? "Unlock Loop Sections" : "Lock Loop Sections")
             .ToPropertyEx(this, x => x.LockButtonTooltip)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.VideoMedia)
+            .Select(m => m != null
+                ? m.WhenAnyValue(x => x.IsRippleModeEnabled)
+                : Observable.Return(false))
+            .Switch()
+            .ToPropertyEx(this, x => x.IsRippleModeEnabled)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.IsRippleModeEnabled)
+            .Select(ripple => ripple
+                ? "Ripple / Chain Mode ON — boundary edits shift subsequent/ancestor sections (hold Alt for single edit, Ctrl for rolling seam)"
+                : "Ripple / Chain Mode OFF — click to shift subsequent/ancestor sections when adjusting boundaries")
+            .ToPropertyEx(this, x => x.RippleButtonTooltip)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.LoopingManager.SelectedLoopSections)
+            .Select(sections =>
+            {
+                if (sections == null)
+                    return Observable.Return(false);
+
+                return Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                        h => sections.CollectionChanged += h,
+                        h => sections.CollectionChanged -= h)
+                    .Select(_ => Unit.Default)
+                    .StartWith(Unit.Default)
+                    .Select(_ => sections.Count >= 2);
+            })
+            .Switch()
+            .ToPropertyEx(this, x => x.CanMergeSelectedSections)
             .DisposeWith(Disposables);
 
         // Show the link button only when already linked (unlink still needed) OR there is more
@@ -334,17 +426,29 @@ public class MediaControlsViewModel : ViewModelBase
             BeginRenameSelectedLoopSectionAsync, singleSectionSelected);
         CommitRenameLoopSectionCommand = ReactiveCommand.CreateFromTask<LoopSection>(CommitRenameAsync);
         CancelRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(CancelRename);
-        DeleteLoopSectionCommand = ReactiveCommand.Create<LoopSection>(TryDeleteLoopSection);
+        DeleteLoopSectionCommand = ReactiveCommand.CreateFromTask<LoopSection>(DeleteLoopSectionAsync);
+        DeleteSelectedSectionsCommand = ReactiveCommand.CreateFromTask(DeleteSelectedSectionsAsync);
+        DeleteSectionsFromHereToEndCommand = ReactiveCommand.CreateFromTask<LoopSection>(DeleteSectionsFromHereToEndAsync);
         // Deliberately ungated: HotkeyService marks the key handled before testing CanExecute, so a
         // gate here would swallow the keystroke instead of letting it fall through.
         ZoomToSelectedLoopCommand = ReactiveCommand.Create(() => { });
         ManageLinkCommand = ReactiveCommand.Create(OpenLinkModal);
         ToggleLockCommand = ReactiveCommand.CreateFromTask(ToggleLockAsync);
+        ToggleRippleModeCommand = ReactiveCommand.CreateFromTask(ToggleRippleModeAsync);
+        ToggleAudioPreviewCommand = ReactiveCommand.Create(() => { IsAudioPreviewEnabled = !IsAudioPreviewEnabled; });
+        UndoLoopEditCommand = ReactiveCommand.CreateFromTask(UndoLoopEditAsync);
+        RedoLoopEditCommand = ReactiveCommand.CreateFromTask(RedoLoopEditAsync);
+        TestLoopSeamCommand = ReactiveCommand.Create(TestLoopSeam, singleSectionSelected);
+        SplitOrPunchAtPlayheadCommand = ReactiveCommand.CreateFromTask(SplitOrPunchAtPlayheadAsync);
+        MergeSelectedSectionsCommand = ReactiveCommand.CreateFromTask(MergeSelectedSectionsAsync);
+        NudgeLoopStartCommand = ReactiveCommand.CreateFromTask<double>(delta => AdjustActiveLoopStartTime(delta, save: true));
+        NudgeLoopEndCommand = ReactiveCommand.CreateFromTask<double>(delta => AdjustActiveLoopEndTime(delta, save: true));
 
         AddNewGroupCommand = ReactiveCommand.CreateFromTask(AddNewGroupAsync);
         GroupSelectedSectionsCommand = ReactiveCommand.CreateFromTask(GroupSelectedSectionsAsync);
         UngroupCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(UngroupAsync);
         DeleteGroupCommand = ReactiveCommand.Create<LoopSectionGroup>(TryDeleteGroup);
+        DeleteGroupAndSectionsCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(g => DeleteGroupAsync(g, deleteSections: true));
         BeginRenameGroupCommand = ReactiveCommand.Create<LoopSectionGroup>(BeginRenameGroup);
         CommitRenameGroupCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(CommitRenameGroupAsync);
         CancelRenameGroupCommand = ReactiveCommand.Create<LoopSectionGroup>(CancelRenameGroup);
@@ -370,6 +474,7 @@ public class MediaControlsViewModel : ViewModelBase
             .Where(_ => !SuppressAutoTrackSelection
                         && !LoopingManager.LoopingActive
                         && !LoopingManager.MultiLoopSectionModeActive
+                        && LoopingManager.SelectedLoopSections.Count <= 1
                         && !LoopingManager.IsAudioPreviewingBoundary)
             .Where(time => LoopingManager.SelectedLoopSections.Count == 0
                            || (LoopingManager.LoopingEndTime != null && IsOutsideLoop(time)))
@@ -445,6 +550,14 @@ public class MediaControlsViewModel : ViewModelBase
         var previous = CurrentStoryboard;
         CurrentStoryboard = storyboard;
         previous?.Dispose();
+    }
+
+    public void SetWaveform(AudioWaveform? waveform)
+    {
+        if (ReferenceEquals(CurrentWaveform, waveform))
+            return;
+
+        CurrentWaveform = waveform;
     }
 
     private void SetUpHotkeys(IHotkeyService hotkeyService)
@@ -545,6 +658,93 @@ public class MediaControlsViewModel : ViewModelBase
                 SetLoopEndCommand,
                 scope
             ).DisposeWith(d);
+
+            // Alt+Left / Alt+Right (+ Shift for fine) -> nudge loop start boundary
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Left, KeyModifiers.Alt),
+                ReactiveCommand.CreateFromTask(() => AdjustActiveLoopStartTime(-_defaultNudgeStepSec, save: true)),
+                scope
+            ).DisposeWith(d);
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Right, KeyModifiers.Alt),
+                ReactiveCommand.CreateFromTask(() => AdjustActiveLoopStartTime(_defaultNudgeStepSec, save: true)),
+                scope
+            ).DisposeWith(d);
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Left, KeyModifiers.Alt | KeyModifiers.Shift),
+                ReactiveCommand.CreateFromTask(() => AdjustActiveLoopStartTime(-_fineNudgeStepSec, save: true)),
+                scope
+            ).DisposeWith(d);
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Right, KeyModifiers.Alt | KeyModifiers.Shift),
+                ReactiveCommand.CreateFromTask(() => AdjustActiveLoopStartTime(_fineNudgeStepSec, save: true)),
+                scope
+            ).DisposeWith(d);
+
+            // Ctrl+Left / Ctrl+Right (+ Shift for fine) -> nudge loop end boundary
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Left, KeyModifiers.Control),
+                ReactiveCommand.CreateFromTask(() => AdjustActiveLoopEndTime(-_defaultNudgeStepSec, save: true)),
+                scope
+            ).DisposeWith(d);
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Right, KeyModifiers.Control),
+                ReactiveCommand.CreateFromTask(() => AdjustActiveLoopEndTime(_defaultNudgeStepSec, save: true)),
+                scope
+            ).DisposeWith(d);
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Left, KeyModifiers.Control | KeyModifiers.Shift),
+                ReactiveCommand.CreateFromTask(() => AdjustActiveLoopEndTime(-_fineNudgeStepSec, save: true)),
+                scope
+            ).DisposeWith(d);
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Right, KeyModifiers.Control | KeyModifiers.Shift),
+                ReactiveCommand.CreateFromTask(() => AdjustActiveLoopEndTime(_fineNudgeStepSec, save: true)),
+                scope
+            ).DisposeWith(d);
+
+            // 'S' -> split or punch loop section at playhead
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.S),
+                SplitOrPunchAtPlayheadCommand,
+                scope
+            ).DisposeWith(d);
+
+            // 'T' -> test loop seam turnaround
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.T),
+                TestLoopSeamCommand,
+                scope
+            ).DisposeWith(d);
+
+            // Ctrl+G -> group selected sections & focus inline rename
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.G, KeyModifiers.Control),
+                GroupSelectedSectionsCommand,
+                scope
+            ).DisposeWith(d);
+
+            // Delete -> instant delete selected section(s) (Undoable with Ctrl+Z)
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Delete),
+                DeleteSelectedSectionsCommand,
+                scope
+            ).DisposeWith(d);
+
+            // Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z -> Undo / Redo loop edits
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.Z, KeyModifiers.Control),
+                UndoLoopEditCommand,
+                scope
+            ).DisposeWith(d);
+            hotkeyService.RegisterKeys(
+                [
+                    new KeyGesture(Key.Y, KeyModifiers.Control),
+                    new KeyGesture(Key.Z, KeyModifiers.Control | KeyModifiers.Shift)
+                ],
+                RedoLoopEditCommand,
+                scope
+            ).DisposeWith(d);
         });
     }
 
@@ -563,6 +763,21 @@ public class MediaControlsViewModel : ViewModelBase
 
         var section = LoopingManager.SelectedLoopSections[0];
         var time = CurrentTime;
+        RecordUndoSnapshot();
+
+        if (IsRippleModeEnabled && Duration > TimeSpan.Zero && section.StartTime.HasValue && section.EndTime.HasValue)
+        {
+            var snap = LoopSectionEditEngine.CaptureSnapshot(LoopingManager.AllLoopSections);
+            var result = edge == BoundaryEdge.Start
+                ? LoopSectionEditEngine.ComputeRippleStart(snap, section, time, Duration, LoopSection.MinDuration)
+                : LoopSectionEditEngine.ComputeRippleEnd(snap, section, time, Duration, LoopSection.MinDuration);
+            LoopSectionEditEngine.ApplyResultTimes(result);
+            RemoveOverflowSections(result.OverflowSections);
+            TryRequestActiveBoundaryAudioPreview(edge);
+            await SaveChangesAsync();
+            return;
+        }
+
         var length = section is { StartTime: { } oldStart, EndTime: { } oldEnd } && oldEnd - oldStart > LoopSection.MinDuration
             ? oldEnd - oldStart
             : LoopSection.MinDuration;
@@ -580,6 +795,7 @@ public class MediaControlsViewModel : ViewModelBase
                 section.StartTime = time - length > TimeSpan.Zero ? time - length : TimeSpan.Zero;
         }
 
+        TryRequestActiveBoundaryAudioPreview(edge);
         await SaveChangesAsync();
     }
 
@@ -690,15 +906,29 @@ public class MediaControlsViewModel : ViewModelBase
 
     private async Task AddNewLoopSectionAsync()
     {
+        if (IsLocked)
+            return;
+
+        RecordUndoSnapshot();
+        var defaultLen = TimeSpan.FromSeconds(Math.Clamp(AutoGenerateLengthSeconds, LoopSection.MinDuration.TotalSeconds, 30.0));
+        var start = CurrentTime;
+        var end = start + defaultLen;
+        if (Duration > TimeSpan.Zero && end > Duration)
+            end = Duration;
+
+        if (end - start < LoopSection.MinDuration)
+            end = start + LoopSection.MinDuration;
+
         var newSection = new LoopSection
         {
             Name = $"Section {LoopingManager.AllLoopSections.Count + 1}",
-            StartTime = CurrentTime,
-            EndTime = CurrentTime.Add(TimeSpan.FromSeconds(3))
+            StartTime = start,
+            EndTime = end
         };
 
         LoopingManager.Items.Add(newSection);
         SetSelectedLoopSection(newSection);
+        _selectionAnchorSection = newSection;
         await SaveChangesAsync();
     }
 
@@ -731,6 +961,7 @@ public class MediaControlsViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(newName) || newName == section.Name)
             return;
 
+        RecordUndoSnapshot();
         section.Name = newName;
         await SaveChangesAsync();
     }
@@ -741,23 +972,68 @@ public class MediaControlsViewModel : ViewModelBase
         section.EditingName = section.Name;
     }
 
-    private void TryDeleteLoopSection(LoopSection section)
+    private async Task DeleteLoopSectionAsync(LoopSection section)
     {
-        var confirmationVm = new ConfirmationModalViewModel
+        if (IsLocked)
+            return;
+
+        RecordUndoSnapshot();
+        RemoveSectionFromCurrentParent(section);
+        LoopingManager.SelectedLoopSections.Remove(section);
+        await SaveChangesAsync();
+    }
+
+    private async Task DeleteSelectedSectionsAsync()
+    {
+        if (IsLocked || LoopingManager.SelectedLoopSections.Count == 0)
+            return;
+
+        var toDelete = LoopingManager.SelectedLoopSections.ToList();
+        RecordUndoSnapshot();
+
+        foreach (var section in toDelete)
         {
-            Prompt = $"Are you sure you want to delete the loop section \"{section.Name}\"?",
-            CancelCommand = ReactiveCommand.Create(_modalService.CloseModal),
-            ConfirmCommand = ReactiveCommand.CreateFromTask(async () =>
-                {
-                    RemoveSectionFromCurrentParent(section);
-                    LoopingManager.SelectedLoopSections.Remove(section);
+            RemoveSectionFromCurrentParent(section);
+            LoopingManager.SelectedLoopSections.Remove(section);
+        }
 
-                    await SaveChangesAsync();
-                    _modalService.CloseModal();
-                })
-        };
+        await SaveChangesAsync();
+    }
 
-        _modalService.ShowModal(confirmationVm);
+    private async Task DeleteSectionsFromHereToEndAsync(LoopSection pivotSection)
+    {
+        if (IsLocked)
+            return;
+
+        var ordered = LoopSectionEditEngine.CaptureSnapshot(LoopingManager.AllLoopSections);
+        var idx = ordered.FindIndex(x => ReferenceEquals(x.Section, pivotSection));
+        var toDelete = idx >= 0
+            ? ordered.Skip(idx).Select(x => x.Section).ToList()
+            : [pivotSection];
+
+        if (toDelete.Count == 0)
+            return;
+
+        RecordUndoSnapshot();
+        foreach (var section in toDelete)
+        {
+            RemoveSectionFromCurrentParent(section);
+            LoopingManager.SelectedLoopSections.Remove(section);
+        }
+
+        await SaveChangesAsync();
+    }
+
+    private void RemoveOverflowSections(IReadOnlyList<LoopSection> overflow)
+    {
+        if (overflow.Count == 0)
+            return;
+
+        foreach (var section in overflow)
+        {
+            RemoveSectionFromCurrentParent(section);
+            LoopingManager.SelectedLoopSections.Remove(section);
+        }
     }
 
     private void RemoveSectionFromCurrentParent(LoopSection section)
@@ -772,32 +1048,28 @@ public class MediaControlsViewModel : ViewModelBase
 
     public async Task AdjustActiveLoopStartTime(double delta, bool save = true)
     {
-        if (IsLocked)
+        if (IsLocked || LoopingManager.SelectedLoopSections.Count != 1)
             return;
 
-        await AdjustActiveLoopTime(delta,
-            section => section.StartTime,
-            (section, time) => section.StartTime = time,
-            (section, clampedTime) => section.EndTime.HasValue
-                ? Math.Min(clampedTime, section.EndTime.Value.TotalSeconds - LoopSection.MinDuration.TotalSeconds)
-                : clampedTime,
-            save);
-        TryRequestActiveBoundaryAudioPreview(BoundaryEdge.Start);
+        var section = LoopingManager.SelectedLoopSections[0];
+        if (!section.StartTime.HasValue)
+            return;
+
+        var target = TimeSpan.FromSeconds(section.StartTime.Value.TotalSeconds + delta);
+        await SetActiveLoopStartTimeAsync(target, save);
     }
 
     public async Task AdjustActiveLoopEndTime(double delta, bool save = true)
     {
-        if (IsLocked)
+        if (IsLocked || LoopingManager.SelectedLoopSections.Count != 1)
             return;
 
-        await AdjustActiveLoopTime(delta,
-            section => section.EndTime,
-            (section, time) => section.EndTime = time,
-            (section, clampedTime) => section.StartTime.HasValue
-                ? Math.Max(clampedTime, section.StartTime.Value.TotalSeconds + LoopSection.MinDuration.TotalSeconds)
-                : clampedTime,
-            save);
-        TryRequestActiveBoundaryAudioPreview(BoundaryEdge.End);
+        var section = LoopingManager.SelectedLoopSections[0];
+        if (!section.EndTime.HasValue)
+            return;
+
+        var target = TimeSpan.FromSeconds(section.EndTime.Value.TotalSeconds + delta);
+        await SetActiveLoopEndTimeAsync(target, save);
     }
 
     public async Task SetActiveLoopStartTimeAsync(TimeSpan targetTime, bool save = true)
@@ -806,12 +1078,25 @@ public class MediaControlsViewModel : ViewModelBase
             return;
 
         var section = LoopingManager.SelectedLoopSections[0];
-        var clampedSeconds = Math.Clamp(targetTime.TotalSeconds, 0, Math.Max(0, Duration.TotalSeconds));
-        if (section.EndTime.HasValue)
-            clampedSeconds = Math.Min(clampedSeconds, section.EndTime.Value.TotalSeconds - LoopSection.MinDuration.TotalSeconds);
-        clampedSeconds = Math.Max(0, clampedSeconds);
+        if (save)
+            RecordUndoSnapshot();
 
-        section.StartTime = TimeSpan.FromSeconds(clampedSeconds);
+        if (IsRippleModeEnabled && Duration > TimeSpan.Zero && section.StartTime.HasValue && section.EndTime.HasValue)
+        {
+            var snap = LoopSectionEditEngine.CaptureSnapshot(LoopingManager.AllLoopSections);
+            var result = LoopSectionEditEngine.ComputeRippleStart(snap, section, targetTime, Duration, LoopSection.MinDuration);
+            LoopSectionEditEngine.ApplyResultTimes(result);
+            RemoveOverflowSections(result.OverflowSections);
+        }
+        else
+        {
+            var clampedSeconds = Math.Clamp(targetTime.TotalSeconds, 0, Math.Max(0, Duration.TotalSeconds));
+            if (section.EndTime.HasValue)
+                clampedSeconds = Math.Min(clampedSeconds, section.EndTime.Value.TotalSeconds - LoopSection.MinDuration.TotalSeconds);
+            clampedSeconds = Math.Max(0, clampedSeconds);
+            section.StartTime = TimeSpan.FromSeconds(clampedSeconds);
+        }
+
         TryRequestActiveBoundaryAudioPreview(BoundaryEdge.Start);
         if (save)
             await SaveChangesAsync();
@@ -823,30 +1108,180 @@ public class MediaControlsViewModel : ViewModelBase
             return;
 
         var section = LoopingManager.SelectedLoopSections[0];
-        var clampedSeconds = Math.Clamp(targetTime.TotalSeconds, 0, Math.Max(0, Duration.TotalSeconds));
-        if (section.StartTime.HasValue)
-            clampedSeconds = Math.Max(clampedSeconds, section.StartTime.Value.TotalSeconds + LoopSection.MinDuration.TotalSeconds);
+        if (save)
+            RecordUndoSnapshot();
 
-        section.EndTime = TimeSpan.FromSeconds(clampedSeconds);
+        if (IsRippleModeEnabled && Duration > TimeSpan.Zero && section.StartTime.HasValue && section.EndTime.HasValue)
+        {
+            var snap = LoopSectionEditEngine.CaptureSnapshot(LoopingManager.AllLoopSections);
+            var result = LoopSectionEditEngine.ComputeRippleEnd(snap, section, targetTime, Duration, LoopSection.MinDuration);
+            LoopSectionEditEngine.ApplyResultTimes(result);
+            RemoveOverflowSections(result.OverflowSections);
+        }
+        else
+        {
+            var clampedSeconds = Math.Clamp(targetTime.TotalSeconds, 0, Math.Max(0, Duration.TotalSeconds));
+            if (section.StartTime.HasValue)
+                clampedSeconds = Math.Max(clampedSeconds, section.StartTime.Value.TotalSeconds + LoopSection.MinDuration.TotalSeconds);
+            section.EndTime = TimeSpan.FromSeconds(clampedSeconds);
+        }
+
         TryRequestActiveBoundaryAudioPreview(BoundaryEdge.End);
         if (save)
             await SaveChangesAsync();
     }
 
-    public async Task SetActiveLoopRangeAsync(TimeSpan startTime, TimeSpan endTime, BoundaryEdge activeEdge, bool save = true)
+    // --- Interactive timeline drag transactions (boundary trim & body slide) ---
+
+    public void BeginBoundaryDrag(LoopSection section, BoundaryEdge edge)
     {
-        if (IsLocked || LoopingManager.SelectedLoopSections.Count != 1)
+        if (IsLocked)
             return;
 
-        var maxSeconds = Math.Max(0, Duration.TotalSeconds);
-        var startSec = Math.Clamp(startTime.TotalSeconds, 0, maxSeconds);
-        var endSec = Math.Clamp(endTime.TotalSeconds, 0, maxSeconds);
-        if (endSec <= startSec)
+        _dragUndoSnapshot = CaptureHistorySnapshot();
+        _dragTimeSnapshot = LoopSectionEditEngine.CaptureSnapshot(LoopingManager.AllLoopSections);
+        _dragActiveSection = section;
+        _dragActiveEdge = edge;
+        _dragPendingOverflow = [];
+        _dragModifiedAnySection = false;
+        _audioPreviewController.BeginDragScrub(section, edge, IsAudioPreviewEnabled);
+    }
+
+    public void UpdateBoundaryDrag(
+        LoopSection section,
+        BoundaryEdge edge,
+        TimeSpan edgeTime,
+        TimeSpan fallbackStart,
+        TimeSpan fallbackEnd,
+        KeyModifiers modifiers)
+    {
+        if (IsLocked)
             return;
 
-        var section = LoopingManager.SelectedLoopSections[0];
-        var newStart = TimeSpan.FromSeconds(startSec);
-        var newEnd = TimeSpan.FromSeconds(endSec);
+        _dragActiveSection = section;
+        _dragActiveEdge = edge;
+        _dragModifiedAnySection = true;
+
+        var useRipple = IsRippleModeEnabled && !modifiers.HasFlag(KeyModifiers.Alt) && _dragTimeSnapshot != null && Duration > TimeSpan.Zero;
+        if (useRipple)
+        {
+            RippleEditResult result;
+            if (modifiers.HasFlag(KeyModifiers.Control))
+            {
+                result = LoopSectionEditEngine.ComputeRollingSeam(
+                    _dragTimeSnapshot!, section, edge, edgeTime, Duration, LoopSection.MinDuration);
+            }
+            else if (edge == BoundaryEdge.End)
+            {
+                result = LoopSectionEditEngine.ComputeRippleEnd(
+                    _dragTimeSnapshot!, section, edgeTime, Duration, LoopSection.MinDuration);
+            }
+            else
+            {
+                result = LoopSectionEditEngine.ComputeRippleStart(
+                    _dragTimeSnapshot!, section, edgeTime, Duration, LoopSection.MinDuration);
+            }
+
+            LoopSectionEditEngine.ApplyResultTimes(result);
+            _dragPendingOverflow = result.OverflowSections;
+        }
+        else
+        {
+            // If user pressed Alt mid-drag after a ripple preview, restore neighbors first.
+            if (_dragTimeSnapshot != null && _dragPendingOverflow.Count > 0)
+            {
+                foreach (var item in _dragTimeSnapshot)
+                {
+                    if (!ReferenceEquals(item.Section, section))
+                    {
+                        item.Section.StartTime = item.Start;
+                        item.Section.EndTime = item.End;
+                    }
+                }
+
+                _dragPendingOverflow = [];
+            }
+
+            ApplyRangeToSection(section, fallbackStart, fallbackEnd);
+        }
+
+        var actualEdge = (edge == BoundaryEdge.Start ? section.StartTime : section.EndTime) ?? edgeTime;
+        _audioPreviewController.NotifyDragScrub(section, edge, actualEdge, IsAudioPreviewEnabled);
+    }
+
+    public async Task CompleteBoundaryDragAsync()
+    {
+        var section = _dragActiveSection;
+        var edge = _dragActiveEdge;
+        var overflow = _dragPendingOverflow;
+        var undoSnap = _dragUndoSnapshot;
+        var modified = _dragModifiedAnySection;
+
+        _dragUndoSnapshot = null;
+        _dragTimeSnapshot = null;
+        _dragActiveSection = null;
+        _dragActiveEdge = null;
+        _dragPendingOverflow = [];
+        _dragModifiedAnySection = false;
+
+        if (overflow.Count > 0)
+            RemoveOverflowSections(overflow);
+
+        if (modified && undoSnap != null)
+            PushHistorySnapshot(undoSnap);
+
+        _audioPreviewController.EndDragScrub(section, edge, IsAudioPreviewEnabled);
+
+        if (modified)
+            await SaveChangesAsync();
+    }
+
+    public void BeginBodySlide(LoopSection section)
+    {
+        if (IsLocked)
+            return;
+
+        _dragUndoSnapshot = CaptureHistorySnapshot();
+        _dragActiveSection = section;
+        _dragActiveEdge = BoundaryEdge.Start;
+        _dragModifiedAnySection = false;
+        _audioPreviewController.BeginDragScrub(section, BoundaryEdge.Start, IsAudioPreviewEnabled);
+    }
+
+    public void UpdateBodySlide(LoopSection section, TimeSpan newStart, TimeSpan newEnd)
+    {
+        if (IsLocked)
+            return;
+
+        _dragModifiedAnySection = true;
+        ApplyRangeToSection(section, newStart, newEnd);
+        _audioPreviewController.NotifyDragScrub(section, BoundaryEdge.Start, newStart, IsAudioPreviewEnabled);
+    }
+
+    public async Task CompleteBodySlideAsync()
+    {
+        var section = _dragActiveSection;
+        var undoSnap = _dragUndoSnapshot;
+        var modified = _dragModifiedAnySection;
+
+        _dragUndoSnapshot = null;
+        _dragActiveSection = null;
+        _dragActiveEdge = null;
+        _dragModifiedAnySection = false;
+
+        if (modified && undoSnap != null)
+            PushHistorySnapshot(undoSnap);
+
+        _audioPreviewController.EndDragScrub(section, BoundaryEdge.Start, IsAudioPreviewEnabled);
+
+        if (modified)
+            await SaveChangesAsync();
+    }
+
+    private static void ApplyRangeToSection(LoopSection section, TimeSpan newStart, TimeSpan newEnd)
+    {
+        if (newEnd <= newStart)
+            return;
 
         // Update the expanding boundary first so StartTime < EndTime holds across both notifications.
         if (newEnd > section.EndTime)
@@ -859,10 +1294,379 @@ public class MediaControlsViewModel : ViewModelBase
             section.StartTime = newStart;
             section.EndTime = newEnd;
         }
+    }
 
-        TryRequestActiveBoundaryAudioPreview(activeEdge);
-        if (save)
-            await SaveChangesAsync();
+    public void TestLoopSeam()
+    {
+        if (LoopingManager.SelectedLoopSections.Count != 1)
+            return;
+
+        _audioPreviewController.RequestSeamPreview(LoopingManager.SelectedLoopSections[0]);
+    }
+
+    // --- Fast selection (single, Ctrl-toggle, Shift-range, group) ---
+
+    public void HandleSectionClicked(LoopSection section, KeyModifiers modifiers, bool seekIfSingle = true)
+    {
+        var selected = LoopingManager.SelectedLoopSections;
+
+        if (modifiers.HasFlag(KeyModifiers.Shift) && _selectionAnchorSection != null)
+        {
+            var all = LoopingManager.AllLoopSections;
+            var anchorIdx = IndexOfReference(all, _selectionAnchorSection);
+            var targetIdx = IndexOfReference(all, section);
+            if (anchorIdx >= 0 && targetIdx >= 0)
+            {
+                var lo = Math.Min(anchorIdx, targetIdx);
+                var hi = Math.Max(anchorIdx, targetIdx);
+
+                _isProgrammaticSelectionChange = true;
+                try
+                {
+                    selected.Clear();
+                    for (int i = lo; i <= hi; i++)
+                        selected.Add(all[i]);
+                }
+                finally
+                {
+                    _isProgrammaticSelectionChange = false;
+                }
+
+                return;
+            }
+        }
+
+        if (modifiers.HasFlag(KeyModifiers.Control) || LoopingManager.MultiLoopSectionModeActive)
+        {
+            _isProgrammaticSelectionChange = true;
+            try
+            {
+                if (selected.Contains(section))
+                    selected.Remove(section);
+                else
+                    selected.Add(section);
+            }
+            finally
+            {
+                _isProgrammaticSelectionChange = false;
+            }
+
+            _selectionAnchorSection = section;
+            return;
+        }
+
+        _selectionAnchorSection = section;
+        var alreadyOnly = selected.Count == 1 && ReferenceEquals(selected[0], section);
+        if (alreadyOnly)
+        {
+            if (seekIfSingle)
+                SeekToLoopSection(section);
+        }
+        else
+        {
+            SetSelectedLoopSection(section, isProgrammatic: !seekIfSingle);
+        }
+    }
+
+    public void SelectGroupSections(LoopSectionGroup group, bool seekToStart = true)
+    {
+        if (group.Sections.Count == 0)
+            return;
+
+        _isProgrammaticSelectionChange = true;
+        try
+        {
+            LoopingManager.SelectedLoopSections.Clear();
+            foreach (var s in group.Sections)
+                LoopingManager.SelectedLoopSections.Add(s);
+        }
+        finally
+        {
+            _isProgrammaticSelectionChange = false;
+        }
+
+        _selectionAnchorSection = group.Sections[0];
+        if (seekToStart)
+        {
+            var earliest = group.Sections
+                .Where(s => s.StartTime.HasValue)
+                .MinBy(s => s.StartTime!.Value);
+            if (earliest != null)
+                SeekToLoopSection(earliest);
+        }
+    }
+
+    private static int IndexOfReference(IReadOnlyList<LoopSection> list, LoopSection item)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (ReferenceEquals(list[i], item))
+                return i;
+        }
+
+        return -1;
+    }
+
+    // --- Undo / Redo ---
+
+    private LoopItemsSnapshot CaptureHistorySnapshot() =>
+        LoopItemsSnapshot.Capture(LoopingManager.Items, LoopingManager.SelectedLoopSections, IsRippleModeEnabled);
+
+    private void RecordUndoSnapshot()
+    {
+        PushHistorySnapshot(CaptureHistorySnapshot());
+    }
+
+    private void PushHistorySnapshot(LoopItemsSnapshot snapshot)
+    {
+        _historyStack.PushUndo(snapshot);
+        SyncUndoRedoFlags();
+    }
+
+    private void SyncUndoRedoFlags()
+    {
+        CanUndo = _historyStack.CanUndo;
+        CanRedo = _historyStack.CanRedo;
+    }
+
+    private async Task UndoLoopEditAsync()
+    {
+        if (IsLocked || !_historyStack.CanUndo)
+            return;
+
+        var target = _historyStack.Undo(CaptureHistorySnapshot());
+        if (target == null)
+            return;
+
+        await RestoreHistorySnapshotAsync(target);
+    }
+
+    private async Task RedoLoopEditAsync()
+    {
+        if (IsLocked || !_historyStack.CanRedo)
+            return;
+
+        var target = _historyStack.Redo(CaptureHistorySnapshot());
+        if (target == null)
+            return;
+
+        await RestoreHistorySnapshotAsync(target);
+    }
+
+    private async Task RestoreHistorySnapshotAsync(LoopItemsSnapshot snapshot)
+    {
+        _audioPreviewController.EndAudioPreviewIfActive();
+        var restoredSelection = snapshot.RestoreInto(LoopingManager.Items);
+        SetRippleModeInternal(snapshot.IsRippleModeEnabled);
+        ApplyRestoredLoopSelection(restoredSelection);
+        _selectionAnchorSection = restoredSelection.FirstOrDefault();
+        SyncUndoRedoFlags();
+        await SaveChangesAsync();
+    }
+
+    // --- Ripple Mode, Auto-Generate, Split/Punch, Merge & Gap Insertion ---
+
+    private async Task ToggleRippleModeAsync()
+    {
+        if (VideoMedia == null)
+            return;
+
+        SetRippleModeInternal(!VideoMedia.IsRippleModeEnabled);
+        await SaveChangesAsync();
+    }
+
+    private void SetRippleModeInternal(bool enabled)
+    {
+        if (VideoMedia == null)
+            return;
+
+        VideoMedia.IsRippleModeEnabled = enabled;
+        if (VideoMedia.LinkedMediaId.HasValue && Song != null)
+        {
+            var linked = _mediaLinkService.GetLinkedMedia(VideoMedia, Song);
+            if (linked != null)
+                linked.IsRippleModeEnabled = enabled;
+        }
+    }
+
+    public async Task AutoGenerateLoopSectionsAsync(AutoGenerateMode mode, double? lengthSecondsOverride = null)
+    {
+        if (IsLocked || Duration <= LoopSection.MinDuration)
+            return;
+
+        TimeSpan startTime;
+        TimeSpan chunkLength;
+        bool replaceExisting;
+
+        if (mode == AutoGenerateMode.TileFromSelected)
+        {
+            if (LoopingManager.SelectedLoopSections.Count != 1)
+                return;
+
+            var seed = LoopingManager.SelectedLoopSections[0];
+            if (!seed.StartTime.HasValue || !seed.EndTime.HasValue || seed.EndTime.Value - seed.StartTime.Value < LoopSection.MinDuration)
+                return;
+
+            startTime = seed.EndTime.Value;
+            chunkLength = seed.EndTime.Value - seed.StartTime.Value;
+            replaceExisting = false;
+        }
+        else
+        {
+            var seconds = Math.Clamp(lengthSecondsOverride ?? AutoGenerateLengthSeconds, LoopSection.MinDuration.TotalSeconds, 600.0);
+            AutoGenerateLengthSeconds = seconds;
+            _settingsService.Update(s => s.LastAutoGenerateLengthSeconds = seconds);
+
+            startTime = mode == AutoGenerateMode.FromPlayhead ? CurrentTime : TimeSpan.Zero;
+            chunkLength = TimeSpan.FromSeconds(seconds);
+            replaceExisting = AutoGenerateReplaceExisting;
+        }
+
+        var nextNumber = replaceExisting ? 1 : LoopingManager.AllLoopSections.Count + 1;
+        var generated = LoopSectionEditEngine.GenerateSections(
+            startTime, Duration, chunkLength, LoopSection.MinDuration, nextNumber);
+        if (generated.Count == 0)
+            return;
+
+        RecordUndoSnapshot();
+
+        if (replaceExisting)
+        {
+            LoopingManager.Items.Clear();
+            LoopingManager.SelectedLoopSections.Clear();
+        }
+
+        foreach (var section in generated)
+            LoopingManager.Items.Add(section);
+
+        SetRippleModeInternal(true);
+        SetSelectedLoopSection(generated[0], isProgrammatic: true);
+        _selectionAnchorSection = generated[0];
+        await SaveChangesAsync();
+    }
+
+    public async Task InsertGapAtTimeAsync(TimeSpan pivotTime, TimeSpan gapDuration, GapDirection direction)
+    {
+        if (IsLocked || Duration <= TimeSpan.Zero || gapDuration <= TimeSpan.Zero)
+            return;
+
+        var snap = LoopSectionEditEngine.CaptureSnapshot(LoopingManager.AllLoopSections);
+        if (snap.Count == 0)
+            return;
+
+        var result = LoopSectionEditEngine.ComputeInsertGap(
+            snap, pivotTime, gapDuration, direction, Duration, LoopSection.MinDuration);
+
+        RecordUndoSnapshot();
+        LoopSectionEditEngine.ApplyResultTimes(result);
+        RemoveOverflowSections(result.OverflowSections);
+        await SaveChangesAsync();
+    }
+
+    public async Task SplitSectionAtTimeAsync(LoopSection section, TimeSpan splitTime)
+    {
+        if (IsLocked || !LoopSectionEditEngine.CanSplit(section, splitTime, LoopSection.MinDuration))
+            return;
+
+        RecordUndoSnapshot();
+        var rightName = $"Section {LoopingManager.AllLoopSections.Count + 1}";
+        var right = LoopSectionEditEngine.SplitSection(section, splitTime, LoopSection.MinDuration, rightName);
+        if (right == null)
+            return;
+
+        if (section.Group is { } parentGroup)
+        {
+            var idx = parentGroup.Sections.IndexOf(section);
+            parentGroup.Sections.Insert(idx >= 0 ? idx + 1 : parentGroup.Sections.Count, right);
+        }
+        else
+        {
+            var idx = LoopingManager.Items.IndexOf(section);
+            LoopingManager.Items.Insert(idx >= 0 ? idx + 1 : LoopingManager.Items.Count, right);
+        }
+
+        SetSelectedLoopSection(right, isProgrammatic: true);
+        _selectionAnchorSection = right;
+        await SaveChangesAsync();
+    }
+
+    private async Task SplitOrPunchAtPlayheadAsync()
+    {
+        if (IsLocked || Duration <= TimeSpan.Zero)
+            return;
+
+        var now = CurrentTime;
+        var ordered = LoopSectionEditEngine.CaptureSnapshot(LoopingManager.AllLoopSections);
+
+        // If the playhead is strictly inside a section (respecting MinDuration on both halves), split it.
+        foreach (var item in ordered)
+        {
+            if (LoopSectionEditEngine.CanSplit(item.Section, now, LoopSection.MinDuration))
+            {
+                await SplitSectionAtTimeAsync(item.Section, now);
+                return;
+            }
+        }
+
+        // Otherwise punch a new section starting at the previous section's end (or playhead) so you can mark phrases live.
+        RecordUndoSnapshot();
+        var defaultLen = TimeSpan.FromSeconds(Math.Clamp(AutoGenerateLengthSeconds, LoopSection.MinDuration.TotalSeconds, 30.0));
+        TimeSpan start = now;
+        TimeSpan end = now + defaultLen;
+
+        var preceding = ordered.LastOrDefault(x => x.End <= now);
+        if (preceding.Section != null && now - preceding.End >= LoopSection.MinDuration)
+        {
+            start = preceding.End;
+            end = now;
+        }
+        else if (end > Duration)
+        {
+            end = Duration;
+        }
+
+        if (end - start < LoopSection.MinDuration)
+            return;
+
+        var punched = new LoopSection
+        {
+            Name = $"Section {LoopingManager.AllLoopSections.Count + 1}",
+            StartTime = start,
+            EndTime = end
+        };
+
+        LoopingManager.Items.Add(punched);
+        SetSelectedLoopSection(punched, isProgrammatic: true);
+        _selectionAnchorSection = punched;
+        await SaveChangesAsync();
+    }
+
+    private async Task MergeSelectedSectionsAsync()
+    {
+        if (IsLocked || LoopingManager.SelectedLoopSections.Count < 2)
+            return;
+
+        var selected = LoopingManager.SelectedLoopSections.ToList();
+        var mergedSpan = LoopSectionEditEngine.ComputeMergedSpan(selected);
+        if (!mergedSpan.HasValue)
+            return;
+
+        var allInOrder = LoopingManager.AllLoopSections.ToList();
+        var ordered = selected.OrderBy(s => IndexOfReference(allInOrder, s)).ToList();
+        var keeper = ordered[0];
+
+        RecordUndoSnapshot();
+        ApplyRangeToSection(keeper, mergedSpan.Value.Start, mergedSpan.Value.End);
+
+        for (int i = 1; i < ordered.Count; i++)
+        {
+            RemoveSectionFromCurrentParent(ordered[i]);
+            LoopingManager.SelectedLoopSections.Remove(ordered[i]);
+        }
+
+        SetSelectedLoopSection(keeper, isProgrammatic: true);
+        _selectionAnchorSection = keeper;
+        await SaveChangesAsync();
     }
 
     private void TryRequestActiveBoundaryAudioPreview(BoundaryEdge edge)
@@ -961,6 +1765,7 @@ public class MediaControlsViewModel : ViewModelBase
         }
 
         // Remove from origin.
+        RecordUndoSnapshot();
         if (origParent is ObservableCollection<ILoopItem> originItems)
             originItems.RemoveAt(origIndex);
         else if (origParent is ObservableCollection<LoopSection> originSections)
@@ -1005,34 +1810,23 @@ public class MediaControlsViewModel : ViewModelBase
         return (null, -1);
     }
 
-    private async Task AdjustActiveLoopTime(
-        double delta,
-        Func<LoopSection, TimeSpan?> timeGetter,
-        Action<LoopSection, TimeSpan> timeSetter,
-        Func<LoopSection, double, double> boundaryConstraint,
-        bool save = true)
+    public void BeginTimecodeDrag()
     {
-        if (LoopingManager.SelectedLoopSections.Count != 1)
+        if (IsLocked)
             return;
 
-        var loopSection = LoopingManager.SelectedLoopSections[0];
-        var currentTime = timeGetter(loopSection);
+        _dragUndoSnapshot = CaptureHistorySnapshot();
+    }
 
-        if (!currentTime.HasValue)
-            return;
-
-        var newTimeSeconds = currentTime.Value.TotalSeconds + delta;
-        var clampedTimeSeconds = Math.Max(0, Math.Min(newTimeSeconds, Duration.TotalSeconds));
-
-        // Apply boundary constraint (e.g., start < end)
-        clampedTimeSeconds = boundaryConstraint(loopSection, clampedTimeSeconds);
-
-        if (clampedTimeSeconds != currentTime.Value.TotalSeconds)
+    public async Task CompleteTimecodeDragAsync()
+    {
+        if (_dragUndoSnapshot is { } snap)
         {
-            timeSetter(loopSection, TimeSpan.FromSeconds(clampedTimeSeconds));
-            if (save)
-                await SaveChangesAsync();
+            _dragUndoSnapshot = null;
+            PushHistorySnapshot(snap);
         }
+
+        await SaveChangesAsync();
     }
 
     public void ApplyRestoredLoopSelection(IReadOnlyList<LoopSection> sections)
@@ -1168,12 +1962,14 @@ public class MediaControlsViewModel : ViewModelBase
         if (IsLocked)
             return;
 
+        RecordUndoSnapshot();
         var existingGroupCount = LoopingManager.Items.OfType<LoopSectionGroup>().Count();
         var group = new LoopSectionGroup
         {
             Name = $"Group {existingGroupCount + 1}",
         };
         LoopingManager.Items.Add(group);
+        BeginRenameGroup(group);
         await SaveChangesAsync();
     }
 
@@ -1185,6 +1981,8 @@ public class MediaControlsViewModel : ViewModelBase
         var selected = LoopingManager.SelectedLoopSections.ToList();
         if (selected.Count == 0)
             return;
+
+        RecordUndoSnapshot();
 
         // Determine where the new group should land: at the position of the first selected
         // section's top-level slot (if it's loose) or just before its current group.
@@ -1227,6 +2025,8 @@ public class MediaControlsViewModel : ViewModelBase
         insertIdx = Math.Clamp(insertIdx, 0, LoopingManager.Items.Count);
         LoopingManager.Items.Insert(insertIdx, newGroup);
 
+        // Immediately enter inline rename so the user can type the group's name without extra clicks.
+        BeginRenameGroup(newGroup);
         await SaveChangesAsync();
     }
 
@@ -1239,6 +2039,7 @@ public class MediaControlsViewModel : ViewModelBase
         if (idx < 0)
             return;
 
+        RecordUndoSnapshot();
         var sections = group.Sections.ToList();
         // Empty the group first so back-refs clear cleanly via LoopingManager subscriptions.
         for (int i = group.Sections.Count - 1; i >= 0; i--)
@@ -1302,10 +2103,11 @@ public class MediaControlsViewModel : ViewModelBase
     {
         if (!deleteSections)
         {
-            await UngroupAsync(group); // UngroupAsync already saves
+            await UngroupAsync(group); // UngroupAsync already records Undo and saves
             return;
         }
 
+        RecordUndoSnapshot();
         foreach (var s in group.Sections.ToList())
             LoopingManager.SelectedLoopSections.Remove(s);
         LoopingManager.Items.Remove(group);
@@ -1327,6 +2129,7 @@ public class MediaControlsViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(newName) || newName == group.Name)
             return;
 
+        RecordUndoSnapshot();
         group.Name = newName;
         await SaveChangesAsync();
     }
@@ -1352,6 +2155,7 @@ public class MediaControlsViewModel : ViewModelBase
         if (groupIdx < 0)
             return;
 
+        RecordUndoSnapshot();
         group.Sections.Remove(section);
         // Drop the section into the top-level just after its former group.
         LoopingManager.Items.Insert(groupIdx + 1, section);

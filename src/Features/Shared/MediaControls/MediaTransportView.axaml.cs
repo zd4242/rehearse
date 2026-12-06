@@ -41,8 +41,24 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
         _previewPopup.AttachTo(_timeline);
 
         _timeline.SeekRequested += (_, time) => ViewModel?.Seek(time);
-        _timeline.LoopSectionClicked += (_, section) => ViewModel?.SeekToLoopSection(section);
-        _timeline.SectionDoubleClicked += (_, section) => ViewModel?.SelectAndSeekToLoopSection(section);
+        _timeline.SectionSelected += (_, args) => ViewModel?.HandleSectionClicked(args.Section, args.Modifiers, seekIfSingle: true);
+        _timeline.SectionDoubleClicked += (_, section) =>
+        {
+            if (ViewModel is { } vm)
+            {
+                vm.HandleSectionClicked(section, KeyModifiers.None, seekIfSingle: true);
+                _timeline.ToggleZoomToSelection();
+            }
+        };
+        _timeline.GroupBracketClicked += (_, args) =>
+        {
+            if (ViewModel is { } vm)
+            {
+                vm.SelectGroupSections(args.Group, seekToStart: true);
+                if (args.IsDoubleClick)
+                    _timeline.ToggleZoomToSelection();
+            }
+        };
         _timeline.PreviewedSectionsChanged += (_, sections) =>
         {
             if (ViewModel is { } vm)
@@ -76,16 +92,22 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
             if (ViewModel is { } vm)
                 await vm.AdjustActiveLoopEndTime(delta);
         };
-        _timeline.LoopRangeDragMoved += async (_, range) =>
-        {
-            if (ViewModel is { IsLocked: false } vm)
-                await vm.SetActiveLoopRangeAsync(range.Start, range.End, range.ActiveEdge, save: false);
-        };
+        _timeline.BoundaryDragStarted += (_, args) => ViewModel?.BeginBoundaryDrag(args.Section, args.Edge);
+        _timeline.BoundaryDragMoved += (_, args) =>
+            ViewModel?.UpdateBoundaryDrag(args.Section, args.Edge, args.EdgeTime, args.Start, args.End, args.Modifiers);
         _timeline.MarkerDragCompleted += async (_, _) =>
         {
-            if (ViewModel is { IsLocked: false } vm)
-                await vm.SaveLoopSectionTimeAsync();
+            if (ViewModel is { } vm)
+                await vm.CompleteBoundaryDragAsync();
         };
+        _timeline.BodySlideStarted += (_, section) => ViewModel?.BeginBodySlide(section);
+        _timeline.BodySlideMoved += (_, args) => ViewModel?.UpdateBodySlide(args.Section, args.Start, args.End);
+        _timeline.BodySlideCompleted += async (_, _) =>
+        {
+            if (ViewModel is { } vm)
+                await vm.CompleteBodySlideAsync();
+        };
+        _timeline.ContextMenuRequested += (_, args) => ShowTimelineContextMenu(args.Time, args.Section, args.Group);
 
         // Stationary footer loop boundary timecodes
         startTimecode.WheelDeltaRequested += async (_, delta) =>
@@ -93,6 +115,7 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
             if (ViewModel is { } vm)
                 await vm.AdjustActiveLoopStartTime(delta, save: true);
         };
+        startTimecode.DragStarted += (_, _) => ViewModel?.BeginTimecodeDrag();
         startTimecode.DragDeltaRequested += async (_, delta) =>
         {
             if (ViewModel is { } vm)
@@ -101,7 +124,7 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
         startTimecode.DragCompleted += async (_, _) =>
         {
             if (ViewModel is { IsLocked: false } vm)
-                await vm.SaveLoopSectionTimeAsync();
+                await vm.CompleteTimecodeDragAsync();
         };
         startTimecode.DirectTimeCommitted += async (_, time) =>
         {
@@ -114,6 +137,7 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
             if (ViewModel is { } vm)
                 await vm.AdjustActiveLoopEndTime(delta, save: true);
         };
+        endTimecode.DragStarted += (_, _) => ViewModel?.BeginTimecodeDrag();
         endTimecode.DragDeltaRequested += async (_, delta) =>
         {
             if (ViewModel is { } vm)
@@ -122,7 +146,7 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
         endTimecode.DragCompleted += async (_, _) =>
         {
             if (ViewModel is { IsLocked: false } vm)
-                await vm.SaveLoopSectionTimeAsync();
+                await vm.CompleteTimecodeDragAsync();
         };
         endTimecode.DirectTimeCommitted += async (_, time) =>
         {
@@ -178,6 +202,150 @@ public partial class MediaTransportView : ReactiveUserControl<MediaControlsViewM
 
         _footerCurrentTimeText.Text = TimecodeParser.FormatCompact(_lastDisplayedTime);
         _footerDurationText.Text = TimecodeParser.FormatCompact(dur);
+    }
+
+    private async void OnBoundaryNudgePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { IsLocked: false } vm)
+            return;
+
+        if (sender is not Control { Tag: string tag })
+            return;
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
+        double step = 0.05;
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            step = 0.01;
+        else if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            step = 0.25;
+
+        e.Handled = true;
+
+        switch (tag)
+        {
+            case "StartMinus":
+                await vm.AdjustActiveLoopStartTime(-step, save: true);
+                break;
+            case "StartPlus":
+                await vm.AdjustActiveLoopStartTime(step, save: true);
+                break;
+            case "EndMinus":
+                await vm.AdjustActiveLoopEndTime(-step, save: true);
+                break;
+            case "EndPlus":
+                await vm.AdjustActiveLoopEndTime(step, save: true);
+                break;
+        }
+    }
+
+    private void ShowTimelineContextMenu(TimeSpan time, LoopSection? section, LoopSectionGroup? group)
+    {
+        if (ViewModel is not { } vm)
+            return;
+
+        var menu = new ContextMenu();
+        var items = new List<object>();
+
+        if (group != null)
+        {
+            var selectItem = new MenuItem { Header = $"Select group \"{group.Name}\"" };
+            selectItem.Click += (_, _) => vm.SelectGroupSections(group, seekToStart: true);
+            items.Add(selectItem);
+
+            var frameItem = new MenuItem { Header = "Zoom to group" };
+            frameItem.Click += (_, _) =>
+            {
+                vm.SelectGroupSections(group, seekToStart: false);
+                _timeline.ToggleZoomToSelection();
+            };
+            items.Add(frameItem);
+
+            if (!vm.IsLocked)
+            {
+                items.Add(new Separator());
+                items.Add(new MenuItem { Header = "Rename group", Command = vm.BeginRenameGroupCommand, CommandParameter = group });
+                items.Add(new MenuItem { Header = "Ungroup", Command = vm.UngroupCommand, CommandParameter = group });
+                items.Add(new MenuItem { Header = "Delete group & sections", Command = vm.DeleteGroupAndSectionsCommand, CommandParameter = group });
+            }
+        }
+        else if (section != null)
+        {
+            if (!vm.LoopingManager.SelectedLoopSections.Contains(section))
+                vm.HandleSectionClicked(section, KeyModifiers.None, seekIfSingle: false);
+
+            var zoomItem = new MenuItem { Header = "Zoom to section (Z)" };
+            zoomItem.Click += (_, _) => _timeline.ToggleZoomToSelection();
+            items.Add(zoomItem);
+
+            if (!vm.IsLocked)
+            {
+                if (LoopSectionEditEngine.CanSplit(section, time, LoopSection.MinDuration))
+                {
+                    var splitItem = new MenuItem { Header = $"Split at {TimecodeParser.FormatPrecise(time)}" };
+                    splitItem.Click += async (_, _) => await vm.SplitSectionAtTimeAsync(section, time);
+                    items.Add(splitItem);
+                }
+
+                items.Add(new MenuItem { Header = "Rename (F2)", Command = vm.BeginRenameLoopSectionCommand, CommandParameter = section });
+
+                if (vm.LoopingManager.SelectedLoopSections.Count >= 1)
+                {
+                    items.Add(new MenuItem { Header = "Group selected (Ctrl+G)", Command = vm.GroupSelectedSectionsCommand });
+                }
+
+                if (vm.LoopingManager.SelectedLoopSections.Count >= 2)
+                {
+                    items.Add(new MenuItem { Header = "Merge selected sections", Command = vm.MergeSelectedSectionsCommand });
+                }
+
+                items.Add(new Separator());
+
+                if (section.EndTime.HasValue)
+                    items.Add(BuildInsertGapSubmenu("Insert gap after section", section.EndTime.Value, GapDirection.PushFollowingForward, vm));
+
+                if (section.StartTime.HasValue)
+                    items.Add(BuildInsertGapSubmenu("Insert gap before section", section.StartTime.Value, GapDirection.PushPrecedingBackward, vm));
+
+                items.Add(new Separator());
+                items.Add(new MenuItem { Header = "Delete (Del)", Command = vm.DeleteLoopSectionCommand, CommandParameter = section });
+                items.Add(new MenuItem { Header = "Delete from here to end", Command = vm.DeleteSectionsFromHereToEndCommand, CommandParameter = section });
+            }
+        }
+        else if (!vm.IsLocked)
+        {
+            items.Add(BuildInsertGapSubmenu($"Insert gap at {TimecodeParser.FormatCompact(time)} (push forward)", time, GapDirection.PushFollowingForward, vm));
+            items.Add(BuildInsertGapSubmenu($"Insert gap at {TimecodeParser.FormatCompact(time)} (push backward)", time, GapDirection.PushPrecedingBackward, vm));
+        }
+
+        if (items.Count == 0)
+            return;
+
+        menu.ItemsSource = items;
+        menu.Open(_timeline);
+    }
+
+    private static MenuItem BuildInsertGapSubmenu(
+        string header,
+        TimeSpan pivotTime,
+        GapDirection direction,
+        MediaControlsViewModel vm)
+    {
+        var submenu = new MenuItem { Header = header };
+        double[] presets = [0.5, 1.0, 2.0, 4.0, 8.0];
+        var subItems = new List<object>();
+
+        foreach (var sec in presets)
+        {
+            var gap = TimeSpan.FromSeconds(sec);
+            var item = new MenuItem { Header = $"+{sec:0.#}s" };
+            item.Click += async (_, _) => await vm.InsertGapAtTimeAsync(pivotTime, gap, direction);
+            subItems.Add(item);
+        }
+
+        submenu.ItemsSource = subItems;
+        return submenu;
     }
 
     private void OnZoomResetClick(object? sender, RoutedEventArgs e)

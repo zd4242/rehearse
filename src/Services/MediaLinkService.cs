@@ -44,6 +44,7 @@ public class MediaLinkService : IMediaLinkService
         secondary.IsLinkPrimary = false;
         secondary.Items = primary.Items;
         secondary.IsLocked = primary.IsLocked;
+        secondary.IsRippleModeEnabled = primary.IsRippleModeEnabled;
     }
 
     public void Unlink(VideoMediaBase media, Song song)

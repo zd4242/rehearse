@@ -11,6 +11,8 @@ public sealed record TimelineHoverPreviewState(
     bool IsBoundaryDrag,
     BoundaryEdge? DragEdge,
     LoopSection? PrimarySection,
-    IReadOnlyList<LoopSection> OverlappingSections);
+    IReadOnlyList<LoopSection> OverlappingSections,
+    LoopSectionGroup? HoveredGroup = null,
+    TimeSpan? ActiveLoopDuration = null);
 
 public readonly record struct TimelineZoomState(bool IsZoomed, double ZoomFactor);

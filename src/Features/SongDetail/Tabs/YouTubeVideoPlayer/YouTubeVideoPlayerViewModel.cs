@@ -105,6 +105,14 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
         PersistPositionNow(clamped);
     }
 
+    public override void SeekPausedTo(TimeSpan time)
+    {
+        var clamped = time < TimeSpan.Zero ? TimeSpan.Zero : time;
+        YoutubePlayerController?.PauseVideo();
+        YoutubePlayerController?.SeekPausedTo(clamped.TotalSeconds);
+        InternalCurrentTime = clamped;
+    }
+
     public override void SetPlaybackRate(double rate)
     {
         _lastPlaybackRateSetMs = Environment.TickCount64;

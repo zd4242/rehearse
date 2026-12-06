@@ -6,13 +6,17 @@ namespace Rehearse.Services;
 public class FileVideoStorageService : IVideoStorageService
 {
     private readonly IVideoStoryboardService _storyboardService;
+    private readonly IVideoWaveformService _waveformService;
     private readonly string _videoStorageDirectoryPath;
     private const string _appDataFolderName = "Rehearse";
     private const string _videoFolderName = "Videos";
 
-    public FileVideoStorageService(IVideoStoryboardService storyboardService)
+    public FileVideoStorageService(
+        IVideoStoryboardService storyboardService,
+        IVideoWaveformService waveformService)
     {
         _storyboardService = storyboardService;
+        _waveformService = waveformService;
         var appDataPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             _appDataFolderName
@@ -34,6 +38,7 @@ public class FileVideoStorageService : IVideoStorageService
             File.Delete(path);
 
         _storyboardService.DeleteCachedStoryboard(videoId);
+        _waveformService.DeleteCachedWaveform(videoId);
     }
 
     public async Task ImportVideoAsync(string sourceFilePath, Guid newVideoId)

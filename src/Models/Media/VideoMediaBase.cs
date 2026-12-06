@@ -10,6 +10,7 @@ public abstract class VideoMediaBase : MediaBase
     [Reactive] public Guid? LinkedMediaId { get; set; }
     [Reactive] public bool IsLinkPrimary { get; set; }
     [Reactive] public bool IsLocked { get; set; }
+    [Reactive] public bool IsRippleModeEnabled { get; set; }
 
     [JsonIgnore]
     public IEnumerable<LoopSection> AllLoopSections =>

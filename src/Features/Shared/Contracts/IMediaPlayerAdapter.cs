@@ -15,10 +15,12 @@ public interface IMediaPlayerAdapter
     IObservable<bool> CanControlPlayer { get; } 
     IObservable<double> Volume { get; }
     bool SupportsFinePlaybackRate { get; }
+    bool SupportsLiveScrubSeek { get; }
 
     void Play();
     void Pause();
     void SeekTo(TimeSpan time);
+    void SeekPausedTo(TimeSpan time);
     void SetPlaybackRate(double rate);
     void SetVolume(double volume); // 0 to 100
 }

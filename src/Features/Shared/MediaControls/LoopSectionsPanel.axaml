@@ -500,23 +500,124 @@
                                           IsVisible="{Binding IsLocked}"/>
                             </Panel>
                         </Button>
+                        <Button Command="{Binding ToggleRippleModeCommand}"
+                                Classes="toolbarIcon compact"
+                                Classes.active="{Binding IsRippleModeEnabled}"
+                                ToolTip.Tip="{Binding RippleButtonTooltip}">
+                            <PathIcon Data="M10.59,13.41C11,13.8 11,14.44 10.59,14.83C10.2,15.22 9.56,15.22 9.17,14.83C7.22,12.88 7.22,9.71 9.17,7.76V7.76L12.71,4.22C14.66,2.27 17.83,2.27 19.78,4.22C21.73,6.17 21.73,9.34 19.78,11.29L18.29,12.78C18.3,11.96 18.17,11.14 17.89,10.36L18.36,9.88C19.54,8.71 19.54,6.81 18.36,5.64C17.19,4.46 15.29,4.46 14.12,5.64L10.59,9.17C9.41,10.34 9.41,12.24 10.59,13.41M13.41,9.17C13.8,8.78 14.44,8.78 14.83,9.17C16.78,11.12 16.78,14.29 14.83,16.24V16.24L11.29,19.78C9.34,21.73 6.17,21.73 4.22,19.78C2.27,17.83 2.27,14.66 4.22,12.71L5.71,11.22C5.7,12.04 5.83,12.86 6.11,13.65L5.64,14.12C4.46,15.29 4.46,17.19 5.64,18.36C6.81,19.54 8.71,19.54 9.88,18.36L13.41,14.83C14.59,13.66 14.59,11.76 13.41,10.59C13,10.2 13,9.56 13.41,9.17Z"
+                                      Width="13" Height="13"/>
+                        </Button>
+                        <Button Command="{Binding UndoLoopEditCommand}"
+                                Classes="toolbarIcon compact"
+                                IsEnabled="{Binding CanUndo}"
+                                ToolTip.Tip="Undo Loop Edit (Ctrl+Z)">
+                            <PathIcon Data="M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z"
+                                      Width="12" Height="12"/>
+                        </Button>
+                        <Button Command="{Binding RedoLoopEditCommand}"
+                                Classes="toolbarIcon compact"
+                                IsEnabled="{Binding CanRedo}"
+                                ToolTip.Tip="Redo Loop Edit (Ctrl+Y)">
+                            <PathIcon Data="M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z"
+                                      Width="12" Height="12"/>
+                        </Button>
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right">
+                        <Button x:Name="AutoGenerateButton"
+                                Classes="toolbarIcon compact"
+                                IsEnabled="{Binding !IsLocked}"
+                                ToolTip.Tip="Auto-Generate Loop Sections">
+                            <PathIcon Data="M7.5,5.6L5,7L6.4,4.5L5,2L7.5,3.4L10,2L8.6,4.5L10,7L7.5,5.6M19.5,15.4L22,14L20.6,16.5L22,19L19.5,17.6L17,19L18.4,16.5L17,14L19.5,15.4M22,2L20.6,4.5L22,7L19.5,5.6L17,7L18.4,4.5L17,2L19.5,3.4L22,2M13.34,12.78L15.78,10.34L13.66,8.22L11.22,10.66L13.34,12.78M14.37,7.29L16.71,9.63C17.1,10 17.1,10.65 16.71,11.04L5.04,22.71C4.65,23.1 4,23.1 3.63,22.71L1.29,20.37C0.9,20 0.9,19.35 1.29,18.96L12.96,7.29C13.35,6.9 14,6.9 14.37,7.29Z"
+                                      Width="13" Height="13"/>
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight">
+                                    <StackPanel Width="236" Spacing="10" Margin="4">
+                                        <TextBlock Text="Auto-Generate Loop Sections"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="White"/>
+
+                                        <StackPanel Spacing="5">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Grid.Column="0"
+                                                           Text="Section length (seconds)"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource MutedForeground}"
+                                                           VerticalAlignment="Center"/>
+                                                <TextBox x:Name="AutoGenSecondsInput"
+                                                         Grid.Column="1"
+                                                         Width="64"
+                                                         Height="26"
+                                                         MinHeight="0"
+                                                         Padding="6,2"
+                                                         FontSize="12"
+                                                         VerticalContentAlignment="Center"
+                                                         HorizontalContentAlignment="Center"
+                                                         Text="{Binding AutoGenerateLengthSeconds, Mode=TwoWay, StringFormat='{}{0:0.##}'}"/>
+                                            </Grid>
+
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Button Classes="presetChip" Content="4s" Tag="4" Click="OnAutoGenPresetClick"/>
+                                                <Button Classes="presetChip" Content="8s" Tag="8" Click="OnAutoGenPresetClick"/>
+                                                <Button Classes="presetChip" Content="12s" Tag="12" Click="OnAutoGenPresetClick"/>
+                                                <Button Classes="presetChip" Content="16s" Tag="16" Click="OnAutoGenPresetClick"/>
+                                                <Button Classes="presetChip" Content="24s" Tag="24" Click="OnAutoGenPresetClick"/>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <CheckBox Content="Replace existing sections"
+                                                  FontSize="12"
+                                                  IsChecked="{Binding AutoGenerateReplaceExisting}"/>
+
+                                        <StackPanel Spacing="5">
+                                            <Button Content="Generate from 0:00"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center"
+                                                    Click="OnAutoGenFromStartClick"/>
+                                            <Button Content="Generate from Playhead"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center"
+                                                    Click="OnAutoGenFromPlayheadClick"/>
+                                            <Button HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center"
+                                                    IsEnabled="{Binding LoopingManager.SingleActiveLoopSection}"
+                                                    Click="OnAutoGenTileSelectedClick"
+                                                    ToolTip.Tip="Repeats the selected section's exact length from its end to the end of the song">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <TextBlock Text="Tile Selected to End"/>
+                                                    <TextBlock Text="{Binding LoopingManager.SingleSelectedDurationText, StringFormat='({0})'}"
+                                                               Opacity="0.75"
+                                                               IsVisible="{Binding LoopingManager.SingleSelectedDurationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+
+                                        <TextBlock Text="Enables Ripple Mode automatically. Press Ctrl+Z anytime to undo."
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource SubtleForeground}"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
                         <Button Command="{Binding AddNewLoopSectionCommand}"
                                 Classes="toolbarIcon compact"
+                                IsEnabled="{Binding !IsLocked}"
                                 ToolTip.Tip="Add New Loop Section">
                             <PathIcon Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" Width="13" Height="13"/>
                         </Button>
                         <Border Classes="dividerVertical" Height="16" Margin="4,0"/>
                         <Button Command="{Binding AddNewGroupCommand}"
                                 Classes="toolbarIcon compact"
+                                IsEnabled="{Binding !IsLocked}"
                                 ToolTip.Tip="Add New Group">
                             <PathIcon Data="M20,6H12L10,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8A2,2 0 0,0 20,6M19,14H15V18H13V14H9V12H13V8H15V12H19V14Z"/>
                         </Button>
                         <Button Command="{Binding GroupSelectedSectionsCommand}"
                                 Classes="toolbarIcon compact"
-                                ToolTip.Tip="Group Selected Sections">
+                                IsEnabled="{Binding !IsLocked}"
+                                ToolTip.Tip="Group Selected Sections (Ctrl+G)">
                             <PathIcon Data="M3,3H11V11H3V3M3,13H11V21H3V13M13,3H21V11H13V3M13,13H21V21H13V13Z"/>
                         </Button>
                     </StackPanel>
@@ -649,18 +750,41 @@
                                         </Grid>
                                         <Border.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Rename"
+                                                <MenuItem Header="Rename (F2)"
                                                           Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameLoopSectionCommand}"
                                                           CommandParameter="{Binding}"/>
-                                                <MenuItem Header="Group selected sections"
+                                                <MenuItem Header="Split at playhead (S)"
+                                                          Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).SplitOrPunchAtPlayheadCommand}"/>
+                                                <MenuItem Header="Group selected sections (Ctrl+G)"
                                                           Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).GroupSelectedSectionsCommand}"/>
+                                                <MenuItem Header="Merge selected sections"
+                                                          IsVisible="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CanMergeSelectedSections}"
+                                                          Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).MergeSelectedSectionsCommand}"/>
                                                 <MenuItem Header="Remove from group"
                                                           IsVisible="{Binding Group, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                           Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).RemoveSectionFromGroupCommand}"
                                                           CommandParameter="{Binding}"/>
                                                 <Separator/>
-                                                <MenuItem Header="Delete"
+                                                <MenuItem Header="Insert gap after section">
+                                                    <MenuItem Header="+0.5s" Tag="After:0.5" Click="OnInsertGapMenuClick"/>
+                                                    <MenuItem Header="+1s" Tag="After:1" Click="OnInsertGapMenuClick"/>
+                                                    <MenuItem Header="+2s" Tag="After:2" Click="OnInsertGapMenuClick"/>
+                                                    <MenuItem Header="+4s" Tag="After:4" Click="OnInsertGapMenuClick"/>
+                                                    <MenuItem Header="+8s" Tag="After:8" Click="OnInsertGapMenuClick"/>
+                                                </MenuItem>
+                                                <MenuItem Header="Insert gap before section">
+                                                    <MenuItem Header="+0.5s" Tag="Before:0.5" Click="OnInsertGapMenuClick"/>
+                                                    <MenuItem Header="+1s" Tag="Before:1" Click="OnInsertGapMenuClick"/>
+                                                    <MenuItem Header="+2s" Tag="Before:2" Click="OnInsertGapMenuClick"/>
+                                                    <MenuItem Header="+4s" Tag="Before:4" Click="OnInsertGapMenuClick"/>
+                                                    <MenuItem Header="+8s" Tag="Before:8" Click="OnInsertGapMenuClick"/>
+                                                </MenuItem>
+                                                <Separator/>
+                                                <MenuItem Header="Delete (Del)"
                                                           Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteLoopSectionCommand}"
+                                                          CommandParameter="{Binding}"/>
+                                                <MenuItem Header="Delete from here to end"
+                                                          Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteSectionsFromHereToEndCommand}"
                                                           CommandParameter="{Binding}"/>
                                             </ContextMenu>
                                         </Border.ContextMenu>
