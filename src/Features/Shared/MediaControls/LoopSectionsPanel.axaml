@@ -14,7 +14,20 @@
     <UserControl.Styles>
         <StyleInclude Source="avares://Rehearse/src/Features/Shared/MediaControls/MediaControlsStyles.axaml"/>
 
-        <!-- Inline row hover action buttons -->
+        <!-- Inline row hover action buttons (swap cleanly with right-side metadata on hover) -->
+        <Style Selector="StackPanel.rowHoverActions">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.1"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.section-row:pointerover StackPanel.rowHoverActions, Border.group-header:pointerover StackPanel.rowHoverActions">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="IsHitTestVisible" Value="True"/>
+        </Style>
         <Style Selector="Button.rowHoverAction">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -28,16 +41,11 @@
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector="Button.rowHoverAction PathIcon">
             <Setter Property="Width" Value="12"/>
             <Setter Property="Height" Value="12"/>
             <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
-        </Style>
-        <Style Selector="Border.section-row:pointerover Button.rowHoverAction, Border.group-header:pointerover Button.rowHoverAction">
-            <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
         </Style>
         <Style Selector="Button.rowHoverAction:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
@@ -45,27 +53,64 @@
         <Style Selector="Button.rowHoverAction:pointerover PathIcon">
             <Setter Property="Foreground" Value="White"/>
         </Style>
+        <Style Selector="Button.rowHoverAction:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+        </Style>
+        <Style Selector="Button.rowHoverAction.danger:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource DangerBackground}"/>
+        </Style>
+        <Style Selector="Button.rowHoverAction.danger:pointerover PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource DangerForeground}"/>
+        </Style>
 
-        <!-- Time Display Styles -->
-        <Style Selector="StackPanel.TimeDisplay TextBlock">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+        <!-- Right-side row metadata (timestamps & group counts), hidden while row hover actions are shown -->
+        <Style Selector="StackPanel.sectionTimeRange">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.1"/>
+                </Transitions>
+            </Setter>
         </Style>
-        <Style Selector="StackPanel.TimeDisplay TextBlock.Fractional">
-            <Setter Property="FontSize" Value="11"/>
+        <Style Selector="Border.section-row:pointerover StackPanel.sectionTimeRange">
+            <Setter Property="Opacity" Value="0"/>
         </Style>
-        <Style Selector="StackPanel.TimeDisplay-Small TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
-            <Setter Property="FontSize" Value="13"/>
+        <Style Selector="StackPanel.sectionTimeRange TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForeground}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="StackPanel.TimeDisplay-Small TextBlock.Fractional">
-            <Setter Property="FontSize" Value="10"/>
+        <Style Selector="StackPanel.sectionTimeRange TextBlock.Fractional">
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="Opacity" Value="0.82"/>
+        </Style>
+        <Style Selector="StackPanel.sectionTimeRange TextBlock.TimeSeparator">
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="Opacity" Value="0.65"/>
+        </Style>
+
+        <Style Selector="TextBlock.groupCount">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForeground}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.1"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.group-header:pointerover TextBlock.groupCount">
+            <Setter Property="Opacity" Value="0"/>
         </Style>
 
         <!-- Loop sections rows -->
         <Style Selector="Border.section-row">
-            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Padding" Value="6,4"/>
             <Setter Property="Margin" Value="0,1"/>
             <Setter Property="CornerRadius" Value="5"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -82,10 +127,17 @@
         <Style Selector="Border.section-row.drop-into">
             <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
         </Style>
+        <Style Selector="Border.section-row TextBlock.sectionName">
+            <Setter Property="Foreground" Value="#F0ECE8"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="Border.section-row:pointerover TextBlock.sectionName, Border.section-row.selected TextBlock.sectionName">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
 
         <!-- Group header -->
         <Style Selector="Border.group-header">
-            <Setter Property="Padding" Value="4,3"/>
+            <Setter Property="Padding" Value="5,4"/>
             <Setter Property="Margin" Value="0,2,0,1"/>
             <Setter Property="CornerRadius" Value="5"/>
             <Setter Property="Background" Value="#0EFFFFFF"/>
@@ -115,7 +167,7 @@
             <Setter Property="Foreground" Value="White"/>
         </Style>
 
-        <!-- Multi-select checkboxes (dual-state for sections, tri-state for groups) -->
+        <!-- Shared custom checkbox styling (compact box for list multi-select, full-row for options card) -->
         <Style Selector="CheckBox.loop-check">
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Width" Value="20"/>
@@ -169,36 +221,111 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="CheckBox.loop-check /template/ Border#PART_Box">
+
+        <Style Selector="CheckBox.loop-option">
+            <Setter Property="Padding" Value="6,5"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="#D8D3CE"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_RowBorder"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            MinHeight="{TemplateBinding MinHeight}">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Border x:Name="PART_Box"
+                                    Grid.Column="0"
+                                    Width="16"
+                                    Height="16"
+                                    Margin="0,0,8,0"
+                                    CornerRadius="4"
+                                    BorderThickness="1.5"
+                                    VerticalAlignment="Center">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                                        <BrushTransition Property="BorderBrush" Duration="0:0:0.12"/>
+                                    </Transitions>
+                                </Border.Transitions>
+                                <Panel>
+                                    <Path x:Name="PART_CheckGlyph"
+                                          Data="M 1.5,5.2 L 4.3,8.0 L 9.5,2.2"
+                                          Width="11"
+                                          Height="10"
+                                          Stretch="None"
+                                          Stroke="White"
+                                          StrokeThickness="1.85"
+                                          StrokeLineCap="Round"
+                                          StrokeJoin="Round"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"/>
+                                    <Border x:Name="PART_IndeterminateGlyph"
+                                            Width="8"
+                                            Height="2"
+                                            CornerRadius="1"
+                                            Background="White"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"/>
+                                </Panel>
+                            </Border>
+                            <ContentPresenter x:Name="PART_ContentPresenter"
+                                              Grid.Column="1"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="CheckBox.loop-option:pointerover">
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="CheckBox.loop-option:checked">
+            <Setter Property="Foreground" Value="#F5F2EE"/>
+        </Style>
+
+        <Style Selector="CheckBox.loop-check /template/ Border#PART_Box, CheckBox.loop-option /template/ Border#PART_Box">
             <Setter Property="Background" Value="#10FFFFFF"/>
             <Setter Property="BorderBrush" Value="#66605A"/>
         </Style>
-        <Style Selector="CheckBox.loop-check /template/ Path#PART_CheckGlyph">
+        <Style Selector="CheckBox.loop-check /template/ Path#PART_CheckGlyph, CheckBox.loop-option /template/ Path#PART_CheckGlyph">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="CheckBox.loop-check /template/ Border#PART_IndeterminateGlyph">
+        <Style Selector="CheckBox.loop-check /template/ Border#PART_IndeterminateGlyph, CheckBox.loop-option /template/ Border#PART_IndeterminateGlyph">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="CheckBox.loop-check:pointerover /template/ Border#PART_Box">
+        <Style Selector="CheckBox.loop-check:pointerover /template/ Border#PART_Box, CheckBox.loop-option:pointerover /template/ Border#PART_Box">
             <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
-        <Style Selector="CheckBox.loop-check:pressed /template/ Border#PART_Box">
+        <Style Selector="CheckBox.loop-check:pressed /template/ Border#PART_Box, CheckBox.loop-option:pressed /template/ Border#PART_Box">
             <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}"/>
         </Style>
-        <Style Selector="CheckBox.loop-check:checked /template/ Border#PART_Box">
+        <Style Selector="CheckBox.loop-check:checked /template/ Border#PART_Box, CheckBox.loop-option:checked /template/ Border#PART_Box">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
-        <Style Selector="CheckBox.loop-check:checked /template/ Path#PART_CheckGlyph">
+        <Style Selector="CheckBox.loop-check:checked /template/ Path#PART_CheckGlyph, CheckBox.loop-option:checked /template/ Path#PART_CheckGlyph">
             <Setter Property="IsVisible" Value="True"/>
         </Style>
-        <Style Selector="CheckBox.loop-check:checked:pointerover /template/ Border#PART_Box">
+        <Style Selector="CheckBox.loop-check:checked:pointerover /template/ Border#PART_Box, CheckBox.loop-option:checked:pointerover /template/ Border#PART_Box">
             <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
         </Style>
-        <Style Selector="CheckBox.loop-check:checked:pressed /template/ Border#PART_Box">
+        <Style Selector="CheckBox.loop-check:checked:pressed /template/ Border#PART_Box, CheckBox.loop-option:checked:pressed /template/ Border#PART_Box">
             <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}"/>
         </Style>
@@ -217,8 +344,122 @@
             <Setter Property="Background" Value="#28C4843A"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentPressedBrush}"/>
         </Style>
-        <Style Selector="CheckBox.loop-check:disabled">
+        <Style Selector="CheckBox.loop-check:disabled, CheckBox.loop-option:disabled">
             <Setter Property="Opacity" Value="0.38"/>
+        </Style>
+
+        <!-- Looping master switch row (matches group-header card styling) -->
+        <Style Selector="ToggleButton.loop-switch-row">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Background" Value="#0EFFFFFF"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#E2DDD8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_RowBorder"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            MinHeight="{TemplateBinding MinHeight}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <ContentPresenter x:Name="PART_ContentPresenter"
+                                              Grid.Column="0"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              VerticalAlignment="Center"/>
+                            <Border x:Name="PART_Track"
+                                    Grid.Column="1"
+                                    Width="34"
+                                    Height="18"
+                                    CornerRadius="9"
+                                    BorderThickness="1.5"
+                                    VerticalAlignment="Center">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                                        <BrushTransition Property="BorderBrush" Duration="0:0:0.12"/>
+                                    </Transitions>
+                                </Border.Transitions>
+                                <Border x:Name="PART_Knob"
+                                        Width="12"
+                                        Height="12"
+                                        CornerRadius="6"
+                                        Margin="2,0,0,0"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Center">
+                                    <Border.Transitions>
+                                        <Transitions>
+                                            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12"/>
+                                            <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                                        </Transitions>
+                                    </Border.Transitions>
+                                </Border>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row:pointerover">
+            <Setter Property="Background" Value="#1DFFFFFF"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row:checked">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row /template/ Border#PART_Track">
+            <Setter Property="Background" Value="#10FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#66605A"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row /template/ Border#PART_Knob">
+            <Setter Property="Background" Value="#B8B3AE"/>
+            <Setter Property="RenderTransform" Value="translate(0px, 0px)"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row:pointerover /template/ Border#PART_Track">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row:pointerover /template/ Border#PART_Knob">
+            <Setter Property="Background" Value="#F0ECE8"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row:checked /template/ Border#PART_Track">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row:checked /template/ Border#PART_Knob">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="RenderTransform" Value="translate(15px, 0px)"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row:checked:pointerover /template/ Border#PART_Track">
+            <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.loop-switch-row:disabled">
+            <Setter Property="Opacity" Value="0.38"/>
+        </Style>
+
+        <!-- Scrollable intro tick count pill -->
+        <Style Selector="Border.tickCountPill">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="MinWidth" Value="22"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="SizeNorthSouth"/>
+        </Style>
+        <Style Selector="Border.tickCountPill:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
         </Style>
     </UserControl.Styles>
 
@@ -330,71 +571,74 @@
                                                          VerticalAlignment="Center"
                                                          Margin="0,0,7,0"/>
                                                 <Grid>
-                                                    <TextBlock Text="{Binding Name}"
+                                                    <TextBlock Classes="sectionName"
+                                                               Text="{Binding Name}"
                                                                IsVisible="{Binding !IsRenaming}"
-                                                               Foreground="White"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis"/>
                                                     <TextBox x:CompileBindings="False"
                                                              Text="{Binding EditingName, Mode=TwoWay}"
                                                              IsVisible="{Binding IsRenaming}"
+                                                             FontSize="13"
                                                              behaviors:InlineRenameHelper.Enable="True"
                                                              behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameLoopSectionCommand}"
                                                              behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameLoopSectionCommand}"/>
                                                 </Grid>
                                             </DockPanel>
 
-                                            <!-- Time and Buttons overlay -->
-                                            <Grid Grid.Column="2" VerticalAlignment="Center">
+                                            <!-- Time range (fades out cleanly on hover to reveal action buttons) -->
+                                            <Grid Grid.Column="2"
+                                                  VerticalAlignment="Center"
+                                                  IsVisible="{Binding !IsRenaming}">
                                                 <StackPanel Orientation="Horizontal"
-                                                            Spacing="2"
                                                             VerticalAlignment="Center"
                                                             HorizontalAlignment="Right"
-                                                            Classes="TimeDisplay TimeDisplay-Small"
+                                                            Classes="sectionTimeRange"
                                                             Margin="0,0,2,0">
-                                                    <TextBlock Text="("/>
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
                                                         <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
-                                                        <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
+                                                        <TextBlock Text="." Classes="Fractional" Margin="0.5,0,0,0">
                                                             <TextBlock.RenderTransform>
                                                                 <TranslateTransform Y="1"/>
                                                             </TextBlock.RenderTransform>
                                                         </TextBlock>
                                                         <TextBlock Text="{Binding StartTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}"
-                                                                    Classes="Fractional" Margin="0,0,0,0">
+                                                                   Classes="Fractional">
                                                             <TextBlock.RenderTransform>
                                                                 <TranslateTransform Y="1"/>
                                                             </TextBlock.RenderTransform>
                                                         </TextBlock>
                                                     </StackPanel>
-                                                    <TextBlock Text="-" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="–" Classes="TimeSeparator"/>
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Minutes}"/>
                                                         <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Seconds}"/>
-                                                        <TextBlock Text="." Classes="Fractional" Margin="1,0,0,0">
+                                                        <TextBlock Text="." Classes="Fractional" Margin="0.5,0,0,0">
                                                             <TextBlock.RenderTransform>
                                                                 <TranslateTransform Y="1"/>
                                                             </TextBlock.RenderTransform>
                                                         </TextBlock>
                                                         <TextBlock Text="{Binding EndTime, Converter={StaticResource TimeSpanPartConverter}, ConverterParameter=Fraction}"
-                                                                    Classes="Fractional" Margin="0,0,0,0">
+                                                                   Classes="Fractional">
                                                             <TextBlock.RenderTransform>
                                                                 <TranslateTransform Y="1"/>
                                                             </TextBlock.RenderTransform>
                                                         </TextBlock>
                                                     </StackPanel>
-                                                    <TextBlock Text=")"/>
                                                 </StackPanel>
 
-                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
+                                                <StackPanel Classes="rowHoverActions"
+                                                            Orientation="Horizontal"
+                                                            HorizontalAlignment="Right"
+                                                            Spacing="2">
                                                     <Button Classes="rowHoverAction"
                                                             Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameLoopSectionCommand}"
                                                             CommandParameter="{Binding}"
                                                             ToolTip.Tip="Edit Name">
                                                         <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/>
                                                     </Button>
-                                                    <Button Classes="rowHoverAction"
+                                                    <Button Classes="rowHoverAction danger"
                                                             Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteLoopSectionCommand}"
                                                             CommandParameter="{Binding}"
                                                             ToolTip.Tip="Delete Loop">
@@ -486,46 +730,49 @@
                                                          VerticalAlignment="Center"
                                                          Margin="0,0,7,0"/>
 
-                                                <!-- Group name + count -->
-                                                <DockPanel Grid.Column="3" VerticalAlignment="Center">
-                                                    <TextBlock DockPanel.Dock="Right"
-                                                               Text="{Binding Sections.Count, StringFormat=' ({0})'}"
-                                                               Foreground="{DynamicResource SubtleForeground}"
+                                                <!-- Group name -->
+                                                <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               IsVisible="{Binding !IsRenaming}"
+                                                               Foreground="#F5F2EE"
+                                                               FontSize="13"
                                                                FontWeight="SemiBold"
                                                                VerticalAlignment="Center"
-                                                               Margin="4,0,6,0"/>
-                                                    <Grid>
-                                                        <TextBlock Text="{Binding Name}"
-                                                                   IsVisible="{Binding !IsRenaming}"
-                                                                   Foreground="White"
-                                                                   FontWeight="SemiBold"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis"/>
-                                                        <TextBox x:CompileBindings="False"
-                                                                 Text="{Binding EditingName, Mode=TwoWay}"
-                                                                 IsVisible="{Binding IsRenaming}"
-                                                                 FontWeight="SemiBold"
-                                                                 behaviors:InlineRenameHelper.Enable="True"
-                                                                 behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameGroupCommand}"
-                                                                 behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameGroupCommand}"/>
-                                                    </Grid>
-                                                </DockPanel>
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBox x:CompileBindings="False"
+                                                             Text="{Binding EditingName, Mode=TwoWay}"
+                                                             IsVisible="{Binding IsRenaming}"
+                                                             FontSize="13"
+                                                             FontWeight="SemiBold"
+                                                             behaviors:InlineRenameHelper.Enable="True"
+                                                             behaviors:InlineRenameHelper.CommitCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CommitRenameGroupCommand}"
+                                                             behaviors:InlineRenameHelper.CancelCommand="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).CancelRenameGroupCommand}"/>
+                                                </Grid>
 
-                                                <!-- Hover buttons -->
-                                                <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
-                                                    <Button Classes="rowHoverAction"
-                                                            Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameGroupCommand}"
-                                                            CommandParameter="{Binding}"
-                                                            ToolTip.Tip="Rename Group">
-                                                        <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/>
-                                                    </Button>
-                                                    <Button Classes="rowHoverAction"
-                                                            Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteGroupCommand}"
-                                                            CommandParameter="{Binding}"
-                                                            ToolTip.Tip="Delete Group">
-                                                        <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
-                                                    </Button>
-                                                </StackPanel>
+                                                <!-- Section count (fades out cleanly on hover to reveal action buttons) -->
+                                                <Grid Grid.Column="4"
+                                                      VerticalAlignment="Center"
+                                                      IsVisible="{Binding !IsRenaming}">
+                                                    <TextBlock Classes="groupCount"
+                                                               Text="{Binding Sections.Count, StringFormat='({0})'}"/>
+                                                    <StackPanel Classes="rowHoverActions"
+                                                                Orientation="Horizontal"
+                                                                HorizontalAlignment="Right"
+                                                                Spacing="2">
+                                                        <Button Classes="rowHoverAction"
+                                                                Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameGroupCommand}"
+                                                                CommandParameter="{Binding}"
+                                                                ToolTip.Tip="Rename Group">
+                                                            <PathIcon Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/>
+                                                        </Button>
+                                                        <Button Classes="rowHoverAction danger"
+                                                                Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).DeleteGroupCommand}"
+                                                                CommandParameter="{Binding}"
+                                                                ToolTip.Tip="Delete Group">
+                                                            <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Grid>
                                             </Grid>
                                             <Border.ContextMenu>
                                                 <ContextMenu>
@@ -585,57 +832,40 @@
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="6"
-                Padding="10,8">
-            <StackPanel Orientation="Vertical" Spacing="6">
-                <ToggleSwitch OnContent="Looping Enabled"
-                              OffContent="Looping Disabled"
-                              IsChecked="{Binding LoopingManager.LoopingActive}"
-                              HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Left"/>
+                Padding="4">
+            <StackPanel Orientation="Vertical" Spacing="2">
+                <ToggleButton Classes="loop-switch-row"
+                              IsChecked="{Binding LoopingManager.LoopingActive}">
+                    <TextBlock Text="Looping" VerticalAlignment="Center"/>
+                </ToggleButton>
 
-                <Border Height="1"
-                        Background="{DynamicResource BorderBrush}"
-                        Margin="0,2"/>
-
-                <CheckBox IsChecked="{Binding LoopingManager.PlayLoopIntroTicks}"
-                          HorizontalAlignment="Left"
-                          VerticalContentAlignment="Center">
-                    <CheckBox.Content>
+                <StackPanel Orientation="Vertical" Spacing="1" Margin="0,2,0,0">
+                    <CheckBox Classes="loop-option"
+                              IsChecked="{Binding LoopingManager.PlayLoopIntroTicks}">
                         <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                            <TextBlock Text="Play" VerticalAlignment="Center" Margin="4,0,0,0"/>
-                            <Border Classes="InteractiveBorder"
-                                    Padding="7,2"
+                            <TextBlock Text="Play" VerticalAlignment="Center"/>
+                            <Border Classes="tickCountPill"
                                     PointerWheelChanged="OnNumLoopIntroTicksWheelChanged"
                                     ToolTip.Tip="Scroll to change number of ticks">
                                 <TextBlock Text="{Binding LoopingManager.NumLoopIntroTicks}"
+                                           HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
-                                           Foreground="White"
+                                           Foreground="#F5F2EE"
+                                           FontSize="12"
                                            FontWeight="SemiBold"/>
                             </Border>
                             <TextBlock Text="Intro Ticks" VerticalAlignment="Center"/>
                         </StackPanel>
-                    </CheckBox.Content>
-                </CheckBox>
+                    </CheckBox>
 
-                <CheckBox Content="Multi-section mode"
-                          IsChecked="{Binding LoopingManager.MultiLoopSectionModeActive}"
-                          HorizontalAlignment="Left">
-                    <CheckBox.ContentTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding}" Margin="4,0,0,0"/>
-                        </DataTemplate>
-                    </CheckBox.ContentTemplate>
-                </CheckBox>
+                    <CheckBox Classes="loop-option"
+                              Content="Multi-section mode"
+                              IsChecked="{Binding LoopingManager.MultiLoopSectionModeActive}"/>
 
-                <CheckBox Content="Audio boundary preview"
-                          IsChecked="{Binding IsAudioPreviewEnabled}"
-                          HorizontalAlignment="Left">
-                    <CheckBox.ContentTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding}" Margin="4,0,0,0"/>
-                        </DataTemplate>
-                    </CheckBox.ContentTemplate>
-                </CheckBox>
+                    <CheckBox Classes="loop-option"
+                              Content="Audio boundary preview"
+                              IsChecked="{Binding IsAudioPreviewEnabled}"/>
+                </StackPanel>
             </StackPanel>
         </Border>
     </Grid>
