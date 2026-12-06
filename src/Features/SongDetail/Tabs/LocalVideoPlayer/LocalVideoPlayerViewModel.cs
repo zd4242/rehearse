@@ -70,7 +70,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         _loggingService = loggingService;
 
         PlayFromOverlayCommand = ReactiveCommand.Create(
-                Play,
+                TogglePlayPause,
                 this.WhenAnyValue(x => x.InternalIsReady))
             .DisposeWith(Disposables);
 
@@ -108,7 +108,11 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             // LibVLC is a shared singleton pre-created at app startup — cheap to await.
             // Only MediaPlayer needs to be created per instance.
             var libVlc = await _vlcInitializationService.GetLibVlcAsync();
-            var player = await Task.Run(() => new MediaPlayer(libVlc));
+            var player = await Task.Run(() => new MediaPlayer(libVlc)
+            {
+                EnableMouseInput = false,
+                EnableKeyInput = false,
+            });
 
             if (_isDisposed)
             {
@@ -414,7 +418,16 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
         MediaPlayer.Play();
     }
+
     public override void Pause() => MediaPlayer?.Pause();
+
+    public void TogglePlayPause()
+    {
+        if (!InternalIsReady)
+            return;
+
+        MediaControlsViewModel.PlayPauseCommand.Execute().Subscribe();
+    }
 
     public override void SeekTo(TimeSpan time)
     {
