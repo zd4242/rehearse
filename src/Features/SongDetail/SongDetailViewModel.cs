@@ -14,6 +14,7 @@ using Rehearse.Enums;
 using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Features.Shared.Modals.EditSong;
+using Rehearse.Features.Shared.Modals.TablatureExtraction;
 using Rehearse.Features.Shared.Modals.YouTubeDownload;
 using Rehearse.Features.SongDetail.Tabs;
 using Rehearse.Features.SongDetail.Tabs.HomeTab;
@@ -79,6 +80,7 @@ public class SongDetailViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsActiveVideoPlaying { get; }
     [ObservableAsProperty] public bool IsTransportBarPlayingIndicatorVisible { get; }
     [ObservableAsProperty] public bool IsSelectedTabYouTube { get; }
+    [ObservableAsProperty] public bool IsSelectedTabVideo { get; }
 
     // Tablature tab shown in the split pane beside the selected tab.
     [Reactive] public SongTabViewModel? SecondaryTab { get; set; }
@@ -99,6 +101,8 @@ public class SongDetailViewModel : ViewModelBase
     public ICommand SaveNotesCommand { get; }
     public ICommand EditSongCommand { get; }
     public ICommand DownloadSelectedYouTubeCommand { get; }
+    public ICommand ExtractTablatureFromTabCommand { get; }
+    public ICommand ExtractTablatureFromSelectedVideoCommand { get; }
 
     private readonly Subject<Unit> _navigateBackSubject;
     public IObservable<Unit> NavigateBack => _navigateBackSubject;
@@ -118,6 +122,7 @@ public class SongDetailViewModel : ViewModelBase
     private readonly Func<LocalVideoPlayerViewModel> _localVideoPlayerVmFactory;
 
     private readonly Func<IObserver<MediaBase>, HomeTabViewModel> _homeTabVmFactory;
+    private readonly TablatureExtractionModalFactory? _tablatureExtractionModalFactory;
     private Song? _currentSong;
     private SongTabViewModel? _lastDockedTab;
     private double _sidebarWidthBeforeDrag;
@@ -146,7 +151,8 @@ public class SongDetailViewModel : ViewModelBase
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
         Func<YouTubeVideoPlayerViewModel> youTubeVideoPlayerVmFactory,
         Func<LocalVideoPlayerViewModel> localVideoPlayerVmFactory,
-        Func<IObserver<MediaBase>, HomeTabViewModel> homeTabVmFactory)
+        Func<IObserver<MediaBase>, HomeTabViewModel> homeTabVmFactory,
+        TablatureExtractionModalFactory? tablatureExtractionModalFactory = null)
     {
         _songDataService = songDataService;
         _notificationService = notificationService;
@@ -162,6 +168,7 @@ public class SongDetailViewModel : ViewModelBase
         _youTubeVideoPlayerVmFactory = youTubeVideoPlayerVmFactory;
         _localVideoPlayerVmFactory = localVideoPlayerVmFactory;
         _homeTabVmFactory = homeTabVmFactory;
+        _tablatureExtractionModalFactory = tablatureExtractionModalFactory;
 
         _navigateBackSubject = new Subject<Unit>();
         _navigateBackSubject.DisposeWith(Disposables);
@@ -260,10 +267,23 @@ public class SongDetailViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.IsSelectedTabYouTube)
             .DisposeWith(Disposables);
 
+        this.WhenAnyValue(x => x.SelectedTab)
+            .Select(tab => tab?.IsVideo == true)
+            .ToPropertyEx(this, x => x.IsSelectedTabVideo)
+            .DisposeWith(Disposables);
+
         DownloadSelectedYouTubeCommand = ReactiveCommand.Create(() =>
         {
             if (SelectedTab?.DownloadCommand is { } command && command.CanExecute(null))
                 command.Execute(null);
+        });
+
+        ExtractTablatureFromTabCommand = ReactiveCommand.Create<SongTabViewModel>(ShowTablatureExtractionModalForTab);
+
+        ExtractTablatureFromSelectedVideoCommand = ReactiveCommand.Create(() =>
+        {
+            if (SelectedTab != null)
+                ShowTablatureExtractionModalForTab(SelectedTab);
         });
 
         SplitPaneWidth = Math.Clamp(layout.SplitPaneWidth, _minSplitPaneWidth, _maxSplitPaneWidth);
@@ -466,7 +486,10 @@ public class SongDetailViewModel : ViewModelBase
 
         SongTabViewModelsForContent.Add(tab);
         if (tab.IsVideo)
+        {
             VideoTabViewModels.Add(tab);
+            SyncTablatureSourceVideoAvailability();
+        }
     }
 
     private void RemoveFromMirrors(SongTabViewModel tab)
@@ -476,7 +499,8 @@ public class SongDetailViewModel : ViewModelBase
 
         MediaTabViewModels.Remove(tab);
         SongTabViewModelsForContent.Remove(tab);
-        VideoTabViewModels.Remove(tab);
+        if (VideoTabViewModels.Remove(tab))
+            SyncTablatureSourceVideoAvailability();
         if (ActiveVideoTab == tab)
             ActiveVideoTab = null;
         if (_lastDockedTab == tab)
@@ -950,7 +974,7 @@ public class SongDetailViewModel : ViewModelBase
         tabVm.ViewModel = songMedia switch
         {
             YouTubeVideoMedia videoMedia => CreateYouTubeVideoPlayerViewModel(videoMedia, tabVm),
-            TablatureMedia tablatureMedia => CreateTablatureDisplayViewModel(tablatureMedia, savedTablatureState),
+            TablatureMedia tablatureMedia => CreateTablatureDisplayViewModel(tablatureMedia, savedTablatureState, tabVm),
             LocalVideoMedia localVideoMedia => CreateLocalVideoPlayerViewModel(localVideoMedia),
             _ => null
         };
@@ -986,11 +1010,119 @@ public class SongDetailViewModel : ViewModelBase
         return ytVideoVm;
     }
 
-    private TablatureDisplayViewModel CreateTablatureDisplayViewModel(TablatureMedia tablatureMedia, TablatureMediaState? savedState)
+    private TablatureDisplayViewModel CreateTablatureDisplayViewModel(
+        TablatureMedia tablatureMedia,
+        TablatureMediaState? savedState,
+        SongTabViewModel tab)
     {
         var tablatureVm = _tablatureDisplayVmFactory();
         tablatureVm.Load(_currentSong!, tablatureMedia, savedState);
+
+        tablatureVm.ExtractFromVideoRequested
+            .Subscribe(_ => ShowTablatureExtractionModal(
+                initialVideo: ActiveVideoTab?.Media as VideoMediaBase
+                              ?? _currentSong?.Media.OfType<VideoMediaBase>().FirstOrDefault(),
+                initialDestination: tablatureMedia))
+            .DisposeWith(tab.Disposables);
+
         return tablatureVm;
+    }
+
+    private void SyncTablatureSourceVideoAvailability()
+    {
+        var hasVideos = VideoTabViewModels.Count > 0;
+        foreach (var tab in SongTabViewModels)
+        {
+            if (tab.ViewModel is TablatureDisplayViewModel tablatureVm)
+                tablatureVm.HasSourceVideos = hasVideos;
+        }
+    }
+
+    private void ShowTablatureExtractionModalForTab(SongTabViewModel tab)
+    {
+        if (tab.Media is VideoMediaBase videoMedia)
+            ShowTablatureExtractionModal(initialVideo: videoMedia, initialDestination: null);
+    }
+
+    private void ShowTablatureExtractionModal(VideoMediaBase? initialVideo, TablatureMedia? initialDestination)
+    {
+        if (_currentSong == null || _tablatureExtractionModalFactory == null)
+            return;
+
+        if (!_currentSong.Media.OfType<VideoMediaBase>().Any())
+        {
+            _notificationService.ShowWarning("Add a local or YouTube video to this song first.");
+            return;
+        }
+
+        var modalVm = _tablatureExtractionModalFactory(
+            _currentSong,
+            initialVideo,
+            initialDestination,
+            SaveExtractedTablatureAsync);
+
+        _modalService.ShowModal(modalVm);
+    }
+
+    private async Task SaveExtractedTablatureAsync(TablatureExtractionSaveResult result)
+    {
+        if (_currentSong == null || result.Pages.Count == 0)
+            return;
+
+        var savedIds = new List<Guid>(result.Pages.Count);
+        var pageSyncInfos = new List<TablaturePageSyncInfo>(result.Pages.Count);
+
+        try
+        {
+            foreach (var page in result.Pages)
+            {
+                var imageId = Guid.NewGuid();
+                await _imageStorageService.SaveImageAsync(page.PngBytes, imageId);
+                savedIds.Add(imageId);
+                pageSyncInfos.Add(new TablaturePageSyncInfo(imageId, page.LineSyncInfos));
+            }
+        }
+        catch
+        {
+            foreach (var orphanId in savedIds)
+                _imageStorageService.DeleteImage(orphanId);
+
+            throw;
+        }
+
+        var addedMetadata = new TablatureExtractionMetadata(
+            result.SourceVideoMediaId,
+            result.SourceYouTubeUrl,
+            pageSyncInfos);
+
+        var pageLabel = savedIds.Count == 1 ? "page" : "pages";
+
+        if (result.TargetMedia == null)
+        {
+            var newTab = new TablatureMedia
+            {
+                Title = result.NewTabTitle,
+                ImageIds = new ObservableCollection<Guid>(savedIds),
+                ExtractionMetadata = addedMetadata
+            };
+
+            await AddMediaTabAsync(newTab);
+            _notificationService.ShowSuccess($"Extracted {savedIds.Count} tablature {pageLabel}.");
+            return;
+        }
+
+        foreach (var id in savedIds)
+            result.TargetMedia.ImageIds.Add(id);
+
+        result.TargetMedia.ExtractionMetadata = TablatureExtractionMetadata.Merge(
+            result.TargetMedia.ExtractionMetadata,
+            addedMetadata);
+
+        await SaveCurrentSongAsync($"Appended {savedIds.Count} tablature {pageLabel}.");
+
+        var existingTab = SongTabViewModels.FirstOrDefault(t => t.Media == result.TargetMedia);
+        if (existingTab?.ViewModel is TablatureDisplayViewModel tablatureVm)
+            await tablatureVm.AppendPagesAsync(savedIds);
     }
 
     private LocalVideoPlayerViewModel CreateLocalVideoPlayerViewModel(LocalVideoMedia localVideoMedia)

@@ -17,6 +17,7 @@ using Rehearse.Services.TablatureExtraction;
 using Rehearse.Services.TablatureExtraction.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
 using Rehearse.Features.Shared.MediaControls;
+using Rehearse.Features.Shared.Modals.TablatureExtraction;
 using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 using Rehearse.Features.SongSelect.Components.BulkTagEditModal;
 using Rehearse.Features.Settings;
@@ -76,6 +77,7 @@ public partial class App : Application
         services.AddSingleton<TemporalPlayheadCleaner>();
         services.AddSingleton<TablatureDeduplicator>();
         services.AddSingleton<TablaturePageStitcher>();
+        services.AddSingleton<ITablatureBitmapFactory, AvaloniaTablatureBitmapFactory>();
         services.AddSingleton<ITablatureExtractionPipeline, TablatureExtractionPipeline>();
 
         // Register ViewModels
@@ -105,6 +107,20 @@ public partial class App : Application
 
         services.AddSingleton<BulkTagEditModalFactory>(sp =>
             (songs) => ActivatorUtilities.CreateInstance<BulkTagEditModalViewModel>(sp, songs));
+
+        services.AddSingleton<TablatureExtractionModalFactory>(sp =>
+            (song, initialVideo, initialDestination, onSaveAsync) =>
+                new TablatureExtractionModalViewModel(
+                    song,
+                    initialVideo,
+                    initialDestination,
+                    onSaveAsync,
+                    sp.GetRequiredService<ITablatureVideoSourceResolver>(),
+                    sp.GetRequiredService<ITablatureExtractionPipeline>(),
+                    sp.GetRequiredService<ITablatureBitmapFactory>(),
+                    sp.GetRequiredService<IModalService>(),
+                    sp.GetRequiredService<ILoggingService>(),
+                    sp.GetRequiredService<INotificationService>()));
 
         _serviceProvider = services.BuildServiceProvider();
 

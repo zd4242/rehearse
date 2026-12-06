@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using System.Windows.Input;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
@@ -26,6 +28,7 @@ public class TablatureDisplayViewModel : ViewModelBase
     [Reactive] public int SelectedIndex { get; set; }
     [Reactive] public bool IsManagingImages { get; set; }
     [Reactive] public double Zoom { get; set; } = TablatureZoom.Min;
+    [Reactive] public bool HasSourceVideos { get; set; }
 
     [ObservableAsProperty] public bool HasImages { get; }
     [ObservableAsProperty] public int TotalImageCount { get; }
@@ -48,6 +51,10 @@ public class TablatureDisplayViewModel : ViewModelBase
     public ICommand ZoomInCommand { get; }
     public ICommand ZoomOutCommand { get; }
     public ICommand ResetZoomCommand { get; }
+    public ICommand ExtractFromVideoCommand { get; }
+
+    private readonly Subject<Unit> _extractFromVideoRequested = new();
+    public IObservable<Unit> ExtractFromVideoRequested => _extractFromVideoRequested.AsObservable();
 
     // Services
     private readonly INotificationService _notificationService;
@@ -154,6 +161,10 @@ public class TablatureDisplayViewModel : ViewModelBase
             () => { Zoom = TablatureZoom.Min; },
             zoom.CombineLatest(hasImages, (level, any) => any && TablatureZoom.IsZoomed(level)));
 
+        ExtractFromVideoCommand = ReactiveCommand.Create(
+            () => _extractFromVideoRequested.OnNext(Unit.Default),
+            this.WhenAnyValue(x => x.HasSourceVideos));
+
         this.WhenAnyValue(x => x.SelectedIndex)
             .Skip(1)
             .DistinctUntilChanged()
@@ -178,9 +189,38 @@ public class TablatureDisplayViewModel : ViewModelBase
     {
         _song = song;
         _media = media;
+        HasSourceVideos = song.Media.OfType<VideoMediaBase>().Any();
         _pendingSavedState = ShouldPersistTablatureState ? savedState : null;
         _isStateRestored = false;
         _ = LoadStoredImagesAsync(media.ImageIds.ToList());
+    }
+
+    public async Task AppendPagesAsync(IReadOnlyList<Guid> newImageIds)
+    {
+        if (newImageIds.Count == 0 || _isDisposed)
+            return;
+
+        var loaded = await Task.Run(() => newImageIds
+            .Select(id => (Id: id, Image: _imageStorageService.LoadImage(id)))
+            .ToList());
+
+        if (_isDisposed)
+        {
+            foreach (var (_, image) in loaded)
+                image?.Dispose();
+
+            return;
+        }
+
+        var firstAddedIndex = Images.Count;
+        foreach (var (id, image) in loaded)
+        {
+            if (image != null)
+                Images.Add(new TablatureImage(id, image));
+        }
+
+        if (Images.Count > firstAddedIndex)
+            SelectedIndex = firstAddedIndex;
     }
 
     public void CaptureState(TablatureMediaState target)
@@ -457,6 +497,8 @@ public class TablatureDisplayViewModel : ViewModelBase
             return;
 
         _media.ImageIds.Remove(image.Id);
+        if (_media.ExtractionMetadata != null)
+            _media.ExtractionMetadata = _media.ExtractionMetadata.WithoutPage(image.Id);
 
         // The file goes only once the song no longer references it; if the save fails it stays,
         // so nothing on disk is lost while the song still points at it.
@@ -582,6 +624,8 @@ public class TablatureDisplayViewModel : ViewModelBase
             {
                 image.Image.Dispose();
             }
+
+            _extractFromVideoRequested.Dispose();
         }
 
         _isDisposed = true;

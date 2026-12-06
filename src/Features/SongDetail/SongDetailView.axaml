@@ -419,6 +419,10 @@
                                                         <MenuItem Header="Download Video"
                                                                   IsVisible="{Binding IsYouTube}"
                                                                   Command="{Binding DownloadCommand}"/>
+                                                        <MenuItem Header="Extract Tablature..."
+                                                                  IsVisible="{Binding IsVideo}"
+                                                                  Command="{Binding $parent[UserControl].((songDetail:SongDetailViewModel)DataContext).ExtractTablatureFromTabCommand}"
+                                                                  CommandParameter="{Binding}"/>
                                                         <Separator/>
                                                         <MenuItem Header="Delete Tab..."
                                                                   Command="{Binding CloseCommand}"/>
@@ -529,6 +533,7 @@
                                         <MultiBinding Converter="{x:Static BoolConverters.Or}">
                                             <Binding Path="HasDockableTabs"/>
                                             <Binding Path="IsSelectedTabYouTube"/>
+                                            <Binding Path="IsSelectedTabVideo"/>
                                         </MultiBinding>
                                     </Separator.IsVisible>
                                 </Separator>
@@ -559,6 +564,14 @@
                                           Command="{Binding DownloadSelectedYouTubeCommand}">
                                     <MenuItem.Icon>
                                         <PathIcon Data="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+
+                                <MenuItem Header="Extract Tablature..."
+                                          IsVisible="{Binding IsSelectedTabVideo}"
+                                          Command="{Binding ExtractTablatureFromSelectedVideoCommand}">
+                                    <MenuItem.Icon>
+                                        <PathIcon Data="{DynamicResource TablatureIconGeometry}"/>
                                     </MenuItem.Icon>
                                 </MenuItem>
                             </MenuFlyout>

@@ -52,6 +52,28 @@ public sealed class TablatureExtractionPipeline(
         return new TablatureScanResult(video, ScaleProposal(proposal, scale, video.Width, video.Height));
     }
 
+    public async Task<BgrImage?> ReadPreviewFrameAsync(
+        string videoPath,
+        double timestampSeconds,
+        int maxWidth,
+        CancellationToken cancellationToken = default)
+    {
+        var video = await frameReader.ProbeAsync(videoPath, cancellationToken).ConfigureAwait(false);
+        var start = Math.Clamp(timestampSeconds, 0, Math.Max(0, video.DurationSeconds - 0.1));
+        var request = new FrameStreamRequest(
+            StartSeconds: start,
+            EndSeconds: start + 1.0,
+            FramesPerSecond: 1.0,
+            SourceWidth: video.Width,
+            SourceHeight: video.Height,
+            ScaleToWidth: maxWidth);
+
+        await foreach (var frame in frameReader.ReadFramesAsync(videoPath, request, cancellationToken).ConfigureAwait(false))
+            return frame.Image;
+
+        return null;
+    }
+
     public async Task<IReadOnlyList<DeduplicatedTabLine>> ExtractAsync(
         string videoPath,
         TablatureExtractionRequest request,

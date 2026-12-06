@@ -102,6 +102,15 @@
                                     ToolTip.Tip="Delete Current Page">
                                 <PathIcon Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
                             </Button>
+                            <Border Classes="dividerVertical" Height="18" Margin="4,0" IsVisible="{Binding HasSourceVideos}"/>
+                            <Button Classes="manageToggle"
+                                    Command="{Binding ExtractFromVideoCommand}"
+                                    IsVisible="{Binding HasSourceVideos}"
+                                    ToolTip.Tip="Extract additional pages from a video in this song">
+                                <TextBlock Text="Extract from Video..."
+                                           FontSize="11.5"
+                                           VerticalAlignment="Center"/>
+                            </Button>
                         </StackPanel>
                     </StackPanel>
 
@@ -200,6 +209,11 @@
                                        Foreground="{DynamicResource SubtleForeground}"
                                        HorizontalAlignment="Center"/>
                         </StackPanel>
+                        <Button Content="Extract from Video..."
+                                Command="{Binding ExtractFromVideoCommand}"
+                                IsVisible="{Binding HasSourceVideos}"
+                                HorizontalAlignment="Center"
+                                Padding="14,7"/>
                     </StackPanel>
                 </Grid>
 

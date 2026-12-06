@@ -16,6 +16,16 @@ public interface ITablatureExtractionPipeline
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Decodes a single frame at the given position, downscaled to at most <paramref name="maxWidth"/>,
+    /// or returns null if the video has no frame there.
+    /// </summary>
+    Task<BgrImage?> ReadPreviewFrameAsync(
+        string videoPath,
+        double timestampSeconds,
+        int maxWidth,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Reads the video through the confirmed regions, then returns its tablature lines in playback
     /// order, cleaned of moving playheads and classified as unique or repeated.
     /// </summary>

@@ -101,4 +101,46 @@ public class TablatureExtractionMetadataSerializationTests
         Assert.Equal(24.0, line.EndSeconds);
         Assert.Equal(210.0, Assert.Single(line.AlternateOccurrences!).StartSeconds);
     }
+
+    [Fact]
+    public void ExtractionMetadata_WithoutPage_RemovesEntryAndReturnsNullWhenEmpty()
+    {
+        var id1 = Guid.NewGuid();
+        var id2 = Guid.NewGuid();
+        var meta = new TablatureExtractionMetadata(
+            SourceVideoMediaId: Guid.NewGuid(),
+            SourceYouTubeUrl: null,
+            Pages:
+            [
+                new TablaturePageSyncInfo(id1, [new TablatureLineSyncInfo(0, 10, 0.1, 0.5)]),
+                new TablaturePageSyncInfo(id2, [new TablatureLineSyncInfo(10, 20, 0.1, 0.5)])
+            ]);
+
+        var afterFirst = meta.WithoutPage(id1);
+        Assert.NotNull(afterFirst);
+        Assert.Equal(id2, Assert.Single(afterFirst!.Pages).ImageId);
+
+        var afterSecond = afterFirst.WithoutPage(id2);
+        Assert.Null(afterSecond);
+    }
+
+    [Fact]
+    public void ExtractionMetadata_Merge_AppendsWhenSameSourceAndPreservesExistingWhenDifferentSource()
+    {
+        var videoA = Guid.NewGuid();
+        var videoB = Guid.NewGuid();
+        var p1 = new TablaturePageSyncInfo(Guid.NewGuid(), [new TablatureLineSyncInfo(0, 10, 0.1, 0.5)]);
+        var p2 = new TablaturePageSyncInfo(Guid.NewGuid(), [new TablatureLineSyncInfo(10, 20, 0.1, 0.5)]);
+
+        var first = new TablatureExtractionMetadata(videoA, "https://youtu.be/abc", [p1]);
+        var sameSource = new TablatureExtractionMetadata(videoA, "https://youtu.be/abc", [p2]);
+        var differentSource = new TablatureExtractionMetadata(videoB, "https://youtu.be/xyz", [p2]);
+
+        var merged = TablatureExtractionMetadata.Merge(first, sameSource);
+        Assert.NotNull(merged);
+        Assert.Equal(2, merged!.Pages.Count);
+
+        var keptOriginal = TablatureExtractionMetadata.Merge(first, differentSource);
+        Assert.Same(first, keptOriginal);
+    }
 }
