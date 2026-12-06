@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:te="clr-namespace:Rehearse.Features.Shared.Modals.TablatureExtraction"
+             xmlns:input="clr-namespace:Rehearse.Core.Input"
              mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="720"
              x:Class="Rehearse.Features.Shared.Modals.TablatureExtraction.TablatureExtractionModalView"
              x:DataType="te:TablatureExtractionModalViewModel">
@@ -222,7 +223,9 @@
                                       FontSize="11.5"/>
                         </Grid>
 
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer Grid.Row="1"
+                                      VerticalScrollBarVisibility="Auto"
+                                      input:MiddleMouseAutoScroll.IsEnabled="True">
                             <ItemsControl ItemsSource="{Binding ExtractedLines}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="te:ExtractedLineItemViewModel">
@@ -345,7 +348,8 @@
                             Padding="6"
                             ClipToBounds="True">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                                      VerticalScrollBarVisibility="Auto">
+                                      VerticalScrollBarVisibility="Auto"
+                                      input:MiddleMouseAutoScroll.IsEnabled="True">
                             <LayoutTransformControl HorizontalAlignment="Center"
                                                     VerticalAlignment="Center">
                                 <LayoutTransformControl.LayoutTransform>
