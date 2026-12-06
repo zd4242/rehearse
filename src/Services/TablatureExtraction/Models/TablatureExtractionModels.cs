@@ -190,7 +190,8 @@ public sealed record CleanedTabLine(
     bool IsDarkMode,
     RgbColor BackgroundColor,
     IReadOnlyList<int> StaffRows,
-    BgrImage? MeasureHeaderSample = null);
+    BgrImage? MeasureHeaderSample = null,
+    double ActiveStartSeconds = 0);
 
 public sealed record DeduplicatedTabLine(
     CleanedTabLine Line,

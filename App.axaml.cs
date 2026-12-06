@@ -13,6 +13,8 @@ using Rehearse.Features.SongSelect.Components.AddSongModal;
 using Rehearse.Models.Media;
 using Rehearse.Services;
 using Rehearse.Services.Contracts;
+using Rehearse.Services.TablatureExtraction;
+using Rehearse.Services.TablatureExtraction.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
@@ -64,6 +66,17 @@ public partial class App : Application
         services.AddSingleton<IVideoOptimizationService, VideoOptimizationService>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
         services.AddSingleton<IMediaLinkService, MediaLinkService>();
+
+        // Tablature extraction
+        services.AddSingleton<StaffCombRegionDetector>();
+        services.AddSingleton<ITablatureRegionDetector>(sp => sp.GetRequiredService<StaffCombRegionDetector>());
+        services.AddSingleton<ITablatureLineExtractor, StaticSwappingLineExtractor>();
+        services.AddSingleton<IVideoFrameStreamReader, FfmpegFrameStreamReader>();
+        services.AddSingleton<ITablatureVideoSourceResolver, TablatureVideoSourceResolver>();
+        services.AddSingleton<TemporalPlayheadCleaner>();
+        services.AddSingleton<TablatureDeduplicator>();
+        services.AddSingleton<TablaturePageStitcher>();
+        services.AddSingleton<ITablatureExtractionPipeline, TablatureExtractionPipeline>();
 
         // Register ViewModels
         services.AddTransient<MainWindowViewModel>();

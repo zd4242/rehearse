@@ -19,4 +19,14 @@ public interface IYouTubeVideoDownloaderService
         Guid videoId,
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads a single video-only stream to <paramref name="destinationPath"/> without audio or
+    /// muxing. Throws on failure or cancellation, leaving no partial file behind.
+    /// </summary>
+    Task DownloadVideoStreamAsync(
+        IVideoStreamInfo videoStream,
+        string destinationPath,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default);
 }

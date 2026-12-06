@@ -16,43 +16,50 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
 
     public IReadOnlyList<CleanedTabLine> CleanSegments(IReadOnlyList<ExtractedLineSegment> segments)
     {
-        if (segments.Count == 0)
-            return [];
-
         var provisional = new List<CleanedTabLine>(segments.Count);
 
         for (var i = 0; i < segments.Count; i++)
         {
-            var seg = segments[i];
-            if (seg.Frames.Count == 0)
-                continue;
-
-            var rawFrame = seg.Frames[seg.Frames.Count / 2];
-            var bgColor = EstimateSegmentBackgroundColor(seg.Frames);
-            var isDarkMode = bgColor.Luma < 128.0;
-            var cleanedImage = seg.Frames.Count == 1
-                ? rawFrame
-                : ComputePlayheadFreeComposite(seg.Frames, bgColor);
-
-            var gray = ImageProcessingPrimitives.ToGrayscale(cleanedImage);
-            var bands = regionDetector.DetectStaffBandsInFrame(
-                gray, cleanedImage.Width, cleanedImage.Height, lineCount: 6, minSpanRatio: 0.45);
-            IReadOnlyList<int> staffRows = bands.Count > 0 ? bands[0].LineRows : [];
-
-            provisional.Add(new CleanedTabLine(
-                Index: i,
-                SlotIndex: seg.SlotIndex,
-                StartSeconds: seg.StartSeconds,
-                EndSeconds: seg.EndSeconds,
-                CleanedImage: cleanedImage,
-                RawImage: rawFrame,
-                IsDarkMode: isDarkMode,
-                BackgroundColor: bgColor,
-                StaffRows: staffRows,
-                MeasureHeaderSample: seg.MeasureHeaderSample));
+            var cleaned = CleanSegment(segments[i], i);
+            if (cleaned != null)
+                provisional.Add(cleaned);
         }
 
-        return ApplyConsistentHorizontalTrim(provisional);
+        return TrimConsistently(provisional);
+    }
+
+    /// <summary>
+    /// Cleans one segment independently so streaming callers can drop its raw frames right away.
+    /// </summary>
+    public CleanedTabLine? CleanSegment(ExtractedLineSegment seg, int index)
+    {
+        if (seg.Frames.Count == 0)
+            return null;
+
+        var rawFrame = seg.Frames[seg.Frames.Count / 2];
+        var bgColor = EstimateSegmentBackgroundColor(seg.Frames);
+        var isDarkMode = bgColor.Luma < 128.0;
+        var cleanedImage = seg.Frames.Count == 1
+            ? rawFrame
+            : ComputePlayheadFreeComposite(seg.Frames, bgColor);
+
+        var gray = ImageProcessingPrimitives.ToGrayscale(cleanedImage);
+        var bands = regionDetector.DetectStaffBandsInFrame(
+            gray, cleanedImage.Width, cleanedImage.Height, lineCount: 6, minSpanRatio: 0.45);
+        IReadOnlyList<int> staffRows = bands.Count > 0 ? bands[0].LineRows : [];
+
+        return new CleanedTabLine(
+            Index: index,
+            SlotIndex: seg.SlotIndex,
+            StartSeconds: seg.StartSeconds,
+            EndSeconds: seg.EndSeconds,
+            CleanedImage: cleanedImage,
+            RawImage: rawFrame,
+            IsDarkMode: isDarkMode,
+            BackgroundColor: bgColor,
+            StaffRows: staffRows,
+            MeasureHeaderSample: seg.MeasureHeaderSample,
+            ActiveStartSeconds: seg.ActiveStartSeconds);
     }
 
     public BgrImage ComputePlayheadFreeComposite(IReadOnlyList<BgrImage> frames, RgbColor bgColor)
@@ -173,7 +180,10 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
             ImageProcessingPrimitives.MedianByte(bs));
     }
 
-    private static List<CleanedTabLine> ApplyConsistentHorizontalTrim(List<CleanedTabLine> lines)
+    /// <summary>
+    /// Crops every line to the shared ink bounds so margins and staff alignment match across lines.
+    /// </summary>
+    public static List<CleanedTabLine> TrimConsistently(List<CleanedTabLine> lines)
     {
         if (lines.Count == 0)
             return lines;

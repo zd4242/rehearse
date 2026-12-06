@@ -149,6 +149,61 @@ public static class ImageProcessingPrimitives
         return mask;
     }
 
+    /// <summary>
+    /// Like <see cref="ComputeInkStrokeMask"/> but scales the threshold to the frame's strongest
+    /// edges, so the faint edges of a translucent playhead or measure highlight fall below it while
+    /// digits and barlines stay above it whatever the video's contrast.
+    /// </summary>
+    public static byte[] ComputeAdaptiveInkStrokeMask(
+        ReadOnlySpan<byte> gray,
+        int width,
+        int height,
+        double relativeThreshold = 0.4,
+        int minThreshold = 24,
+        int maxThreshold = 96)
+    {
+        var strongest = 0;
+        for (var y = 1; y < height - 1; y++)
+        {
+            var row = y * width;
+            for (var x = 1; x < width - 1; x++)
+            {
+                var dx = Math.Abs(gray[row + x + 1] - gray[row + x - 1]);
+                if (dx > strongest)
+                    strongest = dx;
+            }
+        }
+
+        var threshold = Math.Clamp((int)Math.Round(strongest * relativeThreshold), minThreshold, maxThreshold);
+        return ComputeInkStrokeMask(gray, width, height, threshold);
+    }
+
+    /// <summary>
+    /// Clears columns that are ink for most of their height: barlines, and any playhead or highlight
+    /// edge that survived thresholding. They are the same on every line (or sweep the line), so
+    /// keeping them would make unrelated lines look alike.
+    /// </summary>
+    public static void SuppressTallVerticalLines(Span<byte> mask, int width, int height, double minHeightFraction = 0.4)
+    {
+        var minRows = Math.Max(1, (int)Math.Ceiling(height * minHeightFraction));
+
+        for (var x = 0; x < width; x++)
+        {
+            var count = 0;
+            for (var y = 0; y < height; y++)
+            {
+                if (mask[y * width + x] != 0)
+                    count++;
+            }
+
+            if (count < minRows)
+                continue;
+
+            for (var y = 0; y < height; y++)
+                mask[y * width + x] = 0;
+        }
+    }
+
     public static byte[] DilateBinaryMask(ReadOnlySpan<byte> mask, int width, int height, int radius = 1)
     {
         if (radius <= 0)

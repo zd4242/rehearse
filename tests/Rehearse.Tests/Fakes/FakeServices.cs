@@ -137,6 +137,12 @@ public sealed class FakeYouTubeVideoDownloaderService : IYouTubeVideoDownloaderS
         Guid videoId,
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task DownloadVideoStreamAsync(
+        IVideoStreamInfo videoStream,
+        string destinationPath,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
 public sealed class FakeStorageAnalysisService : IStorageAnalysisService

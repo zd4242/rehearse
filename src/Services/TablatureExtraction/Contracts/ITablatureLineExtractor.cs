@@ -16,4 +16,15 @@ public interface ITablatureLineExtractor
         LineExtractionOptions? options = null,
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Yields each segment as soon as it completes so callers can release its frames immediately
+    /// instead of holding every segment's frames in memory until the end of the video.
+    /// Segments arrive in completion order, not chronological order.
+    /// </summary>
+    IAsyncEnumerable<ExtractedLineSegment> ExtractSegmentsStreamAsync(
+        IAsyncEnumerable<VideoFrame> frames,
+        IReadOnlyList<ImageRect> slotRectsInFrame,
+        LineExtractionOptions? options = null,
+        CancellationToken cancellationToken = default);
 }

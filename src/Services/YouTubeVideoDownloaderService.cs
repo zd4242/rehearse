@@ -105,6 +105,32 @@ public class YouTubeVideoDownloaderService(
         }
     }
 
+    public async Task DownloadVideoStreamAsync(
+        IVideoStreamInfo videoStream,
+        string destinationPath,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var succeeded = false;
+
+        try
+        {
+            await _youtubeClient.Videos.Streams.DownloadAsync(
+                videoStream, destinationPath, progress, cancellationToken);
+            succeeded = true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            loggingService.Error($"Failed to download video stream to {destinationPath}", ex);
+            throw;
+        }
+        finally
+        {
+            if (!succeeded)
+                DeleteIfExists(destinationPath);
+        }
+    }
+
     private void DeleteIfExists(string path)
     {
         try

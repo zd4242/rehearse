@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Rehearse.Services.TablatureExtraction.Contracts;
 using Rehearse.Services.TablatureExtraction.Models;
@@ -21,15 +22,43 @@ public sealed class StaticSwappingLineExtractor(StaffCombRegionDetector regionDe
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        var completedSegments = new List<ExtractedLineSegment>();
+
+        await foreach (var segment in ExtractSegmentsStreamAsync(frames, slotRectsInFrame, options, cancellationToken)
+                           .ConfigureAwait(false))
+        {
+            completedSegments.Add(segment);
+        }
+
+        progress?.Report(1.0);
+
+        return OrderChronologically(completedSegments);
+    }
+
+    public static List<ExtractedLineSegment> OrderChronologically(IEnumerable<ExtractedLineSegment> segments)
+    {
+        // For 2-line alternating layouts, order by when playhead motion begins in each slot;
+        // for single-line layouts, ActiveStartSeconds already aligns with StartSeconds.
+        return segments
+            .OrderBy(seg => seg.ActiveStartSeconds)
+            .ThenBy(seg => seg.StartSeconds)
+            .ThenBy(seg => seg.SlotIndex)
+            .ToList();
+    }
+
+    public async IAsyncEnumerable<ExtractedLineSegment> ExtractSegmentsStreamAsync(
+        IAsyncEnumerable<VideoFrame> frames,
+        IReadOnlyList<ImageRect> slotRectsInFrame,
+        LineExtractionOptions? options = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
         if (slotRectsInFrame.Count == 0)
-            return [];
+            yield break;
 
         var opts = options ?? new LineExtractionOptions();
         var trackers = new SlotTracker[slotRectsInFrame.Count];
         for (var i = 0; i < slotRectsInFrame.Count; i++)
             trackers[i] = new SlotTracker(i, opts);
-
-        var completedSegments = new List<ExtractedLineSegment>();
 
         await foreach (var frame in frames.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
@@ -49,20 +78,21 @@ public sealed class StaticSwappingLineExtractor(StaffCombRegionDetector regionDe
                 {
                     var flushed = trackers[s].HandleMissingFrame();
                     if (flushed != null)
-                        completedSegments.Add(flushed);
+                        yield return flushed;
 
                     continue;
                 }
 
                 var smallGray = ImageProcessingPrimitives.DownsampleGray(
                     gray, cropped.Width, cropped.Height, _signatureMaxWidth, out var sw, out var sh);
-                var inkMask = ImageProcessingPrimitives.ComputeInkStrokeMask(smallGray, sw, sh);
+                var inkMask = ImageProcessingPrimitives.ComputeAdaptiveInkStrokeMask(smallGray, sw, sh);
+                ImageProcessingPrimitives.SuppressTallVerticalLines(inkMask, sw, sh);
                 var dilatedMask = ImageProcessingPrimitives.DilateBinaryMask(inkMask, sw, sh, radius: 1);
                 var signature = new FrameSignature(sw, sh, inkMask, dilatedMask);
 
                 var emitted = trackers[s].HandleTabFrame(frame.TimestampSeconds, cropped, signature);
                 if (emitted != null)
-                    completedSegments.Add(emitted);
+                    yield return emitted;
             }
         }
 
@@ -70,18 +100,8 @@ public sealed class StaticSwappingLineExtractor(StaffCombRegionDetector regionDe
         {
             var flushed = trackers[s].Flush();
             if (flushed != null)
-                completedSegments.Add(flushed);
+                yield return flushed;
         }
-
-        progress?.Report(1.0);
-
-        // For 2-line alternating layouts, order by when playhead motion begins in each slot;
-        // for single-line layouts, ActiveStartSeconds already aligns with StartSeconds.
-        return completedSegments
-            .OrderBy(seg => seg.ActiveStartSeconds)
-            .ThenBy(seg => seg.StartSeconds)
-            .ThenBy(seg => seg.SlotIndex)
-            .ToList();
     }
 
     private sealed record FrameSignature(int Width, int Height, byte[] Mask, byte[] DilatedMask);
