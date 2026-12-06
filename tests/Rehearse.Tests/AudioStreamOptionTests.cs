@@ -21,10 +21,12 @@ public class AudioStreamOptionTests
         string codec,
         Container container,
         double megabytes,
-        long bitsPerSecond)
+        long bitsPerSecond,
+        string? url = null)
     {
         return new FakeAudioStreamInfo
         {
+            Url = url ?? "https://example.com/audio?itag=140",
             AudioCodec = codec,
             Container = container,
             Size = new FileSize((long)(megabytes * 1024 * 1024)),
@@ -45,26 +47,37 @@ public class AudioStreamOptionTests
         Assert.Equal(expected, AudioStreamOption.ClassifyCodec(codec));
     }
 
-    [Fact]
-    public void BuildOptionsDeduplicatesNearIdenticalBitratesAndPrefersNativeMp4Aac()
+    [Theory]
+    [InlineData("https://example.com/audio?itag=140&xtags=drc%3D1&mime=audio", true)]
+    [InlineData("https://example.com/audio?itag=251&xtags=acont%3Doriginal%3Adrc%3D1", true)]
+    [InlineData("https://example.com/audio?itag=140&drc=1", true)]
+    [InlineData("https://example.com/audio?itag=140&mime=audio", false)]
+    public void IsDrcStreamDetectsYouTubeDrcParameter(string url, bool expected)
     {
-        var opusHighA = MakeStream("opus", Container.WebM, 8.8, 130 * 1024);
-        var opusHighB = MakeStream("opus", Container.WebM, 8.7, 129 * 1024);
-        var aacHighA = MakeStream("mp4a.40.2", Container.Mp4, 9.2, 128 * 1024);
-        var aacHighB = MakeStream("mp4a.40.2", Container.Mp4, 9.2, 127 * 1024);
-        var aacLow = MakeStream("mp4a.40.5", Container.Mp4, 3.5, 49 * 1024);
+        var stream = MakeStream("mp4a.40.2", Container.Mp4, 9.0, 128 * 1024, url);
+        Assert.Equal(expected, AudioStreamOption.IsDrcStream(stream));
+    }
 
-        var options = AudioStreamOption.BuildOptions([opusHighA, opusHighB, aacHighB, aacHighA, aacLow]);
+    [Fact]
+    public void BuildOptionsPrefersNonDrcOverSlightlyHigherBitrateDrcAndDefaultsToOpus()
+    {
+        var opusDrc = MakeStream("opus", Container.WebM, 8.9, 131 * 1024, "https://example.com/audio?itag=251&xtags=drc%3D1");
+        var opusClean = MakeStream("opus", Container.WebM, 8.8, 130 * 1024, "https://example.com/audio?itag=251");
+        var aacDrc = MakeStream("mp4a.40.2", Container.Mp4, 9.2, 129 * 1024, "https://example.com/audio?itag=140&xtags=drc%3D1");
+        var aacClean = MakeStream("mp4a.40.2", Container.Mp4, 9.2, 128 * 1024, "https://example.com/audio?itag=140");
+        var aacLow = MakeStream("mp4a.40.5", Container.Mp4, 3.5, 49 * 1024, "https://example.com/audio?itag=139");
+
+        var options = AudioStreamOption.BuildOptions([opusDrc, opusClean, aacDrc, aacClean, aacLow]);
 
         Assert.Equal(3, options.Count);
-        Assert.Same(aacHighA, options[0].Stream);
-        Assert.Equal("128 kbps · AAC (9.2 MB)", options[0].DisplayLabel);
-        Assert.Equal("128 kbps AAC", options[0].ShortLabel);
+        Assert.Same(opusClean, options[0].Stream);
+        Assert.Equal("130 kbps · Opus (8.8 MB)", options[0].DisplayLabel);
+        Assert.Equal("130 kbps Opus", options[0].ShortLabel);
 
-        Assert.Same(aacLow, options[1].Stream);
-        Assert.Equal("49 kbps · AAC (3.5 MB)", options[1].DisplayLabel);
+        Assert.Same(aacClean, options[1].Stream);
+        Assert.Equal("128 kbps · AAC (9.2 MB)", options[1].DisplayLabel);
 
-        Assert.Same(opusHighA, options[2].Stream);
-        Assert.Equal("130 kbps · Opus (8.8 MB)", options[2].DisplayLabel);
+        Assert.Same(aacLow, options[2].Stream);
+        Assert.Equal("49 kbps · AAC (3.5 MB)", options[2].DisplayLabel);
     }
 }

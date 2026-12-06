@@ -36,8 +36,24 @@ public sealed record AudioStreamOption(
     private const double _duplicateBitrateToleranceKbps = 5.0;
 
     /// <summary>
-    /// Deduplicates near-identical bitrate/codec pairs and orders native MP4 (AAC) streams first
-    /// so the default selection muxes cleanly into the final MP4 container without re-encoding.
+    /// Detects YouTube's "Stable Volume" (Dynamic Range Compression) audio streams,
+    /// which boost quiet passages and can noticeably raise background noise on music recordings.
+    /// </summary>
+    public static bool IsDrcStream(IAudioStreamInfo stream)
+    {
+        if (string.IsNullOrEmpty(stream.Url))
+            return false;
+
+        var decoded = Uri.UnescapeDataString(stream.Url);
+        return decoded.Contains("xtags=drc=1", StringComparison.OrdinalIgnoreCase)
+            || decoded.Contains(":drc=1", StringComparison.OrdinalIgnoreCase)
+            || decoded.Contains("&drc=1", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Deduplicates near-identical bitrate/codec pairs (always preferring unaltered non-DRC streams
+    /// over YouTube's "Stable Volume" DRC tracks) and orders by quality descending, preferring Opus
+    /// (YouTube's highest-quality 48 kHz audio tier) when bitrates are comparable.
     /// </summary>
     public static IReadOnlyList<AudioStreamOption> BuildOptions(IEnumerable<IAudioStreamInfo> streams)
     {
@@ -45,22 +61,30 @@ public sealed record AudioStreamOption(
 
         foreach (var codecGroup in streams.GroupBy(s => ClassifyCodec(s.AudioCodec)))
         {
-            IAudioStreamInfo? lastKept = null;
+            var keptForCodec = new List<IAudioStreamInfo>();
+
+            // Process non-DRC streams first so a slightly higher-bitrate DRC track never shadows
+            // the clean, uncompressed stream at the same bitrate tier.
             foreach (var stream in codecGroup
-                .OrderByDescending(s => s.Bitrate)
+                .OrderBy(IsDrcStream)
+                .ThenByDescending(s => s.Bitrate)
                 .ThenByDescending(s => s.Size))
             {
-                if (lastKept != null
-                    && lastKept.Bitrate.KiloBitsPerSecond - stream.Bitrate.KiloBitsPerSecond <= _duplicateBitrateToleranceKbps)
+                var isDuplicate = keptForCodec.Any(kept =>
+                    Math.Abs(kept.Bitrate.KiloBitsPerSecond - stream.Bitrate.KiloBitsPerSecond) <= _duplicateBitrateToleranceKbps);
+
+                if (isDuplicate)
                     continue;
 
-                deduplicated.Add(stream);
-                lastKept = stream;
+                keptForCodec.Add(stream);
             }
+
+            deduplicated.AddRange(keptForCodec);
         }
 
         return deduplicated
-            .OrderByDescending(s => s.Container == Container.Mp4)
+            .OrderByDescending(s => (int)Math.Round(s.Bitrate.KiloBitsPerSecond / 10.0))
+            .ThenBy(s => GetCodecPriority(ClassifyCodec(s.AudioCodec)))
             .ThenByDescending(s => s.Bitrate)
             .Select(s =>
             {
@@ -76,6 +100,14 @@ public sealed record AudioStreamOption(
             })
             .ToList();
     }
+
+    private static int GetCodecPriority(AudioCodecFamily codec) => codec switch
+    {
+        AudioCodecFamily.Opus => 0,
+        AudioCodecFamily.Aac => 1,
+        AudioCodecFamily.Vorbis => 2,
+        _ => 3
+    };
 
     private static string GetCodecDisplayName(AudioCodecFamily codec, string fallbackContainer) => codec switch
     {
