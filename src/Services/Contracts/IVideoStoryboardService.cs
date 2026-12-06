@@ -17,4 +17,5 @@ public interface IVideoStoryboardService
         CancellationToken cancellationToken = default);
 
     void DeleteCachedStoryboard(Guid videoId);
+    void ClearAllCache();
 }

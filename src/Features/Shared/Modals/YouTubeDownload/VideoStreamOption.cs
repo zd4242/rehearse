@@ -1,3 +1,4 @@
+using Rehearse.Enums;
 using YoutubeExplode.Videos.Streams;
 
 namespace Rehearse.Features.Shared.Modals.YouTubeDownload;
@@ -100,6 +101,31 @@ public sealed record VideoStreamOption(
                 return new VideoStreamOption(s, codec, label);
             })
             .ToList();
+    }
+
+    public static VideoStreamOption? SelectDefaultOption(
+        IReadOnlyList<VideoStreamOption> options,
+        DefaultDownloadQuality preferredQuality)
+    {
+        if (options.Count == 0)
+            return null;
+
+        var maxHeight = preferredQuality.GetMaxHeight();
+        if (maxHeight == null)
+            return options[0];
+
+        return SelectOptionAtOrBelowHeight(options, maxHeight.Value);
+    }
+
+    public static VideoStreamOption? SelectOptionAtOrBelowHeight(
+        IReadOnlyList<VideoStreamOption> options,
+        int maxHeight)
+    {
+        if (options.Count == 0)
+            return null;
+
+        var matching = options.FirstOrDefault(o => o.Stream.VideoQuality.MaxHeight <= maxHeight);
+        return matching ?? options[^1];
     }
 
     private static string FormatLabel(IVideoStreamInfo stream, VideoCodecFamily codec, bool showCodecDetails)

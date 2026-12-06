@@ -1,3 +1,4 @@
+using Rehearse.Enums;
 using Rehearse.Features.Shared.Modals.YouTubeDownload;
 using YoutubeExplode.Common;
 using YoutubeExplode.Videos.Streams;
@@ -116,5 +117,29 @@ public class VideoStreamOptionTests
         Assert.Equal("1080p · H.264 (89.4 MB)", options[0].DisplayLabel);
         Assert.Same(av1_1080, options[1].Stream);
         Assert.Equal("1080p · AV1 (61.4 MB)", options[1].DisplayLabel);
+    }
+
+    [Theory]
+    [InlineData(DefaultDownloadQuality.Highest, "1440p")]
+    [InlineData(DefaultDownloadQuality.P1080, "1080p")]
+    [InlineData(DefaultDownloadQuality.P720, "720p")]
+    [InlineData(DefaultDownloadQuality.P480, "480p")]
+    [InlineData(DefaultDownloadQuality.P360, "480p")]
+    public void SelectDefaultOptionPicksHighestResolutionAtOrBelowPreference(
+        DefaultDownloadQuality preference,
+        string expectedLabel)
+    {
+        var s1440 = MakeStream("1440p", 1440, 30, "av01.0.12M.08", 180, 8_000_000);
+        var s1080 = MakeStream("1080p", 1080, 30, "avc1.640028", 89, 5_000_000);
+        var s720 = MakeStream("720p", 720, 30, "avc1.4D401F", 50, 3_000_000);
+        var s480 = MakeStream("480p", 480, 30, "avc1.4D401E", 25, 1_500_000);
+
+        var deduped = VideoStreamOption.DeduplicateMp4Streams([s1440, s1080, s720, s480]);
+        var options = VideoStreamOption.BuildOptions(deduped, showAv1Options: false);
+
+        var selected = VideoStreamOption.SelectDefaultOption(options, preference);
+
+        Assert.NotNull(selected);
+        Assert.Equal(expectedLabel, selected!.Stream.VideoQuality.Label);
     }
 }

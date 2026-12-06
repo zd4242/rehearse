@@ -8,9 +8,15 @@ public class LocalVideoMedia : VideoMediaBase
 
     [Reactive] public string? VideoTitle { get; set; }
 
-    // metadata
-    // public Guid? YoutubeMediaSource { get; set; }
-    // public string? VideoQualityLabel { get; set; }
+    public string? SourceYouTubeUrl { get; set; }
+    public string? VideoQualityLabel { get; set; }
+    public int? VideoWidth { get; set; }
+    public int? VideoHeight { get; set; }
+    public double? FrameRate { get; set; }
+    public string? VideoCodec { get; set; }
+    public string? AudioCodec { get; set; }
+    public int? AudioBitrateKbps { get; set; }
+    public double? DurationSeconds { get; set; }
 
     public LocalVideoMedia()
     {

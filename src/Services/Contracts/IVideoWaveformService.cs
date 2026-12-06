@@ -12,4 +12,5 @@ public interface IVideoWaveformService
         CancellationToken cancellationToken);
 
     void DeleteCachedWaveform(Guid videoId);
+    void ClearAllCache();
 }

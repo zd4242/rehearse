@@ -12,4 +12,5 @@ public interface IVideoThumbnailService
         CancellationToken cancellationToken = default);
 
     void DeleteCachedThumbnail(Guid videoId);
+    void ClearAllCache();
 }

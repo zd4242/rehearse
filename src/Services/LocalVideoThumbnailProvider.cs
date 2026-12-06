@@ -29,13 +29,7 @@ public sealed class LocalVideoThumbnailProvider : IVideoThumbnailService
         long PositionMilliseconds);
 
     public LocalVideoThumbnailProvider(ILoggingService loggingService)
-        : this(
-            loggingService,
-            Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "Rehearse",
-                "Cache",
-                "Thumbnails"))
+        : this(loggingService, AppDataPaths.Default.ThumbnailsCacheDirectory)
     {
     }
 
@@ -100,6 +94,15 @@ public sealed class LocalVideoThumbnailProvider : IVideoThumbnailService
     {
         TryDeleteFile(GetThumbnailPath(videoId));
         TryDeleteFile(GetMetadataPath(videoId));
+    }
+
+    public void ClearAllCache()
+    {
+        if (!Directory.Exists(_cacheDirectory))
+            return;
+
+        foreach (var file in Directory.EnumerateFiles(_cacheDirectory))
+            TryDeleteFile(file);
     }
 
     public static TimeSpan NormalizePosition(TimeSpan position)

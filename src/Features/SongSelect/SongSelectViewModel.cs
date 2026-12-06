@@ -140,6 +140,12 @@ public class SongSelectViewModel : ViewModelBase
         // Load songs
         _ = LoadSongsAsync();
 
+        _songDataService.SongsUpdated
+            .Skip(1)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(SyncSongsFromService)
+            .DisposeWith(Disposables);
+
         this.WhenAnyValue(x => x.ShowFavoritedSongsFirst)
             .Subscribe(_ => ApplySearchFilters())
             .DisposeWith(Disposables);
@@ -190,6 +196,17 @@ public class SongSelectViewModel : ViewModelBase
         {
             _notificationService.ShowError($"Error loading songs: {ex.Message}", ex);
         }
+    }
+
+    private void SyncSongsFromService(IReadOnlyList<Song> latestSongs)
+    {
+        var currentIds = Songs.Select(s => s.Id).ToHashSet();
+        var latestIds = latestSongs.Select(s => s.Id).ToHashSet();
+        if (currentIds.SetEquals(latestIds))
+            return;
+
+        Songs = new ObservableCollection<Song>(latestSongs);
+        ApplySearchFilters();
     }
 
     private void UpdateTagFilterOptions(IReadOnlyList<string> knownTags, bool preserveSelection = false)

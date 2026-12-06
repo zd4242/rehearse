@@ -86,6 +86,10 @@ public class HotkeyServiceTests
         using (var settingsVm = new SettingsViewModel(
                    settingsService,
                    new FakeSongStateService(),
+                   new FakeStorageAnalysisService(),
+                   new FakeVideoOptimizationService(),
+                   new FakeYouTubeVideoDownloaderService(),
+                   new FakeBackupService(),
                    new FakeModalService(),
                    new FakeNotificationService(),
                    service))

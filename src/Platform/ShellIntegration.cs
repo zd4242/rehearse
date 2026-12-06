@@ -53,6 +53,44 @@ internal static class ShellIntegration
     }
 
     /// <summary>
+    /// Opens a folder directly in the OS file browser.
+    /// </summary>
+    public static void OpenFolderInFileBrowser(string folderPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath))
+            return;
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                ArgumentList = { folderPath },
+                UseShellExecute = false
+            });
+            return;
+        }
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "open",
+                ArgumentList = { folderPath },
+                UseShellExecute = false
+            });
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "xdg-open",
+            ArgumentList = { folderPath },
+            UseShellExecute = false
+        });
+    }
+
+    /// <summary>
     /// Launches the file with the application the OS has associated with its type. Shell
     /// execution is what performs the association lookup, so it cannot be turned off here.
     /// </summary>

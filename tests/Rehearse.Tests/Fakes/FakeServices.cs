@@ -1,9 +1,16 @@
+using System.IO;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using System.Threading;
 using Rehearse.Core;
+using Rehearse.Enums;
 using Rehearse.Models;
+using Rehearse.Models.Media;
+using Rehearse.Models.Storage;
 using Rehearse.Services.Contracts;
+using YoutubeExplode.Videos;
+using YoutubeExplode.Videos.Streams;
 
 namespace Rehearse.Tests.Fakes;
 
@@ -108,4 +115,63 @@ public sealed class FakeNotificationService : INotificationService
     public void ShowError(string message, TimeSpan? duration = null) { }
     public void ShowError(string message, Exception exception) { }
     public void ShowWarning(string message, TimeSpan? duration = null) { }
+}
+
+
+public sealed class FakeBackupService : IBackupService
+{
+    public string BackupDirectory { get; init; } = string.Empty;
+    public Task CreateBackupIfDueAsync(IReadOnlyList<Song> songs) => Task.CompletedTask;
+    public Task<List<Song>?> RestoreLatestBackupAsync() => Task.FromResult<List<Song>?>(null);
+    public IReadOnlyList<FileInfo> GetBackupsNewestFirst() => [];
+    public int PruneBackups(int keepCount) => 0;
+}
+
+public sealed class FakeYouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
+{
+    public Task<StreamManifest?> GetStreamManifestAsync(string videoUrl) => Task.FromResult<StreamManifest?>(null);
+    public Task<IVideo?> GetVideoInfoAsync(string videoUrl) => Task.FromResult<IVideo?>(null);
+    public Task DownloadAndMuxVideoAsync(
+        IVideoStreamInfo videoStream,
+        IAudioStreamInfo audioStream,
+        Guid videoId,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+public sealed class FakeStorageAnalysisService : IStorageAnalysisService
+{
+    public Task<StorageSnapshot> ScanAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new StorageSnapshot(
+            "", "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, [], [], [], [], 0));
+
+    public Task<StorageCleanupResult> DeleteOrphanedFilesAsync(IEnumerable<OrphanedFileInfo> files) =>
+        Task.FromResult(new StorageCleanupResult(0, 0, 0));
+
+    public Task<long> ClearCacheAsync(CacheCategory category) => Task.FromResult(0L);
+    public long ClearVideoCache(Guid videoId) => 0;
+    public long ClearSongCache(Song song) => 0;
+    public Task<long> DeleteLocalVideoAsync(Song song, LocalVideoMedia localVideo) => Task.FromResult(0L);
+    public Task<long> SwitchLocalVideoToYouTubeAsync(Song song, LocalVideoMedia localVideo, string youTubeUrl) => Task.FromResult(0L);
+    public Task<long> DeleteTablatureAsync(Song song, TablatureMedia tablature) => Task.FromResult(0L);
+    public Task<long> DeleteSongAsync(Song song) => Task.FromResult(0L);
+}
+
+public sealed class FakeVideoOptimizationService : IVideoOptimizationService
+{
+    public Task<VideoOptimizationResult> ReplaceFromYouTubeAsync(
+        Song song, LocalVideoMedia localVideo, string youTubeUrl, IVideoStreamInfo videoStream, IAudioStreamInfo audioStream,
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new VideoOptimizationResult(VideoOptimizationOutcome.Succeeded, 0, 0));
+
+    public Task<VideoOptimizationResult> TranscodeLocallyAsync(
+        Song song, LocalVideoMedia localVideo, int? maxHeight, VideoTranscodePreset preset,
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new VideoOptimizationResult(VideoOptimizationOutcome.Succeeded, 0, 0));
+
+    public Task<BatchOptimizeSummary> OptimizeBatchAsync(
+        IReadOnlyList<BatchOptimizeItem> items, int maxHeight, VideoTranscodePreset preset,
+        Func<Guid, Task>? prepareForSongModificationAsync = null,
+        IProgress<BatchOptimizeProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new BatchOptimizeSummary(0, 0, 0, false, 0));
 }

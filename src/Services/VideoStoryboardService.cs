@@ -10,8 +10,13 @@ public sealed class VideoStoryboardService : IVideoStoryboardService, IDisposabl
     private readonly YouTubeStoryboardProvider _youTubeProvider;
 
     public VideoStoryboardService(ILoggingService loggingService)
+        : this(loggingService, AppDataPaths.Default)
     {
-        _localProvider = new LocalVideoStoryboardProvider(loggingService);
+    }
+
+    public VideoStoryboardService(ILoggingService loggingService, AppDataPaths paths)
+    {
+        _localProvider = new LocalVideoStoryboardProvider(loggingService, paths.StoryboardsCacheDirectory);
         _youTubeProvider = new YouTubeStoryboardProvider(loggingService);
     }
 
@@ -30,6 +35,9 @@ public sealed class VideoStoryboardService : IVideoStoryboardService, IDisposabl
 
     public void DeleteCachedStoryboard(Guid videoId) =>
         _localProvider.DeleteCachedStoryboard(videoId);
+
+    public void ClearAllCache() =>
+        _localProvider.ClearAllCache();
 
     public void Dispose()
     {

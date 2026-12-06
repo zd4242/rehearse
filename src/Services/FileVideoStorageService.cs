@@ -8,24 +8,22 @@ public class FileVideoStorageService : IVideoStorageService
     private readonly IVideoStoryboardService _storyboardService;
     private readonly IVideoWaveformService _waveformService;
     private readonly IVideoThumbnailService _thumbnailService;
+    private readonly IVideoProbeService _videoProbeService;
     private readonly string _videoStorageDirectoryPath;
-    private const string _appDataFolderName = "Rehearse";
-    private const string _videoFolderName = "Videos";
 
     public FileVideoStorageService(
         IVideoStoryboardService storyboardService,
         IVideoWaveformService waveformService,
-        IVideoThumbnailService thumbnailService)
+        IVideoThumbnailService thumbnailService,
+        IVideoProbeService videoProbeService,
+        AppDataPaths? paths = null)
     {
         _storyboardService = storyboardService;
         _waveformService = waveformService;
         _thumbnailService = thumbnailService;
-        var appDataPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            _appDataFolderName
-        );
+        _videoProbeService = videoProbeService;
 
-        _videoStorageDirectoryPath = Path.Combine(appDataPath, _videoFolderName);
+        _videoStorageDirectoryPath = (paths ?? AppDataPaths.Default).VideosDirectory;
         Directory.CreateDirectory(_videoStorageDirectoryPath);
     }
 
@@ -43,6 +41,7 @@ public class FileVideoStorageService : IVideoStorageService
         _storyboardService.DeleteCachedStoryboard(videoId);
         _waveformService.DeleteCachedWaveform(videoId);
         _thumbnailService.DeleteCachedThumbnail(videoId);
+        _videoProbeService.DeleteCachedMetadata(videoId);
     }
 
     public async Task ImportVideoAsync(string sourceFilePath, Guid newVideoId)

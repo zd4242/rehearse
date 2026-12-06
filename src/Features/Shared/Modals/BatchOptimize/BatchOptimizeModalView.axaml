@@ -1,0 +1,191 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:batch="clr-namespace:Rehearse.Features.Shared.Modals.BatchOptimize"
+             xmlns:vq="clr-namespace:Rehearse.Features.Shared.Modals.VideoQuality"
+             mc:Ignorable="d" d:DesignWidth="540" d:DesignHeight="520"
+             x:Class="Rehearse.Features.Shared.Modals.BatchOptimize.BatchOptimizeModalView"
+             x:DataType="batch:BatchOptimizeModalViewModel">
+
+    <Border Padding="24" Width="540">
+        <StackPanel Spacing="16">
+            <!-- Header -->
+            <StackPanel Spacing="4">
+                <TextBlock Text="Batch Optimize Videos"
+                           FontSize="18"
+                           FontWeight="SemiBold"/>
+                <TextBlock Text="Reduce all selected videos above a target resolution. Uses YouTube re-download when a URL is known and local FFmpeg (audio untouched) otherwise."
+                           FontSize="12"
+                           Foreground="{DynamicResource MutedForeground}"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- Configuration -->
+            <Grid ColumnDefinitions="*,12,*" IsEnabled="{Binding !IsRunning}" IsVisible="{Binding !IsFinished}">
+                <StackPanel Grid.Column="0" Spacing="6">
+                    <TextBlock Text="Target Max Resolution"
+                               FontSize="12"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource MutedForeground}"/>
+                    <ComboBox ItemsSource="{Binding ResolutionTargets}"
+                              SelectedItem="{Binding SelectedTarget}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vq:ResolutionTargetOption">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Text="FFmpeg Fallback Preset"
+                               FontSize="12"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource MutedForeground}"/>
+                    <ComboBox ItemsSource="{Binding PresetOptions}"
+                              SelectedItem="{Binding SelectedPreset}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vq:TranscodePresetOption">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+
+            <!-- Candidate List -->
+            <StackPanel Spacing="8" IsVisible="{Binding !IsRunning}">
+                <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding !IsFinished}">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding SelectionSummary}"
+                               FontSize="12"
+                               Foreground="{DynamicResource SubtleForeground}"
+                               VerticalAlignment="Center"/>
+                    <Button Grid.Column="1"
+                            Content="Select All"
+                            Command="{Binding SelectAllCommand}"
+                            Padding="8,4"
+                            FontSize="11.5"
+                            Margin="0,0,6,0"/>
+                    <Button Grid.Column="2"
+                            Content="None"
+                            Command="{Binding DeselectAllCommand}"
+                            Padding="8,4"
+                            FontSize="11.5"/>
+                </Grid>
+
+                <Border Background="{DynamicResource CardBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        MaxHeight="220"
+                        IsVisible="{Binding !IsFinished}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Candidates}" Margin="8">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="batch:BatchOptimizeCandidateViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="4,4">
+                                        <CheckBox Grid.Column="0"
+                                                  IsChecked="{Binding IsSelected}"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,8,0"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding SongTitle}"
+                                                       FontSize="12.5"
+                                                       FontWeight="Medium"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding VideoTitle}"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource SubtleForeground}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="2"
+                                                Background="{DynamicResource SurfaceBackground}"
+                                                CornerRadius="4"
+                                                Padding="6,2"
+                                                Margin="8,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding MethodBadge}"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource MutedForeground}"/>
+                                        </Border>
+                                        <Border Grid.Column="3"
+                                                Background="{DynamicResource LocalVideoSubtleBrush}"
+                                                CornerRadius="4"
+                                                Padding="6,2"
+                                                Margin="6,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding QualityLabel}"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource LocalVideoAccentBrush}"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="4"
+                                                   Text="{Binding SizeFormatted}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   VerticalAlignment="Center"
+                                                   Margin="10,0,4,0"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </StackPanel>
+
+            <!-- Running Progress -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsRunning}">
+                <TextBlock Text="{Binding OverallStatusText}"
+                           FontSize="12.5"
+                           FontWeight="Medium"
+                           TextTrimming="CharacterEllipsis"/>
+                <ProgressBar Value="{Binding OverallPercent}" Maximum="100" HorizontalAlignment="Stretch"/>
+                <TextBlock Text="{Binding CurrentVideoStatusText}"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource MutedForeground}"/>
+                <ProgressBar Value="{Binding CurrentVideoPercent}" Maximum="100" HorizontalAlignment="Stretch"/>
+                <TextBlock Text="{Binding SavedSoFarText}"
+                           FontSize="12"
+                           Foreground="{DynamicResource SuccessBrush}"/>
+            </StackPanel>
+
+            <!-- Completion Summary -->
+            <Border Background="{DynamicResource CardBackground}"
+                    BorderBrush="{DynamicResource SuccessBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="14,12"
+                    IsVisible="{Binding IsFinished}">
+                <TextBlock Text="{Binding CompletionSummaryText}"
+                           FontSize="12.5"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <!-- Footer -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="10"
+                        HorizontalAlignment="Right"
+                        Margin="0,4,0,0">
+                <Button Command="{Binding CancelOrCloseCommand}"
+                        HorizontalContentAlignment="Center"
+                        MinWidth="88">
+                    <Panel>
+                        <TextBlock Text="Cancel" IsVisible="{Binding !IsFinished}"/>
+                        <TextBlock Text="Done" IsVisible="{Binding IsFinished}"/>
+                    </Panel>
+                </Button>
+                <Button Content="Optimize Selected"
+                        Command="{Binding StartCommand}"
+                        HorizontalContentAlignment="Center"
+                        MinWidth="130"
+                        IsVisible="{Binding !IsFinished}"
+                        Classes="accent"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

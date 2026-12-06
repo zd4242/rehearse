@@ -29,6 +29,9 @@ public class AppSettings
     public int AutoBackupIntervalDays { get; set; } = 7;
     public string? CustomBackupPath { get; set; }
 
+    // Downloads & Storage
+    public DefaultDownloadQuality DefaultDownloadQuality { get; set; } = DefaultDownloadQuality.Highest;
+
     // Song List
     public SongSortOption DefaultSortOption { get; set; } = SongSortOption.LastPracticed;
     public bool DefaultSortDescending { get; set; } = true;

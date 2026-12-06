@@ -1,0 +1,248 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vq="clr-namespace:Rehearse.Features.Shared.Modals.VideoQuality"
+             xmlns:yt="clr-namespace:Rehearse.Features.Shared.Modals.YouTubeDownload"
+             mc:Ignorable="d" d:DesignWidth="480" d:DesignHeight="440"
+             x:Class="Rehearse.Features.Shared.Modals.VideoQuality.ChangeVideoQualityModalView"
+             x:DataType="vq:ChangeVideoQualityModalViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Button.modeTab">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.modeTab.active">
+            <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Button.advancedToggle">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.advancedToggle:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Padding="24" Width="480">
+        <StackPanel Spacing="16">
+            <!-- Header -->
+            <StackPanel Spacing="4">
+                <TextBlock Text="Change Video Quality"
+                           FontSize="18"
+                           FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding VideoDisplayTitle}"
+                           FontSize="13"
+                           Foreground="{DynamicResource MutedForeground}"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding VideoDisplayTitle}"/>
+                <TextBlock Text="{Binding CurrentSummary}"
+                           FontSize="12"
+                           Foreground="{DynamicResource SubtleForeground}"/>
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- Mode Selector -->
+            <Grid ColumnDefinitions="*,8,*">
+                <Button Grid.Column="0"
+                        Classes="modeTab"
+                        Classes.active="{Binding IsYouTubeMode}"
+                        Command="{Binding SelectYouTubeModeCommand}"
+                        HorizontalAlignment="Stretch"
+                        Content="Re-download from YouTube"/>
+                <Button Grid.Column="2"
+                        Classes="modeTab"
+                        Classes.active="{Binding IsLocalMode}"
+                        Command="{Binding SelectLocalModeCommand}"
+                        HorizontalAlignment="Stretch"
+                        Content="Local FFmpeg Transcode"/>
+            </Grid>
+
+            <!-- YouTube Mode -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsYouTubeMode}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="YouTube URL"
+                               FontSize="12"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource MutedForeground}"/>
+                    <Grid ColumnDefinitions="*,8,Auto">
+                        <TextBox Grid.Column="0"
+                                 Text="{Binding YouTubeUrlInput}"
+                                 Watermark="https://www.youtube.com/watch?v=..."
+                                 IsEnabled="{Binding !IsProcessing}"/>
+                        <Button Grid.Column="2"
+                                Content="Load"
+                                Command="{Binding FetchYouTubeStreamsCommand}"
+                                Padding="12,6"/>
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding IsLoadingStreams}" Spacing="8" Margin="0,6">
+                    <ProgressBar IsIndeterminate="True" HorizontalAlignment="Stretch"/>
+                    <TextBlock Text="Fetching YouTube formats..."
+                               FontSize="12"
+                               Foreground="{DynamicResource MutedForeground}"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <Border Background="{DynamicResource ErrorBackground}"
+                        BorderBrush="{DynamicResource DangerForeground}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12,10"
+                        IsVisible="{Binding LoadErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding LoadErrorMessage}"
+                               Foreground="{DynamicResource ErrorBrush}"
+                               FontSize="12"
+                               TextWrapping="Wrap"/>
+                </Border>
+
+                <StackPanel Spacing="12" IsVisible="{Binding HasLoadedStreams}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Target Video Quality"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource MutedForeground}"/>
+                        <ComboBox ItemsSource="{Binding VideoStreams}"
+                                  SelectedItem="{Binding SelectedVideoStream}"
+                                  HorizontalAlignment="Stretch"
+                                  IsEnabled="{Binding !IsProcessing}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="yt:VideoStreamOption">
+                                    <TextBlock Text="{Binding DisplayLabel}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="{Binding YouTubeEstimateSummary}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SubtleForeground}"
+                                   IsVisible="{Binding YouTubeEstimateSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <Button Classes="advancedToggle"
+                                Command="{Binding ToggleAdvancedCommand}"
+                                HorizontalAlignment="Left">
+                            <TextBlock Text="Advanced audio &amp; codec options" FontSize="12"/>
+                        </Button>
+
+                        <Border Background="{DynamicResource CardBackground}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="12"
+                                IsVisible="{Binding IsAdvancedExpanded}">
+                            <StackPanel Spacing="10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Audio Stream"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource MutedForeground}"/>
+                                    <ComboBox ItemsSource="{Binding AudioStreams}"
+                                              SelectedItem="{Binding SelectedAudioStream}"
+                                              HorizontalAlignment="Stretch"
+                                              IsEnabled="{Binding !IsProcessing}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="yt:AudioStreamOption">
+                                                <TextBlock Text="{Binding DisplayLabel}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <CheckBox Content="Show alternative video codecs (AV1)"
+                                          IsChecked="{Binding ShowAv1Options}"
+                                          IsVisible="{Binding HasAlternativeAv1Options}"
+                                          IsEnabled="{Binding !IsProcessing}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Local FFmpeg Transcode Mode -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsLocalMode}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Target Max Resolution"
+                               FontSize="12"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource MutedForeground}"/>
+                    <ComboBox ItemsSource="{Binding ResolutionTargets}"
+                              SelectedItem="{Binding SelectedResolutionTarget}"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding !IsProcessing}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vq:ResolutionTargetOption">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Compression Preset (H.264)"
+                               FontSize="12"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource MutedForeground}"/>
+                    <ComboBox ItemsSource="{Binding PresetOptions}"
+                              SelectedItem="{Binding SelectedPreset}"
+                              HorizontalAlignment="Stretch"
+                              IsEnabled="{Binding !IsProcessing}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vq:TranscodePresetOption">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <Border Background="{DynamicResource CardBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12,10">
+                    <TextBlock Text="Audio is copied untouched with zero quality loss. If the transcoded file is not smaller than the original, your original file is kept unchanged. All loop sections and links stay intact."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource MutedForeground}"
+                               TextWrapping="Wrap"/>
+                </Border>
+            </StackPanel>
+
+            <!-- Progress -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsProcessing}">
+                <TextBlock Text="{Binding StatusText}"
+                           FontSize="12"
+                           Foreground="{DynamicResource MutedForeground}"/>
+                <ProgressBar Value="{Binding ProgressPercent}"
+                             Maximum="100"
+                             HorizontalAlignment="Stretch"/>
+            </StackPanel>
+
+            <!-- Footer -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="10"
+                        HorizontalAlignment="Right"
+                        Margin="0,4,0,0">
+                <Button Content="Cancel"
+                        Command="{Binding CancelCommand}"
+                        HorizontalContentAlignment="Center"
+                        MinWidth="84"/>
+                <Button Content="{Binding ConfirmButtonText}"
+                        Command="{Binding ConfirmCommand}"
+                        HorizontalContentAlignment="Center"
+                        MinWidth="104"
+                        Classes="accent"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

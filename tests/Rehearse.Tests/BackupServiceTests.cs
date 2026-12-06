@@ -88,6 +88,27 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Null(await _backupService.RestoreLatestBackupAsync());
     }
 
+    [Fact]
+    public void PruneBackupsKeepsNewestFilesAndDeletesOlderOnes()
+    {
+        Directory.CreateDirectory(_backupDirectory);
+        var baseTime = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        for (int i = 0; i < 5; i++)
+        {
+            var path = Path.Combine(_backupDirectory, $"songs_backup_2026010{i + 1}_000000.json");
+            File.WriteAllText(path, "{}");
+            File.SetLastWriteTimeUtc(path, baseTime.AddDays(i));
+        }
+
+        var deleted = _backupService.PruneBackups(keepCount: 2);
+        var remaining = _backupService.GetBackupsNewestFirst();
+
+        Assert.Equal(3, deleted);
+        Assert.Equal(2, remaining.Count);
+        Assert.Equal("songs_backup_20260105_000000.json", remaining[0].Name);
+        Assert.Equal("songs_backup_20260104_000000.json", remaining[1].Name);
+    }
+
     private static Song CreateSong()
     {
         var video = new YouTubeVideoMedia { YouTubeUrl = "https://youtu.be/Man4Xw8Xypo" };

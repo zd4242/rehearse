@@ -41,6 +41,7 @@ public partial class App : Application
         var services = new ServiceCollection();
 
         // Register services
+        services.AddSingleton(AppDataPaths.Default);
         services.AddSingleton<ISettingsService, JsonSettingsService>();
         services.AddSingleton<ISongStateService, JsonSongStateService>();
         services.AddSingleton<ISongDataService, JsonSongDataService>();
@@ -57,7 +58,10 @@ public partial class App : Application
         services.AddSingleton<IVideoStoryboardService, VideoStoryboardService>();
         services.AddSingleton<IVideoWaveformService, LocalVideoWaveformProvider>();
         services.AddSingleton<IVideoThumbnailService, LocalVideoThumbnailProvider>();
+        services.AddSingleton<IVideoProbeService, VideoProbeService>();
         services.AddSingleton<IVideoStorageService, FileVideoStorageService>();
+        services.AddSingleton<IStorageAnalysisService, StorageAnalysisService>();
+        services.AddSingleton<IVideoOptimizationService, VideoOptimizationService>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
         services.AddSingleton<IMediaLinkService, MediaLinkService>();
 

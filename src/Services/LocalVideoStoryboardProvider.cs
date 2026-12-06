@@ -38,14 +38,14 @@ public sealed class LocalVideoStoryboardProvider
         int FrameCount);
 
     public LocalVideoStoryboardProvider(ILoggingService loggingService)
+        : this(loggingService, AppDataPaths.Default.StoryboardsCacheDirectory)
+    {
+    }
+
+    public LocalVideoStoryboardProvider(ILoggingService loggingService, string cacheDirectory)
     {
         _loggingService = loggingService;
-        var appDataPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "Rehearse",
-            "Cache",
-            "Storyboards");
-        _cacheDirectory = appDataPath;
+        _cacheDirectory = cacheDirectory;
         Directory.CreateDirectory(_cacheDirectory);
     }
 
@@ -92,6 +92,15 @@ public sealed class LocalVideoStoryboardProvider
     {
         TryDeleteFile(GetSheetPath(videoId));
         TryDeleteFile(GetMetadataPath(videoId));
+    }
+
+    public void ClearAllCache()
+    {
+        if (!Directory.Exists(_cacheDirectory))
+            return;
+
+        foreach (var file in Directory.EnumerateFiles(_cacheDirectory))
+            TryDeleteFile(file);
     }
 
     private string GetSheetPath(Guid videoId) => Path.Combine(_cacheDirectory, $"{videoId}.jpg");

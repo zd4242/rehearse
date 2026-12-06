@@ -32,15 +32,18 @@ public class MainWindowViewModel : ViewModelBase
 
     private readonly ISettingsService _settingsService;
     private readonly ISongStateService _songStateService;
+    private readonly ISongDataService _songDataService;
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
     private readonly Func<SettingsViewModel> _settingsViewModelFactory;
     private readonly ILoggingService _loggingService;
 
     private SongDetailViewModel? _songDetailViewModel;
+    private Guid? _releasedOpenSongId;
     private readonly SerialDisposable _loadSongWaiter = new();
     private readonly SerialDisposable _songDetailNavigateBack = new();
     private readonly SerialDisposable _settingsNavigateBack = new();
+    private readonly SerialDisposable _settingsOpenSong = new();
 
     public ICommand OpenSettingsCommand { get; }
     public ReactiveCommand<Unit, Unit> ZoomInCommand { get; }
@@ -57,10 +60,12 @@ public class MainWindowViewModel : ViewModelBase
         NotificationOverlayViewModel notificationOverlay,
         ISettingsService settingsService,
         ISongStateService songStateService,
+        ISongDataService songDataService,
         ILoggingService loggingService)
     {
         _settingsService = settingsService;
         _songStateService = songStateService;
+        _songDataService = songDataService;
         _songSelectViewModel = songSelectViewModelFactory();
         _loggingService = loggingService;
         _songDetailViewModelFactory = songDetailViewModelFactory;
@@ -72,6 +77,7 @@ public class MainWindowViewModel : ViewModelBase
         _loadSongWaiter.DisposeWith(Disposables);
         _songDetailNavigateBack.DisposeWith(Disposables);
         _settingsNavigateBack.DisposeWith(Disposables);
+        _settingsOpenSong.DisposeWith(Disposables);
 
         ApplyScale(settingsService.Current.UiScale);
 
@@ -81,7 +87,7 @@ public class MainWindowViewModel : ViewModelBase
             .Subscribe(ApplyScale)
             .DisposeWith(Disposables);
 
-        Observable.Start(LoadSongDetailViewModel, RxApp.TaskpoolScheduler);
+        _ = Observable.Start(LoadSongDetailViewModel, RxApp.TaskpoolScheduler);
 
         LoadSongCommand = ReactiveCommand.CreateFromTask<Song>(LoadSong);
         _songSelectViewModel.SongSelected
@@ -122,15 +128,58 @@ public class MainWindowViewModel : ViewModelBase
     private void OpenSettings()
     {
         SettingsPage?.Dispose();
+        _releasedOpenSongId = null;
+
         var settings = _settingsViewModelFactory();
+        settings.PrepareForSongModificationAsync = ReleaseOpenSongIfMatchesAsync;
 
         _settingsNavigateBack.Disposable = settings.NavigateBack.Subscribe(_ =>
         {
+            CloseSettingsAndRestoreIfNeeded(settings);
+        });
+
+        _settingsOpenSong.Disposable = settings.OpenSongRequested.Subscribe(song =>
+        {
+            _releasedOpenSongId = null;
             SettingsPage = null;
             settings.Dispose();
+            _ = LoadSong(song);
         });
 
         SettingsPage = settings;
+    }
+
+    private void CloseSettingsAndRestoreIfNeeded(SettingsViewModel settings)
+    {
+        SettingsPage = null;
+        settings.Dispose();
+
+        if (_releasedOpenSongId is not { } songId)
+            return;
+
+        _releasedOpenSongId = null;
+        var updatedSong = _songDataService.GetCachedSongs().FirstOrDefault(s => s.Id == songId);
+        if (updatedSong != null)
+            _ = LoadSong(updatedSong);
+    }
+
+    private async Task ReleaseOpenSongIfMatchesAsync(Guid songId)
+    {
+        if (CurrentPage != _songDetailViewModel || _songDetailViewModel?.CurrentSongId != songId)
+            return;
+
+        _releasedOpenSongId = songId;
+        _songDetailViewModel.CaptureCurrentState();
+        await _songStateService.FlushAsync();
+
+        var detailToRelease = _songDetailViewModel;
+        CurrentPage = _songSelectViewModel;
+        SongDetailViewModelLoaded = false;
+
+        await detailToRelease.ReleaseVideoPlayersAsync();
+        detailToRelease.Dispose();
+
+        _ = Observable.Start(LoadSongDetailViewModel, RxApp.TaskpoolScheduler);
     }
 
     private void LoadSongDetailViewModel()

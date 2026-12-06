@@ -109,6 +109,8 @@ public class SongDetailViewModel : ViewModelBase
     private readonly ITagManagementService _tagManagementService;
     private readonly IYouTubeVideoDownloaderService _youTubeVideoDownloaderService;
     private readonly IVideoStorageService _videoStorageService;
+    private readonly IImageStorageService _imageStorageService;
+    private readonly IMediaLinkService _mediaLinkService;
     private readonly ISettingsService _settingsService;
     private readonly ISongStateService _songStateService;
     private readonly Func<TablatureDisplayViewModel> _tablatureDisplayVmFactory;
@@ -127,6 +129,8 @@ public class SongDetailViewModel : ViewModelBase
     private bool ShouldPersistLayoutState =>
         _settingsService.Current is { RememberSongState: true, RememberLayoutState: true };
 
+    public Guid? CurrentSongId => _currentSong?.Id;
+
     public SongDetailViewModel(
         ISongDataService songDataService,
         INotificationService notificationService,
@@ -135,6 +139,8 @@ public class SongDetailViewModel : ViewModelBase
         IYouTubeVideoDownloaderService youTubeVideoDownloaderService,
         IHotkeyService hotkeyService,
         IVideoStorageService videoStorageService,
+        IImageStorageService imageStorageService,
+        IMediaLinkService mediaLinkService,
         ISettingsService settingsService,
         ISongStateService songStateService,
         Func<TablatureDisplayViewModel> tablatureDisplayVmFactory,
@@ -148,6 +154,8 @@ public class SongDetailViewModel : ViewModelBase
         _tagManagementService = tagManagementService;
         _youTubeVideoDownloaderService = youTubeVideoDownloaderService;
         _videoStorageService = videoStorageService;
+        _imageStorageService = imageStorageService;
+        _mediaLinkService = mediaLinkService;
         _settingsService = settingsService;
         _songStateService = songStateService;
         _tablatureDisplayVmFactory = tablatureDisplayVmFactory;
@@ -1115,6 +1123,9 @@ public class SongDetailViewModel : ViewModelBase
         if (_currentSong == null)
             return;
 
+        if (media is VideoMediaBase videoMedia && videoMedia.LinkedMediaId.HasValue)
+            _mediaLinkService.Unlink(videoMedia, _currentSong);
+
         _currentSong.Media.Remove(media);
         _songStateService.RemoveMediaState(_currentSong.Id, media.Id);
         var saved = await SaveCurrentSongAsync();
@@ -1128,22 +1139,51 @@ public class SongDetailViewModel : ViewModelBase
         SongTabViewModels.Remove(tabVm);
         SelectedTab = SongTabViewModels.FirstOrDefault();
 
-        // The file is only removed once the saved song no longer references it, and once VLC has
-        // released it, which finishes in the background after disposal.
-        if (!saved || media is not LocalVideoMedia localVideo)
+        if (!saved)
             return;
 
-        if (tabVm.ViewModel is LocalVideoPlayerViewModel localPlayer)
-            await localPlayer.PlayerReleased;
+        // The file is only removed once the saved song no longer references it, and once VLC has
+        // released it, which finishes in the background after disposal.
+        if (media is LocalVideoMedia localVideo)
+        {
+            if (tabVm.ViewModel is LocalVideoPlayerViewModel localPlayer)
+                await localPlayer.PlayerReleased;
 
-        try
-        {
-            _videoStorageService.DeleteVideo(localVideo.VideoId);
+            try
+            {
+                _videoStorageService.DeleteVideo(localVideo.VideoId);
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError("The tab was removed, but its video file could not be deleted.", ex);
+            }
         }
-        catch (Exception ex)
+        else if (media is TablatureMedia tablature)
         {
-            _notificationService.ShowError("The tab was removed, but its video file could not be deleted.", ex);
+            foreach (var imageId in tablature.ImageIds.Distinct())
+            {
+                try
+                {
+                    _imageStorageService.DeleteImage(imageId);
+                }
+                catch (Exception ex)
+                {
+                    _notificationService.ShowError("The tab was removed, but one of its image files could not be deleted.", ex);
+                }
+            }
         }
+    }
+
+    public Task ReleaseVideoPlayersAsync()
+    {
+        var releaseTasks = SongTabViewModels
+            .Select(t => t.ViewModel)
+            .OfType<LocalVideoPlayerViewModel>()
+            .ToList();
+
+        DisposeSongTabViewModels();
+
+        return Task.WhenAll(releaseTasks.Select(p => p.PlayerReleased));
     }
 
     private void ShowVideoDownloadModal(string videoUrl)
@@ -1152,7 +1192,10 @@ public class SongDetailViewModel : ViewModelBase
         // whatever modal happens to be open by then.
         var cancellation = new CancellationTokenSource();
 
-        var downloadModalVm = new YouTubeDownloadModalViewModel(videoUrl, _youTubeVideoDownloaderService)
+        var downloadModalVm = new YouTubeDownloadModalViewModel(
+            videoUrl,
+            _youTubeVideoDownloaderService,
+            _settingsService.Current.DefaultDownloadQuality)
         {
             CancelCommand = ReactiveCommand.Create(() =>
             {
@@ -1169,13 +1212,13 @@ public class SongDetailViewModel : ViewModelBase
             (video, audio, isDownloading, isLoading) => video != null && audio != null && !isDownloading && !isLoading);
 
         downloadModalVm.ConfirmCommand = ReactiveCommand.CreateFromTask(
-            () => DownloadVideoAsync(downloadModalVm, cancellation.Token),
+            () => DownloadVideoAsync(videoUrl, downloadModalVm, cancellation.Token),
             canConfirm);
 
         _modalService.ShowModal(downloadModalVm);
     }
 
-    private async Task DownloadVideoAsync(YouTubeDownloadModalViewModel downloadModalVm, CancellationToken cancellationToken)
+    private async Task DownloadVideoAsync(string videoUrl, YouTubeDownloadModalViewModel downloadModalVm, CancellationToken cancellationToken)
     {
         if (downloadModalVm.SelectedVideoStream?.Stream is not { } videoStream
             || downloadModalVm.SelectedAudioStream?.Stream is not { } audioStream)
@@ -1209,7 +1252,15 @@ public class SongDetailViewModel : ViewModelBase
         {
             Title = "Video (Local)",
             VideoTitle = downloadModalVm.VideoTitle,
-            VideoId = newVideoId
+            VideoId = newVideoId,
+            SourceYouTubeUrl = videoUrl,
+            VideoQualityLabel = videoStream.VideoQuality.Label,
+            VideoWidth = videoStream.VideoResolution.Width,
+            VideoHeight = videoStream.VideoResolution.Height,
+            FrameRate = videoStream.VideoQuality.Framerate,
+            VideoCodec = videoStream.VideoCodec,
+            AudioCodec = audioStream.AudioCodec,
+            AudioBitrateKbps = (int)Math.Round(audioStream.Bitrate.KiloBitsPerSecond)
         });
     }
 

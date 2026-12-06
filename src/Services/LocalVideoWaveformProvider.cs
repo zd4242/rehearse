@@ -33,13 +33,14 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
         int BucketCount);
 
     public LocalVideoWaveformProvider(ILoggingService loggingService)
+        : this(loggingService, AppDataPaths.Default.WaveformsCacheDirectory)
+    {
+    }
+
+    public LocalVideoWaveformProvider(ILoggingService loggingService, string cacheDirectory)
     {
         _loggingService = loggingService;
-        _cacheDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "Rehearse",
-            "Cache",
-            "Waveforms");
+        _cacheDirectory = cacheDirectory;
         Directory.CreateDirectory(_cacheDirectory);
     }
 
@@ -86,6 +87,15 @@ public sealed class LocalVideoWaveformProvider : IVideoWaveformService
     {
         TryDeleteFile(GetDataPath(videoId));
         TryDeleteFile(GetMetadataPath(videoId));
+    }
+
+    public void ClearAllCache()
+    {
+        if (!Directory.Exists(_cacheDirectory))
+            return;
+
+        foreach (var file in Directory.EnumerateFiles(_cacheDirectory))
+            TryDeleteFile(file);
     }
 
     private string GetDataPath(Guid videoId) => Path.Combine(_cacheDirectory, $"{videoId}.wf");

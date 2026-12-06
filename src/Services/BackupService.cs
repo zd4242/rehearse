@@ -7,8 +7,6 @@ namespace Rehearse.Services;
 
 public class BackupService : IBackupService
 {
-    private const string _appDataFolderName = "Rehearse";
-    private const string _backupFolderName = "Backups";
     private const string _backupFilePrefix = "songs_backup_";
     private const string _backupFileExtension = ".json";
     private const int _backupsToKeep = 10;
@@ -19,6 +17,11 @@ public class BackupService : IBackupService
     private readonly ISettingsService _settingsService;
 
     public BackupService(ILoggingService loggingService, ISettingsService settingsService)
+        : this(loggingService, settingsService, AppDataPaths.Default)
+    {
+    }
+
+    public BackupService(ILoggingService loggingService, ISettingsService settingsService, AppDataPaths paths)
     {
         _loggingService = loggingService;
         _settingsService = settingsService;
@@ -27,13 +30,10 @@ public class BackupService : IBackupService
             WriteIndented = true
         };
 
-        _defaultBackupDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            _appDataFolderName,
-            _backupFolderName);
+        _defaultBackupDirectory = paths.DefaultBackupsDirectory;
     }
 
-    private string BackupDirectory
+    public string BackupDirectory
     {
         get
         {
@@ -98,13 +98,19 @@ public class BackupService : IBackupService
             .ToList();
     }
 
-    private void DeleteOldBackups()
+    public IReadOnlyList<FileInfo> GetBackupsNewestFirst() => GetBackupFilesNewestFirst();
+
+    public int PruneBackups(int keepCount)
     {
-        foreach (var stale in GetBackupFilesNewestFirst().Skip(_backupsToKeep))
+        var keep = Math.Max(0, keepCount);
+        var deleted = 0;
+
+        foreach (var stale in GetBackupFilesNewestFirst().Skip(keep))
         {
             try
             {
                 stale.Delete();
+                deleted++;
                 _loggingService.Information($"Deleted old backup: {stale.Name}");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -112,5 +118,12 @@ public class BackupService : IBackupService
                 _loggingService.Warning($"Failed to delete old backup {stale.Name}: {ex.Message}");
             }
         }
+
+        return deleted;
+    }
+
+    private void DeleteOldBackups()
+    {
+        PruneBackups(_backupsToKeep);
     }
 }

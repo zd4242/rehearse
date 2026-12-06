@@ -12,6 +12,8 @@ using Rehearse.Features.Settings.Backup;
 using Rehearse.Features.Settings.Playback;
 using Rehearse.Features.Settings.PracticeState;
 using Rehearse.Features.Settings.SongList;
+using Rehearse.Features.Settings.Storage;
+using Rehearse.Models;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.Settings;
@@ -23,6 +25,7 @@ public class SettingsViewModel : ViewModelBase
     public AppearanceSettingsViewModel Appearance { get; }
     public PlaybackSettingsViewModel Playback { get; }
     public PracticeStateSettingsViewModel PracticeState { get; }
+    public StorageSettingsViewModel Storage { get; }
     public BackupSettingsViewModel Backup { get; }
     public SongListSettingsViewModel SongList { get; }
 
@@ -43,10 +46,21 @@ public class SettingsViewModel : ViewModelBase
 
     private readonly Subject<Unit> _navigateBack = new();
     public IObservable<Unit> NavigateBack => _navigateBack;
+    public IObservable<Song> OpenSongRequested => Storage.OpenSongRequested;
+
+    public Func<Guid, Task>? PrepareForSongModificationAsync
+    {
+        get => Storage.PrepareForSongModificationAsync;
+        set => Storage.PrepareForSongModificationAsync = value;
+    }
 
     public SettingsViewModel(
         ISettingsService settingsService,
         ISongStateService songStateService,
+        IStorageAnalysisService storageAnalysisService,
+        IVideoOptimizationService videoOptimizationService,
+        IYouTubeVideoDownloaderService youTubeDownloaderService,
+        IBackupService backupService,
         IModalService modalService,
         INotificationService notificationService,
         IHotkeyService hotkeyService)
@@ -56,6 +70,15 @@ public class SettingsViewModel : ViewModelBase
         PracticeState = new PracticeStateSettingsViewModel(
             settingsService, songStateService, modalService, notificationService).DisposeWith(Disposables);
         Backup = new BackupSettingsViewModel(settingsService).DisposeWith(Disposables);
+        Storage = new StorageSettingsViewModel(
+            storageAnalysisService,
+            videoOptimizationService,
+            youTubeDownloaderService,
+            backupService,
+            settingsService,
+            modalService,
+            notificationService,
+            NavigateToBackupCategory).DisposeWith(Disposables);
         SongList = new SongListSettingsViewModel(settingsService).DisposeWith(Disposables);
 
         Categories =
@@ -63,7 +86,8 @@ public class SettingsViewModel : ViewModelBase
             new SettingsCategoryItem("Appearance", Appearance),
             new SettingsCategoryItem("Playback", Playback),
             new SettingsCategoryItem("Practice State", PracticeState),
-            new SettingsCategoryItem("Data & Backup", Backup),
+            new SettingsCategoryItem("Storage", Storage),
+            new SettingsCategoryItem("Backup", Backup),
             new SettingsCategoryItem("Song List", SongList),
         ];
 
@@ -78,6 +102,13 @@ public class SettingsViewModel : ViewModelBase
 
         hotkeyService.RegisterMouse(new MouseGesture(MouseButton.XButton1), NavigateBackCommand, scope: this)
             .DisposeWith(Disposables);
+    }
+
+    private void NavigateToBackupCategory()
+    {
+        var backupItem = Categories.FirstOrDefault(c => c.ViewModel == Backup);
+        if (backupItem != null)
+            SelectedCategory = backupItem;
     }
 }
 

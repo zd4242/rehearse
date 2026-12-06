@@ -1,0 +1,646 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:storage="clr-namespace:Rehearse.Features.Settings.Storage"
+             x:Class="Rehearse.Features.Settings.Storage.StorageSettingsView"
+             x:DataType="storage:StorageSettingsViewModel"
+             mc:Ignorable="d">
+
+    <UserControl.Styles>
+        <Style Selector="Border.storageCard">
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style Selector="Button.subtleAction">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Button.dangerAction">
+            <Setter Property="Background" Value="{DynamicResource DangerBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Button.dangerAction:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource DangerHoverBackground}"/>
+        </Style>
+        <Style Selector="Button.segmentToggle">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CornerRadius" Value="5"/>
+        </Style>
+        <Style Selector="Button.segmentToggle.active">
+            <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Button.rowHeader">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.rowHeader:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="18" Margin="0,0,0,24">
+        <!-- Total Footprint Card -->
+        <Border Classes="storageCard">
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Spacing="2">
+                        <TextBlock Text="Total App Storage"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource MutedForeground}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding TotalFootprintFormatted}"
+                                       FontSize="26"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Text="Scanning..."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubtleForeground}"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding IsScanning}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding FootprintSubtitle}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SubtleForeground}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Top">
+                        <Button Classes="subtleAction"
+                                Content="Refresh"
+                                Command="{Binding RefreshCommand}"/>
+                        <Button Classes="subtleAction"
+                                Content="Open Data Folder"
+                                Command="{Binding OpenDataFolderCommand}"/>
+                        <Button Content="Batch Optimize..."
+                                Command="{Binding OpenBatchOptimizeCommand}"
+                                Classes="accent"
+                                Padding="12,6"
+                                FontSize="12"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Segmented Visual Bar -->
+                <storage:StorageFootprintBar Height="10"
+                                             Segments="{Binding FootprintSegments}"
+                                             TrackBrush="{DynamicResource SurfaceBackground}"/>
+
+                <!-- Legend -->
+                <ItemsControl ItemsSource="{Binding FootprintSegments}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="storage:StorageSegmentViewModel">
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,18,2">
+                                <Border Width="9"
+                                        Height="9"
+                                        CornerRadius="2"
+                                        Background="{Binding Brush}"
+                                        VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Name}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource MutedForeground}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding SizeFormatted}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding PercentFormatted, StringFormat='({0})'}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SubtleForeground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- Orphaned Files Alert -->
+        <Border Background="{DynamicResource CardBackground}"
+                BorderBrush="{DynamicResource WarningBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,12"
+                IsVisible="{Binding HasOrphanedFiles}">
+            <Grid ColumnDefinitions="*,12,Auto">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Orphaned Files Found"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource WarningBrush}"/>
+                    <TextBlock Text="{Binding OrphanedSummaryText}"
+                               FontSize="12"
+                               Foreground="{DynamicResource MutedForeground}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button Grid.Column="2"
+                        Content="Clean Up Orphans"
+                        Command="{Binding CleanOrphanedFilesCommand}"
+                        VerticalAlignment="Center"
+                        Padding="12,6"
+                        FontSize="12"/>
+            </Grid>
+        </Border>
+
+        <!-- Missing Files Alert -->
+        <Border Background="{DynamicResource ErrorBackground}"
+                BorderBrush="{DynamicResource DangerForeground}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,12"
+                IsVisible="{Binding HasMissingFiles}">
+            <Grid ColumnDefinitions="*,12,Auto">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Missing Media Files"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ErrorBrush}"/>
+                    <TextBlock Text="{Binding MissingFilesSummaryText}"
+                               FontSize="12"
+                               Foreground="{DynamicResource MutedForeground}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button Grid.Column="2"
+                        Classes="subtleAction"
+                        Content="Show Affected Songs"
+                        Command="{Binding FilterToMissingFilesCommand}"
+                        VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- Maintenance & Preferences Row -->
+        <Grid ColumnDefinitions="*,12,*,12,*">
+            <!-- Caches Card -->
+            <Border Grid.Column="0" Classes="storageCard">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="Regenerable Caches" FontWeight="SemiBold" FontSize="13"/>
+                        <TextBlock Grid.Column="1" Text="{Binding TotalCacheFormatted}" FontWeight="SemiBold" FontSize="12.5"/>
+                    </Grid>
+                    <StackPanel Spacing="5">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBlock Grid.Column="0" Text="Storyboards" FontSize="12" Foreground="{DynamicResource MutedForeground}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding StoryboardCacheFormatted}" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="2" Content="Clear" Command="{Binding ClearStoryboardsCacheCommand}" Padding="6,2" FontSize="11"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBlock Grid.Column="0" Text="Thumbnails" FontSize="12" Foreground="{DynamicResource MutedForeground}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding ThumbnailCacheFormatted}" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="2" Content="Clear" Command="{Binding ClearThumbnailsCacheCommand}" Padding="6,2" FontSize="11"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBlock Grid.Column="0" Text="Waveforms" FontSize="12" Foreground="{DynamicResource MutedForeground}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding WaveformCacheFormatted}" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="2" Content="Clear" Command="{Binding ClearWaveformsCacheCommand}" Padding="6,2" FontSize="11"/>
+                        </Grid>
+                    </StackPanel>
+                    <Button Classes="subtleAction"
+                            Content="Clear All Caches"
+                            Command="{Binding ClearAllCachesCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Backups Card -->
+            <Border Grid.Column="2" Classes="storageCard">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="Backups" FontWeight="SemiBold" FontSize="13"/>
+                        <TextBlock Grid.Column="1" Text="{Binding BackupsSizeFormatted}" FontWeight="SemiBold" FontSize="12.5"/>
+                    </Grid>
+                    <TextBlock Text="{Binding BackupsCountText}"
+                               FontSize="12"
+                               Foreground="{DynamicResource MutedForeground}"/>
+                    <TextBlock Text="Automatic snapshots of your songs, notes, and loop sections."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource SubtleForeground}"
+                               TextWrapping="Wrap"/>
+                    <StackPanel Spacing="6" Margin="0,4,0,0">
+                        <Button Classes="subtleAction"
+                                Content="Prune Older (Keep 3)"
+                                Command="{Binding PruneBackupsCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"/>
+                        <Button Classes="subtleAction"
+                                Content="Backup Settings →"
+                                Command="{Binding GoToBackupSettingsCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Download Defaults Card -->
+            <Border Grid.Column="4" Classes="storageCard">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Download Defaults" FontWeight="SemiBold" FontSize="13"/>
+                    <TextBlock Text="Pre-selected quality when downloading YouTube videos."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource SubtleForeground}"
+                               TextWrapping="Wrap"/>
+                    <ComboBox ItemsSource="{Binding DefaultQualityOptions}"
+                              SelectedItem="{Binding SelectedDefaultQuality}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="storage:DefaultQualityOption">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Library Breakdown Header & Toolbar -->
+        <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="segmentToggle"
+                            Classes.active="{Binding IsBySongMode}"
+                            Command="{Binding SelectBySongModeCommand}"
+                            Content="By Song"/>
+                    <Button Classes="segmentToggle"
+                            Classes.active="{Binding IsByVideoMode}"
+                            Command="{Binding SelectByVideoModeCommand}"
+                            Content="By Video"/>
+                </StackPanel>
+
+                <TextBox Grid.Column="1"
+                         Text="{Binding SearchText}"
+                         Watermark="Search songs or videos..."
+                         Margin="12,0"
+                         VerticalAlignment="Center"/>
+
+                <ComboBox Grid.Column="2"
+                          ItemsSource="{Binding FilterOptions}"
+                          SelectedItem="{Binding SelectedFilter}"
+                          MinWidth="150"
+                          Margin="0,0,8,0">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="storage:StorageFilterOptionItem">
+                            <TextBlock Text="{Binding Label}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <ComboBox Grid.Column="3"
+                          ItemsSource="{Binding SortOptions}"
+                          SelectedItem="{Binding SelectedSort}"
+                          MinWidth="150">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="storage:StorageSortOptionItem">
+                            <TextBlock Text="{Binding Label}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </Grid>
+
+            <!-- Empty state -->
+            <Border Classes="storageCard" IsVisible="{Binding !HasFilteredResults}">
+                <TextBlock Text="No songs or videos match the current filter."
+                           FontSize="12.5"
+                           Foreground="{DynamicResource SubtleForeground}"
+                           HorizontalAlignment="Center"
+                           Margin="0,12"/>
+            </Border>
+
+            <!-- By Song List -->
+            <ItemsControl ItemsSource="{Binding FilteredSongs}" IsVisible="{Binding IsBySongMode}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="storage:SongStorageRowViewModel">
+                        <Border Classes="storageCard" Padding="14,12" Margin="0,0,0,8">
+                            <StackPanel Spacing="10">
+                                <!-- Song Header Row -->
+                                <Button Classes="rowHeader" Command="{Binding ToggleExpandCommand}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                        <PathIcon Grid.Column="0"
+                                                  Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                                  Width="10" Height="10"
+                                                  Margin="0,0,10,0"
+                                                  VerticalAlignment="Center"
+                                                  IsVisible="{Binding !IsExpanded}"/>
+                                        <PathIcon Grid.Column="0"
+                                                  Data="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"
+                                                  Width="10" Height="10"
+                                                  Margin="0,0,10,0"
+                                                  VerticalAlignment="Center"
+                                                  IsVisible="{Binding IsExpanded}"/>
+
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="13.5"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Artist}"
+                                                           FontSize="12.5"
+                                                           Foreground="{DynamicResource SubtleForeground}"
+                                                           IsVisible="{Binding HasArtist}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <Border Background="{DynamicResource ErrorBackground}"
+                                                        BorderBrush="{DynamicResource DangerForeground}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="4"
+                                                        Padding="6,1"
+                                                        IsVisible="{Binding HasMissingFiles}">
+                                                    <TextBlock Text="{Binding MissingFilesBadge}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource ErrorBrush}"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding SummaryLine}"
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource MutedForeground}"/>
+                                        </StackPanel>
+
+                                        <ProgressBar Grid.Column="2"
+                                                     Value="{Binding RelativeSizePercent}"
+                                                     Maximum="100"
+                                                     Width="70"
+                                                     Height="5"
+                                                     MinWidth="70"
+                                                     Margin="12,0"
+                                                     VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Column="3"
+                                                   Text="{Binding TotalSizeFormatted}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   VerticalAlignment="Center"
+                                                   MinWidth="72"
+                                                   TextAlignment="Right"/>
+                                    </Grid>
+                                </Button>
+
+                                <!-- Expanded Details -->
+                                <StackPanel Spacing="10" Margin="20,4,0,0" IsVisible="{Binding IsExpanded}">
+                                    <Border Height="1" Background="{DynamicResource BorderBrush}"/>
+
+                                    <!-- Song-Level Action Strip -->
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="subtleAction" Content="Open Song" Command="{Binding OpenSongCommand}"/>
+                                        <Button Classes="subtleAction"
+                                                Content="Clear Song Cache"
+                                                Command="{Binding ClearSongCacheCommand}"
+                                                IsVisible="{Binding HasCache}"/>
+                                        <Button Classes="dangerAction" Content="Delete Song" Command="{Binding DeleteSongCommand}"/>
+                                    </StackPanel>
+
+                                    <!-- Local Videos -->
+                                    <ItemsControl ItemsSource="{Binding Videos}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="storage:VideoStorageRowViewModel">
+                                                <Border Background="{DynamicResource SurfaceBackground}"
+                                                        BorderBrush="{DynamicResource BorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="6"
+                                                        Padding="12,10"
+                                                        Margin="0,0,0,6">
+                                                    <StackPanel Spacing="8">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <StackPanel Grid.Column="0" Spacing="3">
+                                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                    <TextBlock Text="{Binding VideoTitle}"
+                                                                               FontSize="12.5"
+                                                                               FontWeight="Medium"
+                                                                               TextTrimming="CharacterEllipsis"/>
+                                                                    <Border Background="{DynamicResource LocalVideoSubtleBrush}"
+                                                                            CornerRadius="4"
+                                                                            Padding="6,1">
+                                                                        <TextBlock Text="{Binding QualityLabel}"
+                                                                                   FontSize="11"
+                                                                                   Foreground="{DynamicResource LocalVideoAccentBrush}"/>
+                                                                    </Border>
+                                                                    <Border Background="{DynamicResource CardBackground}"
+                                                                            CornerRadius="4"
+                                                                            Padding="6,1">
+                                                                        <TextBlock Text="{Binding SourceBadge}"
+                                                                                   FontSize="11"
+                                                                                   Foreground="{DynamicResource MutedForeground}"/>
+                                                                    </Border>
+                                                                </StackPanel>
+                                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                    <TextBlock Text="{Binding TechnicalSpecsText}"
+                                                                               FontSize="11.5"
+                                                                               Foreground="{DynamicResource SubtleForeground}"
+                                                                               IsVisible="{Binding TechnicalSpecsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                                    <TextBlock Text="{Binding LoopSummary}"
+                                                                               FontSize="11.5"
+                                                                               Foreground="{DynamicResource MutedForeground}"
+                                                                               IsVisible="{Binding HasLoops}"/>
+                                                                    <TextBlock Text="{Binding CacheSummary}"
+                                                                               FontSize="11.5"
+                                                                               Foreground="{DynamicResource SubtleForeground}"
+                                                                               IsVisible="{Binding HasCache}"/>
+                                                                </StackPanel>
+                                                            </StackPanel>
+
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding SizeFormatted}"
+                                                                       FontSize="12.5"
+                                                                       FontWeight="SemiBold"
+                                                                       VerticalAlignment="Center"/>
+                                                        </Grid>
+
+                                                        <WrapPanel Orientation="Horizontal">
+                                                            <Button Classes="subtleAction"
+                                                                    Content="Change Quality"
+                                                                    Command="{Binding ChangeQualityCommand}"
+                                                                    IsVisible="{Binding CanChangeQuality}"
+                                                                    Margin="0,0,6,4"/>
+                                                            <Button Classes="subtleAction"
+                                                                    Content="Switch to YouTube (Keep Loops)"
+                                                                    Command="{Binding SwitchToYouTubeCommand}"
+                                                                    IsVisible="{Binding CanSwitchToYouTube}"
+                                                                    Margin="0,0,6,4"/>
+                                                            <Button Classes="subtleAction"
+                                                                    Content="Reveal in Explorer"
+                                                                    Command="{Binding RevealCommand}"
+                                                                    IsVisible="{Binding CanReveal}"
+                                                                    Margin="0,0,6,4"/>
+                                                            <Button Classes="subtleAction"
+                                                                    Content="Clear Cache"
+                                                                    Command="{Binding ClearCacheCommand}"
+                                                                    IsVisible="{Binding HasCache}"
+                                                                    Margin="0,0,6,4"/>
+                                                            <Button Classes="dangerAction"
+                                                                    Content="Delete Video"
+                                                                    Command="{Binding DeleteCommand}"
+                                                                    Margin="0,0,0,4"/>
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Tablatures -->
+                                    <ItemsControl ItemsSource="{Binding Tablatures}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="storage:TablatureStorageRowViewModel">
+                                                <Border Background="{DynamicResource SurfaceBackground}"
+                                                        BorderBrush="{DynamicResource BorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="6"
+                                                        Padding="12,8"
+                                                        Margin="0,0,0,6">
+                                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Medium"/>
+                                                                <Border Background="{DynamicResource TablatureSubtleBrush}"
+                                                                        CornerRadius="4"
+                                                                        Padding="6,1">
+                                                                    <TextBlock Text="Tablature"
+                                                                               FontSize="11"
+                                                                               Foreground="{DynamicResource TablatureAccentBrush}"/>
+                                                                </Border>
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding SummaryText}"
+                                                                       FontSize="11.5"
+                                                                       Foreground="{DynamicResource SubtleForeground}"/>
+                                                        </StackPanel>
+
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding SizeFormatted}"
+                                                                   FontSize="12.5"
+                                                                   FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="12,0"/>
+
+                                                        <Button Grid.Column="2"
+                                                                Classes="dangerAction"
+                                                                Content="Delete Tab"
+                                                                Command="{Binding DeleteCommand}"
+                                                                VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- By Video Flat List -->
+            <ItemsControl ItemsSource="{Binding FilteredVideos}" IsVisible="{Binding IsByVideoMode}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="storage:VideoStorageRowViewModel">
+                        <Border Classes="storageCard" Padding="14,12" Margin="0,0,0,8">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Grid.Column="0" Spacing="3">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="{Binding SongTitle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <Border Background="{DynamicResource LocalVideoSubtleBrush}"
+                                                    CornerRadius="4"
+                                                    Padding="6,1">
+                                                <TextBlock Text="{Binding QualityLabel}"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource LocalVideoAccentBrush}"/>
+                                            </Border>
+                                            <Border Background="{DynamicResource SurfaceBackground}"
+                                                    CornerRadius="4"
+                                                    Padding="6,1">
+                                                <TextBlock Text="{Binding SourceBadge}"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource MutedForeground}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding VideoTitle}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource MutedForeground}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{Binding TechnicalSpecsText}"
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource SubtleForeground}"
+                                                       IsVisible="{Binding TechnicalSpecsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                            <TextBlock Text="{Binding LastPracticedText}"
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource SubtleForeground}"/>
+                                            <TextBlock Text="{Binding LoopSummary}"
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource MutedForeground}"
+                                                       IsVisible="{Binding HasLoops}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SizeFormatted}"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   HorizontalAlignment="Right"/>
+                                        <TextBlock Text="{Binding CacheSummary}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource SubtleForeground}"
+                                                   HorizontalAlignment="Right"
+                                                   IsVisible="{Binding HasCache}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <WrapPanel Orientation="Horizontal">
+                                    <Button Classes="subtleAction"
+                                            Content="Change Quality"
+                                            Command="{Binding ChangeQualityCommand}"
+                                            IsVisible="{Binding CanChangeQuality}"
+                                            Margin="0,0,6,4"/>
+                                    <Button Classes="subtleAction"
+                                            Content="Switch to YouTube (Keep Loops)"
+                                            Command="{Binding SwitchToYouTubeCommand}"
+                                            IsVisible="{Binding CanSwitchToYouTube}"
+                                            Margin="0,0,6,4"/>
+                                    <Button Classes="subtleAction"
+                                            Content="Open Song"
+                                            Command="{Binding OpenSongCommand}"
+                                            Margin="0,0,6,4"/>
+                                    <Button Classes="subtleAction"
+                                            Content="Reveal in Explorer"
+                                            Command="{Binding RevealCommand}"
+                                            IsVisible="{Binding CanReveal}"
+                                            Margin="0,0,6,4"/>
+                                    <Button Classes="dangerAction"
+                                            Content="Delete Video"
+                                            Command="{Binding DeleteCommand}"
+                                            Margin="0,0,0,4"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

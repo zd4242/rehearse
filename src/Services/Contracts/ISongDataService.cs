@@ -11,6 +11,7 @@ public interface ISongDataService
 {
     IObservable<IReadOnlyList<Song>> SongsUpdated { get; }
 
+    IReadOnlyList<Song> GetCachedSongs();
     Task<SongLoadResult> LoadSongsAsync();
     Task SaveSongAsync(Song song);
     Task DeleteSongAsync(Song song);

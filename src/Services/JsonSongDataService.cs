@@ -3,6 +3,7 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text.Json;
 using Rehearse.Models;
+using Rehearse.Models.Media;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Services;
@@ -14,7 +15,6 @@ namespace Rehearse.Services;
 /// </summary>
 public class JsonSongDataService : ISongDataService
 {
-    private const string _appDataFolderName = "Rehearse";
     private const string _saveFileName = "songs.json";
 
     private readonly BehaviorSubject<IReadOnlyList<Song>> _songsUpdatedSubject = new([]);
@@ -25,32 +25,37 @@ public class JsonSongDataService : ISongDataService
     private readonly IBackupService _backupService;
     private readonly IMediaLinkService _mediaLinkService;
     private readonly ISongStateService _songStateService;
+    private readonly IVideoStorageService _videoStorageService;
+    private readonly IImageStorageService _imageStorageService;
     private List<Song> _cachedSongs = [];
     private readonly object _songCacheLock = new();
     private readonly System.Threading.SemaphoreSlim _fileWriteLock = new(1, 1);
 
     public IObservable<IReadOnlyList<Song>> SongsUpdated => _songsUpdatedSubject.AsObservable();
 
+    public IReadOnlyList<Song> GetCachedSongs() => SnapshotSongs();
+
     public JsonSongDataService(
         INotificationService notificationService,
         ILoggingService loggingService,
         IBackupService backupService,
         IMediaLinkService mediaLinkService,
-        ISongStateService songStateService)
+        ISongStateService songStateService,
+        IVideoStorageService videoStorageService,
+        IImageStorageService imageStorageService,
+        AppDataPaths? paths = null)
     {
-        var appDataPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            _appDataFolderName
-        );
+        var effectivePaths = paths ?? AppDataPaths.Default;
+        Directory.CreateDirectory(effectivePaths.RootDirectory);
 
-        Directory.CreateDirectory(appDataPath);
-
-        _filePath = Path.Combine(appDataPath, _saveFileName);
+        _filePath = effectivePaths.SongsFilePath;
         _notificationService = notificationService;
         _loggingService = loggingService;
         _backupService = backupService;
         _mediaLinkService = mediaLinkService;
         _songStateService = songStateService;
+        _videoStorageService = videoStorageService;
+        _imageStorageService = imageStorageService;
     }
 
     public async Task<SongLoadResult> LoadSongsAsync()
@@ -152,14 +157,61 @@ public class JsonSongDataService : ISongDataService
 
     public async Task DeleteSongAsync(Song song)
     {
+        List<Song> remaining;
         lock (_songCacheLock)
         {
             _cachedSongs.RemoveAll(s => s.Id == song.Id);
+            remaining = [.. _cachedSongs];
         }
 
         _songStateService.RemoveSongState(song.Id);
         NotifySongsUpdated();
         await WriteAndBackUpAsync();
+
+        CleanupDeletedSongMediaFiles(song, remaining);
+    }
+
+    private void CleanupDeletedSongMediaFiles(Song deletedSong, IReadOnlyList<Song> remainingSongs)
+    {
+        var stillReferencedVideoIds = remainingSongs
+            .SelectMany(s => s.Media.OfType<LocalVideoMedia>())
+            .Select(v => v.VideoId)
+            .ToHashSet();
+
+        var stillReferencedImageIds = remainingSongs
+            .SelectMany(s => s.Media.OfType<TablatureMedia>())
+            .SelectMany(t => t.ImageIds)
+            .ToHashSet();
+
+        foreach (var localVideo in deletedSong.Media.OfType<LocalVideoMedia>())
+        {
+            if (localVideo.VideoId == Guid.Empty || stillReferencedVideoIds.Contains(localVideo.VideoId))
+                continue;
+
+            try
+            {
+                _videoStorageService.DeleteVideo(localVideo.VideoId);
+            }
+            catch (Exception ex)
+            {
+                _loggingService.Warning($"Failed to delete video file {localVideo.VideoId} for deleted song '{deletedSong.Title}': {ex.Message}");
+            }
+        }
+
+        foreach (var imageId in deletedSong.Media.OfType<TablatureMedia>().SelectMany(t => t.ImageIds).Distinct())
+        {
+            if (imageId == Guid.Empty || stillReferencedImageIds.Contains(imageId))
+                continue;
+
+            try
+            {
+                _imageStorageService.DeleteImage(imageId);
+            }
+            catch (Exception ex)
+            {
+                _loggingService.Warning($"Failed to delete image file {imageId} for deleted song '{deletedSong.Title}': {ex.Message}");
+            }
+        }
     }
 
     private async Task WriteAndBackUpAsync()

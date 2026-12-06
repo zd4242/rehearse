@@ -6,6 +6,7 @@ using System.Windows.Input;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
+using Rehearse.Enums;
 using Rehearse.Services.Contracts;
 using YoutubeExplode.Videos.Streams;
 
@@ -15,6 +16,7 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
 {
     private readonly IYouTubeVideoDownloaderService _downloaderService;
     private readonly string _videoUrl;
+    private readonly DefaultDownloadQuality _defaultQuality;
     private IReadOnlyList<IVideoStreamInfo> _allVideoStreams = [];
 
     [Reactive] public ObservableCollection<VideoStreamOption> VideoStreams { get; set; } = [];
@@ -42,10 +44,14 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
     public ICommand? CancelCommand { get; set; }
     public ICommand ToggleAdvancedCommand { get; }
 
-    public YouTubeDownloadModalViewModel(string videoUrl, IYouTubeVideoDownloaderService downloaderService)
+    public YouTubeDownloadModalViewModel(
+        string videoUrl,
+        IYouTubeVideoDownloaderService downloaderService,
+        DefaultDownloadQuality defaultQuality = DefaultDownloadQuality.Highest)
     {
         _videoUrl = videoUrl;
         _downloaderService = downloaderService;
+        _defaultQuality = defaultQuality;
 
         ToggleAdvancedCommand = ReactiveCommand.Create(() =>
         {
@@ -127,7 +133,7 @@ public class YouTubeDownloadModalViewModel : ViewModelBase
         }
         else
         {
-            SelectedVideoStream = options.FirstOrDefault();
+            SelectedVideoStream = VideoStreamOption.SelectDefaultOption(options, _defaultQuality);
         }
     }
 

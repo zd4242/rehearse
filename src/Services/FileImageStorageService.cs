@@ -8,23 +8,14 @@ public class FileImageStorageService : IImageStorageService
 {
     private readonly string _imageStorageDirectoryPath;
     private readonly ILoggingService _loggingService;
-    private const string _appDataFolderName = "Rehearse";
-    private const string _imageFolderName = "Images";
 
     // Every stored image arrives as PNG: the clipboard paste path requests PNG bytes.
     private const string _imageFileExtension = "png";
 
-    public FileImageStorageService(ILoggingService loggingService)
+    public FileImageStorageService(ILoggingService loggingService, AppDataPaths? paths = null)
     {
         _loggingService = loggingService;
-
-        // Create a subdirectory for images within the app's data directory
-        var appDataPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            _appDataFolderName
-        );
-
-        _imageStorageDirectoryPath = Path.Combine(appDataPath, _imageFolderName);
+        _imageStorageDirectoryPath = (paths ?? AppDataPaths.Default).ImagesDirectory;
         Directory.CreateDirectory(_imageStorageDirectoryPath);
     }
 
