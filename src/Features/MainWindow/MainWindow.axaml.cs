@@ -98,7 +98,7 @@ public partial class MainWindow : Window
         PositionChanged += OnPositionChanged;
         ScalingChanged += OnScalingChanged;
 
-        _modalBoundsSync = new CompositeDisposable(
+        var syncDisposables = new CompositeDisposable(
             Disposable.Create(() =>
             {
                 MainContentPanel.LayoutUpdated -= OnLayoutUpdated;
@@ -106,6 +106,15 @@ public partial class MainWindow : Window
                 ScalingChanged -= OnScalingChanged;
             }),
             this.GetObservable(WindowStateProperty).Subscribe(_ => SyncModalBounds()));
+
+        if (DataContext is MainWindowViewModel mainVm)
+        {
+            syncDisposables.Add(
+                mainVm.WhenAnyValue(x => x.UiScale)
+                    .Subscribe(scale => modalVm.UiScale = scale));
+        }
+
+        _modalBoundsSync = syncDisposables;
 
         _modalWindow.Show(this);
 

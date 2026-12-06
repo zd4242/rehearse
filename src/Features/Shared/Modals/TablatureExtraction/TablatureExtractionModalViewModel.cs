@@ -97,6 +97,8 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
     [Reactive] public int PreviewPageIndex { get; set; }
     [Reactive] public int PreviewPageCount { get; private set; }
     [Reactive] public Bitmap? CurrentPreviewPageBitmap { get; private set; }
+    [Reactive] public double PreviewZoom { get; set; } = 1.0;
+    [ObservableAsProperty] public string PreviewZoomText { get; } = "100%";
     [ObservableAsProperty] public string PreviewPageCounterText { get; } = string.Empty;
     [ObservableAsProperty] public bool CanGoToPreviousPreviewPage { get; }
     [ObservableAsProperty] public bool CanGoToNextPreviewPage { get; }
@@ -111,6 +113,9 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
     public ICommand BackToSetupCommand { get; }
     public ICommand PreviousPreviewPageCommand { get; }
     public ICommand NextPreviewPageCommand { get; }
+    public ICommand PreviewZoomInCommand { get; }
+    public ICommand PreviewZoomOutCommand { get; }
+    public ICommand PreviewResetZoomCommand { get; }
     public ICommand MoveLineUpCommand { get; }
     public ICommand MoveLineDownCommand { get; }
     public ICommand SavePagesCommand { get; }
@@ -176,6 +181,11 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.CanGoToNextPreviewPage)
             .DisposeWith(Disposables);
 
+        this.WhenAnyValue(x => x.PreviewZoom)
+            .Select(z => $"{Math.Round(z * 100):0}%")
+            .ToPropertyEx(this, x => x.PreviewZoomText)
+            .DisposeWith(Disposables);
+
         PopulateVideoAndDestinationOptions(initialVideo, initialDestination);
 
         CancelCommand = ReactiveCommand.Create(CancelAndClose);
@@ -207,6 +217,18 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
         NextPreviewPageCommand = ReactiveCommand.Create(
             () => SetPreviewPageIndex(PreviewPageIndex + 1),
             this.WhenAnyValue(x => x.CanGoToNextPreviewPage));
+
+        PreviewZoomInCommand = ReactiveCommand.Create(
+            () => { PreviewZoom = Math.Min(3.0, Math.Round(PreviewZoom + 0.25, 2)); },
+            this.WhenAnyValue(x => x.PreviewZoom, z => z < 3.0));
+
+        PreviewZoomOutCommand = ReactiveCommand.Create(
+            () => { PreviewZoom = Math.Max(0.75, Math.Round(PreviewZoom - 0.25, 2)); },
+            this.WhenAnyValue(x => x.PreviewZoom, z => z > 0.75));
+
+        PreviewResetZoomCommand = ReactiveCommand.Create(
+            () => { PreviewZoom = 1.0; },
+            this.WhenAnyValue(x => x.PreviewZoom, z => Math.Abs(z - 1.0) > 0.01));
 
         MoveLineUpCommand = ReactiveCommand.Create<ExtractedLineItemViewModel>(MoveLineUp);
         MoveLineDownCommand = ReactiveCommand.Create<ExtractedLineItemViewModel>(MoveLineDown);

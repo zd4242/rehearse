@@ -59,26 +59,33 @@
                 Background="Black" />
 
         <!-- Dialog Content -->
-        <Border Name="ModalBorder"
-                Classes="modal"
-                Classes.visible="{Binding IsVisible}"
-                Background="{DynamicResource ModalBackground}"
-                CornerRadius="4"
-                BoxShadow="0 4 8 0 #40000000"
-                VerticalAlignment="Center"
-                HorizontalAlignment="Center"
-                MinWidth="400"
-                MaxWidth="800"
-                MaxHeight="600">
-            <Border.RenderTransform>
-                <ScaleTransform/>
-            </Border.RenderTransform>
-            
-            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                          input:MiddleMouseAutoScroll.IsEnabled="True">
-                <ContentControl Content="{Binding Content}"/>
-            </ScrollViewer>
-        </Border>
+        <LayoutTransformControl HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Margin="24">
+            <LayoutTransformControl.LayoutTransform>
+                <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}"/>
+            </LayoutTransformControl.LayoutTransform>
+
+            <Border Name="ModalBorder"
+                    Classes="modal"
+                    Classes.visible="{Binding IsVisible}"
+                    Background="{DynamicResource ModalBackground}"
+                    CornerRadius="4"
+                    BoxShadow="0 4 8 0 #40000000"
+                    MinWidth="400"
+                    MaxWidth="1240"
+                    MaxHeight="840">
+                <Border.RenderTransform>
+                    <ScaleTransform/>
+                </Border.RenderTransform>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Auto"
+                              input:MiddleMouseAutoScroll.IsEnabled="True">
+                    <ContentControl Content="{Binding Content}"/>
+                </ScrollViewer>
+            </Border>
+        </LayoutTransformControl>
 
         <LayoutTransformControl HorizontalAlignment="Right"
                                 VerticalAlignment="Bottom"

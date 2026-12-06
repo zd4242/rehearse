@@ -3,11 +3,11 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:te="clr-namespace:Rehearse.Features.Shared.Modals.TablatureExtraction"
-             mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="560"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="720"
              x:Class="Rehearse.Features.Shared.Modals.TablatureExtraction.TablatureExtractionModalView"
              x:DataType="te:TablatureExtractionModalViewModel">
 
-    <Border Padding="20" Width="760">
+    <Border Padding="22" Width="1060">
         <StackPanel Spacing="12">
             <!-- Header -->
             <Grid ColumnDefinitions="*,Auto">
@@ -46,14 +46,14 @@
             </Border>
 
             <!-- STEP 1: SETUP (REGION & RANGE) -->
-            <Grid ColumnDefinitions="*,14,240" IsVisible="{Binding IsSetupStep}">
+            <Grid ColumnDefinitions="*,16,260" IsVisible="{Binding IsSetupStep}">
                 <!-- Left: Video Frame Preview + Crop Overlay -->
                 <StackPanel Grid.Column="0" Spacing="8">
                     <Border Background="{DynamicResource DeepBackground}"
                             BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="1"
                             CornerRadius="6"
-                            Height="290"
+                            Height="420"
                             ClipToBounds="True">
                         <Panel>
                             <te:TablatureCropOverlayControl PreviewBitmap="{Binding PreviewFrameBitmap}"
@@ -202,7 +202,7 @@
             </StackPanel>
 
             <!-- STEP 3: REVIEW & STITCH -->
-            <Grid ColumnDefinitions="330,12,*" Height="360" IsVisible="{Binding IsReviewStep}">
+            <Grid ColumnDefinitions="380,14,*" Height="540" IsVisible="{Binding IsReviewStep}">
                 <!-- Left: Extracted Lines List -->
                 <Border Grid.Column="0"
                         Background="{DynamicResource CardBackground}"
@@ -265,7 +265,7 @@
                                                             CommandParameter="{Binding}"/>
                                                 </Grid>
 
-                                                <Border Background="Black" CornerRadius="3" ClipToBounds="True" MaxHeight="52">
+                                                <Border Background="Black" CornerRadius="3" ClipToBounds="True" MaxHeight="72">
                                                     <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
                                                 </Border>
 
@@ -336,7 +336,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Stitched Page Preview -->
+                    <!-- Stitched Page Preview (zoomable & scrollable) -->
                     <Border Grid.Row="1"
                             Background="{DynamicResource DeepBackground}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -344,30 +344,58 @@
                             CornerRadius="6"
                             Padding="6"
                             ClipToBounds="True">
-                        <Image Source="{Binding CurrentPreviewPageBitmap}"
-                               Stretch="Uniform"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"/>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Auto">
+                            <LayoutTransformControl HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center">
+                                <LayoutTransformControl.LayoutTransform>
+                                    <ScaleTransform ScaleX="{Binding PreviewZoom}" ScaleY="{Binding PreviewZoom}"/>
+                                </LayoutTransformControl.LayoutTransform>
+                                <Image Source="{Binding CurrentPreviewPageBitmap}"
+                                       Stretch="Uniform"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                            </LayoutTransformControl>
+                        </ScrollViewer>
                     </Border>
 
-                    <!-- Page Navigator -->
-                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
-                        <Button Grid.Column="0"
-                                Content="Previous"
-                                FontSize="11.5"
-                                Padding="10,4"
-                                Command="{Binding PreviousPreviewPageCommand}"/>
+                    <!-- Page Navigator & Preview Zoom -->
+                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                            <Button Content="Previous"
+                                    FontSize="11.5"
+                                    Padding="10,4"
+                                    Command="{Binding PreviousPreviewPageCommand}"/>
+                            <Button Content="Next"
+                                    FontSize="11.5"
+                                    Padding="10,4"
+                                    Command="{Binding NextPreviewPageCommand}"/>
+                        </StackPanel>
                         <TextBlock Grid.Column="1"
                                    Text="{Binding PreviewPageCounterText}"
                                    FontSize="12"
                                    Foreground="{DynamicResource MutedForeground}"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"/>
-                        <Button Grid.Column="2"
-                                Content="Next"
-                                FontSize="11.5"
-                                Padding="10,4"
-                                Command="{Binding NextPreviewPageCommand}"/>
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <Button Content="-"
+                                    FontSize="12"
+                                    Padding="8,3"
+                                    ToolTip.Tip="Zoom out preview"
+                                    Command="{Binding PreviewZoomOutCommand}"/>
+                            <Button Content="{Binding PreviewZoomText}"
+                                    FontSize="11.5"
+                                    Padding="8,3"
+                                    MinWidth="50"
+                                    HorizontalContentAlignment="Center"
+                                    ToolTip.Tip="Reset preview zoom to 100%"
+                                    Command="{Binding PreviewResetZoomCommand}"/>
+                            <Button Content="+"
+                                    FontSize="12"
+                                    Padding="8,3"
+                                    ToolTip.Tip="Zoom in preview"
+                                    Command="{Binding PreviewZoomInCommand}"/>
+                        </StackPanel>
                     </Grid>
                 </Grid>
             </Grid>
