@@ -38,7 +38,7 @@ public class FfmpegFrameStreamReaderTests
         Assert.Equal("30", ValueAfter(args, "-ss"));
         Assert.Equal("60.5", ValueAfter(args, "-t"));
         Assert.Equal("video.mp4", ValueAfter(args, "-i"));
-        Assert.Equal("fps=2,crop=1600:200:100:800", ValueAfter(args, "-vf"));
+        Assert.Equal("fps=2,format=bgr24,crop=1600:200:100:800:exact=1", ValueAfter(args, "-vf"));
         Assert.Equal("rawvideo", ValueAfter(args, "-f"));
         Assert.Equal("bgr24", ValueAfter(args, "-pix_fmt"));
         Assert.Equal("pipe:1", args[^1]);

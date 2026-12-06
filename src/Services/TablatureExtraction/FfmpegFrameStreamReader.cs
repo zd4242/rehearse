@@ -102,13 +102,16 @@ public sealed class FfmpegFrameStreamReader : IVideoFrameStreamReader
         args.Add("-i");
         args.Add(videoPath);
 
-        // Sampling first discards unneeded frames before the costlier crop and scale run.
+        // Sampling first discards unneeded frames before the costlier format, crop, and scale run.
         var filters = new List<string> { $"fps={FormatNumber(request.FramesPerSecond)}" };
 
         if (request.Crop is { } crop)
         {
+            // Convert to bgr24 before cropping with exact=1 so yuv420p chroma subsampling never
+            // silently rounds odd crop dimensions down and desynchronizes the raw frame stream.
             var clamped = crop.Clamp(request.SourceWidth, request.SourceHeight);
-            filters.Add($"crop={clamped.Width}:{clamped.Height}:{clamped.X}:{clamped.Y}");
+            filters.Add("format=bgr24");
+            filters.Add($"crop={clamped.Width}:{clamped.Height}:{clamped.X}:{clamped.Y}:exact=1");
         }
 
         var (outWidth, outHeight) = request.OutputSize;
