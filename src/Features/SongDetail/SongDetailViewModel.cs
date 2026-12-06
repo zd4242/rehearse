@@ -1137,7 +1137,7 @@ public class SongDetailViewModel : ViewModelBase
 
     private async Task DownloadVideoAsync(YouTubeDownloadModalViewModel downloadModalVm, CancellationToken cancellationToken)
     {
-        if (downloadModalVm.SelectedVideoStream is not { } videoStream
+        if (downloadModalVm.SelectedVideoStream?.Stream is not { } videoStream
             || downloadModalVm.SelectedAudioStream is not { } audioStream)
             return;
 

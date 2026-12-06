@@ -26,34 +26,40 @@
                        TextWrapping="Wrap"/>
             
             <!-- Video and Audio Quality Selection (Visible only when loaded and no error) -->
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto, Auto" RowSpacing="10" ColumnSpacing="10"
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto, Auto, Auto" RowSpacing="10" ColumnSpacing="10"
                   IsVisible="{Binding !IsLoadingData}">
                 
-                <!-- ... Existing Video Quality Block ... -->
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Video Quality:" VerticalAlignment="Center"/>
                 <ComboBox Grid.Row="0" Grid.Column="1"
+                          HorizontalAlignment="Stretch"
                           ItemsSource="{Binding VideoStreams}"
                           SelectedItem="{Binding SelectedVideoStream}"
                           IsEnabled="{Binding !IsDownloading}">
-                    <!-- ... Existing ItemTemplate ... -->
-                     <ComboBox.ItemTemplate>
+                    <ComboBox.ItemTemplate>
                         <DataTemplate>
-                            <TextBlock>
-                                <Run Text="{Binding VideoQuality.Label}"/>
-                                <Run Text=" - "/><Run Text="{Binding Container.Name}"/>
-                                <Run Text=" ("/><Run Text="{Binding Size.MegaBytes, StringFormat={}{0:F1} MB}"/><Run Text=")"/>
-                            </TextBlock>
+                            <TextBlock Text="{Binding DisplayLabel}"/>
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
 
-                <!-- ... Existing Audio Quality Block ... -->
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="Audio Quality:" VerticalAlignment="Center"/>
-                <ComboBox Grid.Row="1" Grid.Column="1"
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2"
+                            IsVisible="{Binding HasAlternativeAv1Options}">
+                    <CheckBox Content="Show smaller file options (AV1)"
+                              IsChecked="{Binding ShowSmallerAv1Options}"
+                              IsEnabled="{Binding !IsDownloading}"/>
+                    <TextBlock Text="AV1 files are smaller, while standard H.264 seeks and loops more smoothly."
+                               FontSize="11"
+                               Foreground="{DynamicResource SubtleForeground}"
+                               TextWrapping="Wrap"
+                               Margin="28,0,0,0"/>
+                </StackPanel>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Audio Quality:" VerticalAlignment="Center"/>
+                <ComboBox Grid.Row="2" Grid.Column="1"
+                          HorizontalAlignment="Stretch"
                           ItemsSource="{Binding AudioStreams}"
                           SelectedItem="{Binding SelectedAudioStream}"
                           IsEnabled="{Binding !IsDownloading}">
-                     <!-- ... Existing ItemTemplate ... -->
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
                             <TextBlock>
