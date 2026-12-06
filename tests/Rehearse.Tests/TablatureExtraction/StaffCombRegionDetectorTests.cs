@@ -102,4 +102,23 @@ public class StaffCombRegionDetectorTests
 
         Assert.True(confidence >= 0.50, $"Expected tight-crop presence confidence >= 0.50, got {confidence:F2}");
     }
+
+    [Fact]
+    public void EvaluateTabPresenceConfidence_FaintGrayStaffLines_StillDetectsPresence()
+    {
+        // Reproduces MuseScore/Guitar Pro style light-gray horizontal staff lines (~218 on 250 white).
+        var fullFrame = SyntheticTabFrameBuilder.RenderTutorialFrame(
+            800, 540, darkMode: false, SyntheticTabFrameBuilder.PatternA,
+            includeFretboardDistractor: false, includeStandardNotation: false,
+            tabTopY: 420, lineSpacing: 14,
+            staffLineColorOverride: new SkiaSharp.SKColor(218, 218, 218));
+
+        var crop = new ImageRect(50, 404, 700, 102);
+        var cropped = fullFrame.Crop(crop);
+        var gray = ImageProcessingPrimitives.ToGrayscale(cropped);
+
+        var confidence = _detector.EvaluateTabPresenceConfidence(gray, cropped.Width, cropped.Height);
+
+        Assert.True(confidence >= 0.45, $"Expected faint-gray staff presence >= 0.45, got {confidence:F2}");
+    }
 }

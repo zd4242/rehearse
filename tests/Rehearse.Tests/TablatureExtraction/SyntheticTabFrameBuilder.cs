@@ -22,7 +22,8 @@ internal static class SyntheticTabFrameBuilder
         double? verticalPlayheadXRatio = null,
         int? highlightedMeasureIndex = null,
         int tabTopY = 390,
-        int lineSpacing = 14)
+        int lineSpacing = 14,
+        SKColor? staffLineColorOverride = null)
     {
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
         using var canvas = new SKCanvas(bitmap);
@@ -57,7 +58,7 @@ internal static class SyntheticTabFrameBuilder
         if (includeStandardNotation)
             DrawStandardNotationStaff(canvas, staffLeft, staffRight, tabTopY - 88, 10, inkColor);
 
-        DrawTabStaff(canvas, staffLeft, staffRight, tabTopY, lineSpacing, inkColor, bgColor, notes);
+        DrawTabStaff(canvas, staffLeft, staffRight, tabTopY, lineSpacing, inkColor, staffLineColorOverride ?? inkColor, bgColor, notes);
 
         if (verticalPlayheadXRatio is { } ratio)
         {
@@ -91,8 +92,8 @@ internal static class SyntheticTabFrameBuilder
         var staffLeft = (int)(width * 0.08);
         var staffRight = (int)(width * 0.92);
 
-        DrawTabStaff(canvas, staffLeft, staffRight, 70, 14, inkColor, bgColor, topNotes);
-        DrawTabStaff(canvas, staffLeft, staffRight, 230, 14, inkColor, bgColor, bottomNotes);
+        DrawTabStaff(canvas, staffLeft, staffRight, 70, 14, inkColor, inkColor, bgColor, topNotes);
+        DrawTabStaff(canvas, staffLeft, staffRight, 230, 14, inkColor, inkColor, bgColor, bottomNotes);
 
         using var barPaint = new SKPaint { Color = new SKColor(90, 150, 245, 110), Style = SKPaintStyle.Fill };
         if (topPlayheadRatio is { } r1)
@@ -239,10 +240,11 @@ internal static class SyntheticTabFrameBuilder
         int topY,
         int spacing,
         SKColor inkColor,
+        SKColor staffLineColor,
         SKColor bgColor,
         IReadOnlyList<FretNote> notes)
     {
-        using var linePaint = new SKPaint { Color = inkColor, StrokeWidth = 1f, IsAntialias = false };
+        using var linePaint = new SKPaint { Color = staffLineColor, StrokeWidth = 1f, IsAntialias = false };
         for (var s = 0; s < 6; s++)
         {
             var y = topY + s * spacing;

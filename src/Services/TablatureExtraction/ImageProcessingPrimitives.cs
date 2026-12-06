@@ -111,7 +111,7 @@ public static class ImageProcessingPrimitives
 
                 var horizGrad = Math.Abs(gray[row + x + 1] - gray[row + x - 1]) * 0.5;
                 var response = ridge - verticalPenalty * horizGrad;
-                if (response > 8.0)
+                if (response > 4.0)
                     sum += response;
             }
 

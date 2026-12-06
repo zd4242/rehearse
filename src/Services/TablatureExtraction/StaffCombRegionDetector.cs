@@ -14,7 +14,9 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
     private const double _minFlatBackgroundRatio = 0.62;
     private const double _minHorizontalSpanRatio = 0.40;
     private const double _maxSpacingJitterPx = 1.6;
-    private const double _minPeakRidgeEnergy = 12.0;
+    private const double _minPeakRidgeEnergy = 4.5;
+    private const double _minActiveColumnRidge = 7.0;
+    private const double _minAverageRowEnergy = 6.0;
 
     public Task<TablatureRegionProposal> DetectAsync(
         IReadOnlyList<VideoFrame> sampleFrames,
@@ -208,7 +210,7 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
                 var center = gray[y * width + x];
                 var r1 = Math.Abs(center - ((gray[(y - 1) * width + x] + gray[(y + 1) * width + x]) * 0.5));
                 var r2 = Math.Abs(center - ((gray[(y - 2) * width + x] + gray[(y + 2) * width + x]) * 0.5));
-                if (Math.Max(r1, r2) >= 16.0)
+                if (Math.Max(r1, r2) >= _minActiveColumnRidge)
                     hits++;
             }
 
@@ -233,7 +235,7 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
         var avgRowEnergy = rowEnergySum / lineRows.Length;
         var avgGapEnergy = gapEnergySum / (lineRows.Length - 1);
         var peakToValley = avgRowEnergy / Math.Max(1.0, avgGapEnergy);
-        if (avgRowEnergy < 18.0 || peakToValley < 2.1)
+        if (avgRowEnergy < _minAverageRowEnergy || peakToValley < 2.1)
             return $"rowEnergy={avgRowEnergy:F1}, peakToValley={peakToValley:F2}";
 
         var third = Math.Max(1, spanWidth / 3);
@@ -419,7 +421,7 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
                 var center = gray[y * width + x];
                 var r1 = Math.Abs(center - ((gray[(y - 1) * width + x] + gray[(y + 1) * width + x]) * 0.5));
                 var r2 = Math.Abs(center - ((gray[(y - 2) * width + x] + gray[(y + 2) * width + x]) * 0.5));
-                if (Math.Max(r1, r2) >= 16.0)
+                if (Math.Max(r1, r2) >= _minActiveColumnRidge)
                     hits++;
             }
 
@@ -452,7 +454,7 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
         var avgGapEnergy = gapEnergySum / (lineRows.Length - 1);
         var peakToValley = avgRowEnergy / Math.Max(1.0, avgGapEnergy);
 
-        if (avgRowEnergy < 18.0 || peakToValley < 2.1)
+        if (avgRowEnergy < _minAverageRowEnergy || peakToValley < 2.1)
             return false;
 
         // 3. Per-line zero-slope check (rejects tilted/tapered guitar strings on a fretboard):

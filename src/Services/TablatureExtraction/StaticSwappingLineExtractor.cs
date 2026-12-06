@@ -88,8 +88,14 @@ public sealed class StaticSwappingLineExtractor(
 
                 if (presence < opts.PresenceConfidenceThreshold)
                 {
-                    if (sampleRejection == null && decodedFrames >= 5)
-                        sampleRejection = $"t={frame.TimestampSeconds:F1}s: {regionDetector.DiagnosePresence(gray, cropped.Width, cropped.Height)}";
+                    // Sample a mid-video frame (past intros/fades) so diagnostics reflect actual tab frames.
+                    if (decodedFrames == 150 || decodedFrames == 400 || (sampleRejection == null && decodedFrames == 20))
+                    {
+                        var fullDiag = regionDetector.DiagnosePresence(gray, cropped.Width, cropped.Height);
+                        var scaledGray = ImageProcessingPrimitives.DownsampleGray(gray, cropped.Width, cropped.Height, 1000, out var dsW, out var dsH);
+                        var scaledDiag = regionDetector.DiagnosePresence(scaledGray, dsW, dsH);
+                        sampleRejection = $"t={frame.TimestampSeconds:F1}s full=({fullDiag}) scaled=({scaledDiag})";
+                    }
 
                     var flushed = trackers[s].HandleMissingFrame();
                     if (flushed != null)
