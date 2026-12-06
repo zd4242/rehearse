@@ -211,7 +211,7 @@ public static class MiddleMouseAutoScroll
             {
                 _adorner = new AutoScrollIndicatorAdorner(origin, allowHorizontal, allowVertical);
                 AdornerLayer.SetAdornedElement(_adorner, _scrollViewer);
-                AdornerLayer.SetIsClipEnabled(_adorner, true);
+                AdornerLayer.SetIsClipEnabled(_adorner, false);
                 _adornerLayer.Children.Add(_adorner);
             }
 

@@ -7,6 +7,7 @@
              xmlns:converters="clr-namespace:Rehearse.Converters"
              xmlns:tabs1="clr-namespace:Rehearse.Features.SongDetail.Tabs"
              xmlns:behaviors="clr-namespace:Rehearse.Behaviors"
+             xmlns:input="clr-namespace:Rehearse.Core.Input"
              xmlns:enums="clr-namespace:Rehearse.Enums"
              xmlns:mediaControls="clr-namespace:Rehearse.Features.Shared.MediaControls"
              xmlns:sharedContracts="clr-namespace:Rehearse.Features.Shared.Contracts"
@@ -27,6 +28,82 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Margin" Value="0"/>
+        </Style>
+
+        <!-- Compact horizontal scrollbar rendered cleanly below the tab strip when tabs overflow -->
+        <Style Selector="ScrollViewer#SongTabsScrollViewer /template/ ScrollBar#PART_HorizontalScrollBar">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="MinHeight" Value="6"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" Height="6">
+                        <Track x:Name="PART_Track"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}"
+                               ViewportSize="{TemplateBinding ViewportSize}"
+                               Orientation="Horizontal"
+                               IsDirectionReversed="False">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_PageUpButton"
+                                              Background="Transparent"
+                                              BorderThickness="0"
+                                              Focusable="False"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Stretch">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_PageDownButton"
+                                              Background="Transparent"
+                                              BorderThickness="0"
+                                              Focusable="False"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Stretch">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseButton>
+                            <Track.Thumb>
+                                <Thumb Classes="tabScrollThumb">
+                                    <Thumb.Template>
+                                        <ControlTemplate>
+                                            <Border Background="{TemplateBinding Background}"
+                                                    Height="{TemplateBinding Height}"
+                                                    CornerRadius="3"
+                                                    VerticalAlignment="Center"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Thumb.tabScrollThumb">
+            <Setter Property="Background" Value="{DynamicResource BorderHoverBrush}"/>
+            <Setter Property="Height" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Thumb.tabScrollThumb:pointerover">
+            <Setter Property="Background" Value="{DynamicResource MutedForeground}"/>
+            <Setter Property="Height" Value="6"/>
+        </Style>
+        <Style Selector="Thumb.tabScrollThumb:pressed">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Height" Value="6"/>
         </Style>
 
         <Style Selector="TabStripItem">
@@ -222,6 +299,8 @@
                               Grid.Column="2"
                               HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Disabled"
+                              AllowAutoHide="False"
+                              input:MiddleMouseAutoScroll.IsEnabled="True"
                               VerticalAlignment="Center">
                     <TabStrip x:Name="SongTabsStrip"
                               ItemsSource="{Binding SongTabViewModels}"
