@@ -224,6 +224,24 @@ mc:Ignorable="d"
             <ContentControl Content="{Binding SettingsPage}"
                             IsVisible="{Binding IsSettingsOpen}" />
             <notifications:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
+            <!-- Gives the bottom-right corner something to see and grab. -->
+            <Border x:Name="ResizeGrip"
+                    Width="22"
+                    Height="22"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Background="Transparent"
+                    Cursor="BottomRightCorner"
+                    ToolTip.Tip="Drag to resize">
+                <Path Data="M9,9 H11 V11 H9 Z M5,9 H7 V11 H5 Z M1,9 H3 V11 H1 Z M9,5 H11 V7 H9 Z M5,5 H7 V7 H5 Z M9,1 H11 V3 H9 Z"
+                      Width="12"
+                      Height="12"
+                      Margin="0,0,5,5"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Bottom"
+                      Fill="{DynamicResource BorderHoverBrush}"
+                      IsHitTestVisible="False"/>
+            </Border>
         </Panel>
     </Grid>
     </LayoutTransformControl>
