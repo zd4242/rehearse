@@ -3,7 +3,6 @@ using System.Diagnostics;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Rehearse.Core.Input;
 
 namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
@@ -110,7 +109,6 @@ public class TablatureCarouselControl : Control
     private const double _settlePixels = 0.5;
     private const double _dragThreshold = 4.0;
     private const double _catchCoastThresholdPixels = 4.0;
-    private const int _wheelSettleMs = 140;
     private const double _wheelStepViewportFraction = 0.2;
 
     // --- Cursors ---
@@ -140,7 +138,6 @@ public class TablatureCarouselControl : Control
     private bool _frameRequested;
     private bool _hasLastFrame;
     private TimeSpan _lastFrameTime;
-    private DispatcherTimer? _wheelSettleTimer;
 
     private bool _suppressSelectionSync;
     private Point? _zoomAnchor;
@@ -227,7 +224,6 @@ public class TablatureCarouselControl : Control
     {
         base.OnDetachedFromVisualTree(e);
 
-        _wheelSettleTimer?.Stop();
         _hasLastFrame = false;
         _isCoasting = false;
         _dragMomentum.Clear();
@@ -502,8 +498,6 @@ public class TablatureCarouselControl : Control
         RequestFrame();
     }
 
-    private void SnapToCentredPage() => AnimateTo(RestingOffsetFor(PageIndexAt(ContentYFor(_targetOffset))));
-
     /// <summary>
     /// Queues exactly one render-loop callback. Everything that moves the strip routes through
     /// here rather than invalidating directly: input can far outpace the display (a 1kHz mouse
@@ -624,10 +618,9 @@ public class TablatureCarouselControl : Control
     }
 
     /// <summary>
-    /// Applies wheel input, returning whether it did anything: Ctrl zooms, otherwise it scrolls
-    /// and, when zoomed past the viewport's width, pans. Public so the hosting view can forward
-    /// wheel input that landed anywhere else in the tab; that input has no point on the pages to
-    /// zoom around, so it zooms around the viewport centre.
+    /// Applies wheel input, returning whether it did anything: vertical wheel zooms around the
+    /// cursor (or viewport centre when forwarded from elsewhere in the tab), while horizontal
+    /// wheel or Shift+wheel pans sideways when zoomed past the viewport's width.
     /// </summary>
     public bool HandleWheel(Vector delta, KeyModifiers modifiers, Point? zoomAnchor = null)
     {
@@ -636,17 +629,14 @@ public class TablatureCarouselControl : Control
 
         EnsureLayout();
 
-        if (modifiers.HasFlag(KeyModifiers.Control))
-            return ZoomByWheelDelta(delta.Y, zoomAnchor ?? ViewportCentre);
-
         // Mice without a tilt wheel scroll sideways with Shift held.
         if (modifiers.HasFlag(KeyModifiers.Shift) && delta.X == 0)
-            delta = new Vector(delta.Y, 0);
+            return PanByWheelDelta(delta.Y);
 
         var panned = PanByWheelDelta(delta.X);
-        var scrolled = ScrollByWheelDelta(delta.Y);
+        var zoomed = ZoomByWheelDelta(delta.Y, zoomAnchor ?? ViewportCentre);
 
-        return panned || scrolled;
+        return panned || zoomed;
     }
 
     private bool PanByWheelDelta(double delta)
@@ -659,57 +649,6 @@ public class TablatureCarouselControl : Control
         RequestFrame();
 
         return true;
-    }
-
-    private bool ScrollByWheelDelta(double delta)
-    {
-        if (delta == 0)
-            return false;
-
-        _isCoasting = false;
-
-        // Wheel down advances, as it would in any vertically scrolled document.
-        if (IsFreeScrolling)
-        {
-            _targetOffset = ClampToRange(OffsetForContentY(ContentYFor(_targetOffset) - delta * WheelStepPixels));
-        }
-        else
-        {
-            if (_items.Count < 2)
-                return false;
-
-            // A whole notch is a whole page, but fractional trackpad deltas glide between them.
-            _targetOffset = ClampToRange(_targetOffset - delta);
-            RestartWheelSettleTimer();
-        }
-
-        PublishSelection(_targetOffset);
-        RequestFrame();
-
-        return true;
-    }
-
-    private void RestartWheelSettleTimer()
-    {
-        _wheelSettleTimer ??= new DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromMilliseconds(_wheelSettleMs)
-        };
-
-        _wheelSettleTimer.Tick -= OnWheelSettled;
-        _wheelSettleTimer.Tick += OnWheelSettled;
-        _wheelSettleTimer.Stop();
-        _wheelSettleTimer.Start();
-    }
-
-    private void OnWheelSettled(object? sender, EventArgs e)
-    {
-        _wheelSettleTimer!.Stop();
-        EnsureLayout();
-
-        // Fractional deltas can park the glide between two pages.
-        if (!IsFreeScrolling)
-            SnapToCentredPage();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

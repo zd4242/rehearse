@@ -21,14 +21,14 @@ public partial class TablatureDisplayView : ReactiveUserControl<TablatureDisplay
 
         ZoomStepper.PointerWheelChanged += OnZoomStepperWheel;
 
-        // Turning a page shouldn't require aiming at it, so any wheel input that bubbles up
-        // through the tab unclaimed — the surround, the navigation bar — scrolls or zooms the carousel.
+        // Any wheel input that bubbles up through the tab unclaimed — the surround, the
+        // navigation bar — zooms or pans the carousel around the viewport centre.
         // Scoped to this view rather than the window so it can't steal the wheel from the
         // media controls, which use it for playback rate, volume and loop times.
         AddHandler(PointerWheelChangedEvent, OnTabWheelChanged, RoutingStrategies.Bubble);
     }
 
-    /// <summary>Over the carousel's zoom stepper, the wheel adjusts tablature zoom without Ctrl.</summary>
+    /// <summary>Over the carousel's zoom stepper, the wheel steps tablature zoom in fixed increments.</summary>
     private void OnZoomStepperWheel(object? sender, PointerWheelEventArgs e)
     {
         if (ViewModel is not { } viewModel)
