@@ -146,7 +146,8 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
             return [];
 
         var minSpacing = Math.Max(4.0, height * 0.008);
-        var maxSpacing = Math.Max(14.0, height * 0.14);
+        // A tightly cropped N-line staff spans (N - 1) intervals across almost the full crop height.
+        var maxSpacing = Math.Max(14.0, (height - 4.0) / Math.Max(1, lineCount - 1));
 
         var candidates = new List<StaffBand>();
 

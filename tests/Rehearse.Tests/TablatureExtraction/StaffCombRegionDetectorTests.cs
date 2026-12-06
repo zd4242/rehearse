@@ -83,4 +83,23 @@ public class StaffCombRegionDetectorTests
         Assert.False(proposal.Found);
         Assert.Equal(TablatureLayoutMode.None, proposal.LayoutMode);
     }
+
+    [Fact]
+    public void EvaluateTabPresenceConfidence_TightlyCroppedBottomEdgeTab_StillDetectsPresence()
+    {
+        // Reproduces a TAB positioned near the very bottom of the video where bottom padding is clamped tight
+        // (lineSpacing = 14px, 5 intervals = 70px, total crop height = 90px -> d / height = 0.156 > 0.14).
+        var fullFrame = SyntheticTabFrameBuilder.RenderTutorialFrame(
+            800, 540, darkMode: false, SyntheticTabFrameBuilder.PatternA,
+            includeFretboardDistractor: false, includeStandardNotation: false,
+            tabTopY: 450, lineSpacing: 14);
+
+        var tightCrop = new ImageRect(50, 434, 700, 90);
+        var cropped = fullFrame.Crop(tightCrop);
+        var gray = ImageProcessingPrimitives.ToGrayscale(cropped);
+
+        var confidence = _detector.EvaluateTabPresenceConfidence(gray, cropped.Width, cropped.Height);
+
+        Assert.True(confidence >= 0.50, $"Expected tight-crop presence confidence >= 0.50, got {confidence:F2}");
+    }
 }
