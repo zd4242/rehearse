@@ -5,6 +5,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:mainWindow="clr-namespace:Rehearse.Features.MainWindow"
+        xmlns:controls="clr-namespace:Rehearse.Features.Shared.Controls"
         xmlns:notifications="clr-namespace:Rehearse.Features.Shared.Notifications"
 mc:Ignorable="d"
         d:DesignWidth="800"
@@ -224,24 +225,9 @@ mc:Ignorable="d"
             <ContentControl Content="{Binding SettingsPage}"
                             IsVisible="{Binding IsSettingsOpen}" />
             <notifications:NotificationOverlay DataContext="{Binding NotificationOverlay}"/>
-            <!-- Gives the bottom-right corner something to see and grab. -->
-            <Border x:Name="ResizeGrip"
-                    Width="22"
-                    Height="22"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Bottom"
-                    Background="Transparent"
-                    Cursor="BottomRightCorner"
-                    ToolTip.Tip="Drag to resize">
-                <Path Data="M9,9 H11 V11 H9 Z M5,9 H7 V11 H5 Z M1,9 H3 V11 H1 Z M9,5 H11 V7 H9 Z M5,5 H7 V7 H5 Z M9,1 H11 V3 H9 Z"
-                      Width="12"
-                      Height="12"
-                      Margin="0,0,5,5"
-                      HorizontalAlignment="Right"
-                      VerticalAlignment="Bottom"
-                      Fill="{DynamicResource BorderHoverBrush}"
-                      IsHitTestVisible="False"/>
-            </Border>
+            <controls:ResizeGrip x:Name="ResizeGrip"
+                                 HorizontalAlignment="Right"
+                                 VerticalAlignment="Bottom"/>
         </Panel>
     </Grid>
     </LayoutTransformControl>

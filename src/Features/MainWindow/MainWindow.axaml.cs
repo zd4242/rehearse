@@ -35,7 +35,6 @@ public partial class MainWindow : Window
             .Subscribe(x => UpdateMaximizeRestoreButton());
 
         ZoomStepper.PointerWheelChanged += OnZoomStepperWheel;
-        ResizeGrip.PointerPressed += OnResizeGripPressed;
         _zoomHold = new ZoomCornerHold(ZoomCorner, ZoomStepper);
     }
 
@@ -149,7 +148,12 @@ public partial class MainWindow : Window
             _modalWindow.Height = height;
 
         if (_modalWindow.DataContext is ModalViewModel modalVm)
+        {
             modalVm.OverlayCornerRadius = GetModalOverlayCornerRadius();
+            modalVm.IsResizeGripVisible = WindowState == WindowState.Normal;
+            if (DataContext is MainWindowViewModel mainVm)
+                modalVm.UiScale = mainVm.UiScale;
+        }
     }
 
     private CornerRadius GetModalOverlayCornerRadius()
@@ -210,12 +214,6 @@ public partial class MainWindow : Window
     private void OnTitleBarDoubleTapped(object? sender, RoutedEventArgs e)
     {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    }
-
-    private void OnResizeGripPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            BeginResizeDrag(WindowEdge.SouthEast, e);
     }
 
     private void MinimizeButton_Click(object? sender, RoutedEventArgs e)

@@ -34,4 +34,24 @@ public class ModalViewModel : ViewModelBase
             this.RaiseAndSetIfChanged(ref _overlayCornerRadius, value);
         }
     }
+
+    private bool _isResizeGripVisible;
+    public bool IsResizeGripVisible
+    {
+        get => _isResizeGripVisible;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _isResizeGripVisible, value);
+        }
+    }
+
+    private double _uiScale = 1.0;
+    public double UiScale
+    {
+        get => _uiScale;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _uiScale, value);
+        }
+    }
 }

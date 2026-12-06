@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:base="clr-namespace:Rehearse.Features.Shared.Modals.Base"
+             xmlns:controls="clr-namespace:Rehearse.Features.Shared.Controls"
              xmlns:input="clr-namespace:Rehearse.Core.Input"
              x:Class="Rehearse.Features.Shared.Modals.Base.Modal"
              x:DataType="base:ModalViewModel">
@@ -78,5 +79,14 @@
                 <ContentControl Content="{Binding Content}"/>
             </ScrollViewer>
         </Border>
+
+        <LayoutTransformControl HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                IsVisible="{Binding IsResizeGripVisible}">
+            <LayoutTransformControl.LayoutTransform>
+                <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}"/>
+            </LayoutTransformControl.LayoutTransform>
+            <controls:ResizeGrip/>
+        </LayoutTransformControl>
     </Panel>
 </UserControl>
