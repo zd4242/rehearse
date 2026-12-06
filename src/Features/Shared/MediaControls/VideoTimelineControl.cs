@@ -1099,9 +1099,20 @@ public class VideoTimelineControl : Control
         if (waveform == null || waveform.BucketCount == 0 || dur <= 0 || trackRect.Width < 4.0)
             return;
 
-        // Dense 1px-stepped columns read like a continuous DAW waveform while preserving crisp
-        // per-column section tinting and played/unplayed transitions.
-        var columnCount = Math.Clamp((int)Math.Floor(trackRect.Width / 1.25), 24, 1600);
+        // Adapt visual density smoothly to visible time span (p.Span): calmer macro bars when
+        // viewing several minutes of a long song, sharpening to fine 1.25px detail as you zoom in.
+        const double fineSpanSec = 25.0;
+        const double macroSpanSec = 300.0;
+        double detailT;
+        if (p.Span <= fineSpanSec)
+            detailT = 1.0;
+        else if (p.Span >= macroSpanSec)
+            detailT = 0.0;
+        else
+            detailT = 1.0 - Math.Log(p.Span / fineSpanSec) / Math.Log(macroSpanSec / fineSpanSec);
+
+        var targetColPitch = Lerp(3.2, 1.25, detailT);
+        var columnCount = Math.Clamp((int)Math.Floor(trackRect.Width / targetColPitch), 24, 1600);
         if (_waveformPeakScratch.Length < columnCount)
         {
             _waveformPeakScratch = new float[columnCount];
@@ -1113,9 +1124,11 @@ public class VideoTimelineControl : Control
         waveform.SampleRange(p.Start, p.End, peaks, rms);
 
         var colWidth = trackRect.Width / columnCount;
-        var barWidth = Math.Max(1.0, colWidth - 0.15);
+        var barGap = Lerp(0.85, 0.15, detailT);
+        var barWidth = Math.Max(1.0, colWidth - barGap);
         var centerY = trackRect.Y + trackRect.Height / 2.0;
         var maxHalfH = Math.Max(3.0, trackRect.Height * 0.44);
+        var peakOpacityScale = Lerp(0.72, 1.0, detailT);
 
         // Subtle center axis line so silence and quiet passages read clearly.
         ctx.DrawLine(
@@ -1134,18 +1147,21 @@ public class VideoTimelineControl : Control
             var rmsUnplayedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.66 : 0.54);
             var rmsPlayedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.86 : 0.74);
 
+            var peakUnplayedAlpha = (byte)Math.Round((isSel ? 165 : 135) * peakOpacityScale);
+            var peakPlayedAlpha = (byte)Math.Round((isSel ? 200 : 165) * peakOpacityScale);
+
             sectionBands.Add((
                 pl.X0,
                 pl.X1,
-                new SolidColorBrush(Color.FromArgb(isSel ? (byte)165 : (byte)135, peakUnplayedColor.R, peakUnplayedColor.G, peakUnplayedColor.B)),
-                new SolidColorBrush(Color.FromArgb(isSel ? (byte)200 : (byte)165, peakPlayedColor.R, peakPlayedColor.G, peakPlayedColor.B)),
+                new SolidColorBrush(Color.FromArgb(peakUnplayedAlpha, peakUnplayedColor.R, peakUnplayedColor.G, peakUnplayedColor.B)),
+                new SolidColorBrush(Color.FromArgb(peakPlayedAlpha, peakPlayedColor.R, peakPlayedColor.G, peakPlayedColor.B)),
                 new SolidColorBrush(Color.FromArgb(isSel ? (byte)242 : (byte)215, rmsUnplayedColor.R, rmsUnplayedColor.G, rmsUnplayedColor.B)),
                 new SolidColorBrush(Color.FromArgb(isSel ? (byte)255 : (byte)245, rmsPlayedColor.R, rmsPlayedColor.G, rmsPlayedColor.B)),
                 isSel));
         }
 
-        var gapPeakUnplayed = new SolidColorBrush(Color.FromArgb(110, _waveformGapUnplayedColor.R, _waveformGapUnplayedColor.G, _waveformGapUnplayedColor.B));
-        var gapPeakPlayed = new SolidColorBrush(Color.FromArgb(145, _waveformGapPlayedColor.R, _waveformGapPlayedColor.G, _waveformGapPlayedColor.B));
+        var gapPeakUnplayed = new SolidColorBrush(Color.FromArgb((byte)Math.Round(110 * peakOpacityScale), _waveformGapUnplayedColor.R, _waveformGapUnplayedColor.G, _waveformGapUnplayedColor.B));
+        var gapPeakPlayed = new SolidColorBrush(Color.FromArgb((byte)Math.Round(145 * peakOpacityScale), _waveformGapPlayedColor.R, _waveformGapPlayedColor.G, _waveformGapPlayedColor.B));
         var gapRmsUnplayed = new SolidColorBrush(Color.FromArgb(185, _waveformGapUnplayedColor.R, _waveformGapUnplayedColor.G, _waveformGapUnplayedColor.B));
         var gapRmsPlayed = new SolidColorBrush(Color.FromArgb(230, _waveformGapPlayedColor.R, _waveformGapPlayedColor.G, _waveformGapPlayedColor.B));
 
