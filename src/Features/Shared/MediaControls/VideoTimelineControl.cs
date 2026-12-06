@@ -247,8 +247,14 @@ public class VideoTimelineControl : Control
     // --- Colors ---
     private static readonly Color _trackBaseColor = Color.FromRgb(0x2D, 0x29, 0x26);
     private static readonly Color _trackHoverBaseColor = Color.FromRgb(0x37, 0x32, 0x2F);
+    private static readonly Color _waveformTrackBaseColor = Color.FromRgb(0x1D, 0x1A, 0x18);
+    private static readonly Color _waveformTrackHoverBaseColor = Color.FromRgb(0x24, 0x20, 0x1E);
     private static readonly Color _trackRimColor = Color.FromRgb(0x4A, 0x44, 0x40);
     private static readonly Color _playedFillColor = Color.FromArgb(105, 224, 214, 204);
+    private static readonly Color _waveformPlayedFillColor = Color.FromArgb(34, 224, 214, 204);
+    private static readonly Color _waveformAxisColor = Color.FromArgb(32, 255, 255, 255);
+    private static readonly Color _waveformGapUnplayedColor = Color.FromArgb(155, 200, 192, 184);
+    private static readonly Color _waveformGapPlayedColor = Color.FromArgb(215, 232, 224, 216);
     private static readonly Color _sectionOutlineColor = Color.FromArgb(115, 16, 14, 12);
     private static readonly Color _sectionTopHighlightColor = Color.FromArgb(52, 255, 255, 255);
     private static readonly Color _multiSelectColor = Color.FromArgb(255, 64, 196, 255);
@@ -262,7 +268,6 @@ public class VideoTimelineControl : Control
     private static readonly Color _rulerTickMinorColor = Color.FromArgb(52, 240, 234, 228);
     private static readonly Color _rulerLabelColor = Color.FromArgb(175, 220, 214, 208);
     private static readonly Color _gridLineColor = Color.FromArgb(22, 255, 255, 255);
-    private static readonly Color _waveformFillColor = Color.FromArgb(88, 214, 202, 190);
     private static readonly Color _snapGuideColor = Color.FromArgb(215, 232, 168, 86);
     private static readonly Typeface _labelTypeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface _rulerTypeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.Medium);
@@ -956,9 +961,12 @@ public class VideoTimelineControl : Control
             : [];
         DrawTimeRuler(ctx, p, rulerTicks);
 
+        var hasWaveform = Waveform != null && Waveform.BucketCount > 0 && dur > 0;
         var trackCornerR = Math.Min(metrics.TrackHeight / 2.0, 6.0);
         var trackRect = new Rect(p.X, metrics.TrackTop, p.Width, metrics.TrackHeight);
-        var baseTrackColor = LerpColor(_trackBaseColor, _trackHoverBaseColor, _anim.TrackHoverT);
+        var baseTrackColor = hasWaveform
+            ? LerpColor(_waveformTrackBaseColor, _waveformTrackHoverBaseColor, _anim.TrackHoverT)
+            : LerpColor(_trackBaseColor, _trackHoverBaseColor, _anim.TrackHoverT);
 
         // Recessed track well with subtle rim for high contrast against vivid loop sections
         ctx.DrawRectangle(
@@ -977,12 +985,10 @@ public class VideoTimelineControl : Control
                 if (IsZoomed && rulerTicks.Count > 0)
                     DrawZoomGridLines(ctx, p, metrics, rulerTicks);
 
-                DrawWaveform(ctx, trackRect, p, dur);
-
                 if (playedX > p.X && dur > 0)
                 {
                     ctx.DrawRectangle(
-                        new SolidColorBrush(_playedFillColor),
+                        new SolidColorBrush(hasWaveform ? _waveformPlayedFillColor : _playedFillColor),
                         null,
                         new Rect(p.X, metrics.TrackTop, playedX - p.X, metrics.TrackHeight));
                 }
@@ -991,7 +997,17 @@ public class VideoTimelineControl : Control
             // Clip section bodies & hover sweep strictly to the track column
             using (ctx.PushClip(new Rect(p.X, 0, p.Width, trackAreaBottom)))
             {
-                DrawSections(ctx, _lastPlacements, selectedList, selectedSet, mergedSpan, metrics, p, playedX, dur);
+                DrawSections(ctx, _lastPlacements, selectedList, selectedSet, mergedSpan, metrics, p, playedX, dur, hasWaveform);
+
+                if (hasWaveform)
+                {
+                    using (ctx.PushClip(new RoundedRect(trackRect, trackCornerR)))
+                        DrawForegroundWaveform(ctx, trackRect, p, dur, playedX, _lastPlacements, selectedSet);
+
+                    if (ShowSectionLabels)
+                        DrawSectionLabelsOverlay(ctx, _lastPlacements, selectedSet, metrics);
+                }
+
                 DrawHoverSeekPreview(ctx, metrics, p, playedX, dur);
                 DrawLoopingActiveOverlay(ctx, selectedList, mergedSpan, metrics, p);
                 DrawAudioPreviewHighlight(ctx, metrics, p);
@@ -1069,13 +1085,20 @@ public class VideoTimelineControl : Control
         }
     }
 
-    private void DrawWaveform(DrawingContext ctx, Rect trackRect, in TimelineProjection p, double dur)
+    private void DrawForegroundWaveform(
+        DrawingContext ctx,
+        Rect trackRect,
+        in TimelineProjection p,
+        double dur,
+        double playedX,
+        List<TimelineSectionPlacement> placements,
+        HashSet<LoopSection> selectedSet)
     {
         var waveform = Waveform;
         if (waveform == null || waveform.BucketCount == 0 || dur <= 0 || trackRect.Width < 4.0)
             return;
 
-        var columnCount = Math.Clamp((int)Math.Floor(trackRect.Width / 2.2), 16, 1200);
+        var columnCount = Math.Clamp((int)Math.Floor(trackRect.Width / 2.0), 16, 1200);
         if (_waveformScratch.Length < columnCount)
             _waveformScratch = new float[columnCount];
 
@@ -1083,20 +1106,80 @@ public class VideoTimelineControl : Control
         waveform.SampleRange(p.Start, p.End, peaks);
 
         var colWidth = trackRect.Width / columnCount;
-        var barWidth = Math.Max(1.0, colWidth - 0.6);
+        var barWidth = Math.Max(1.15, colWidth - 0.55);
         var centerY = trackRect.Y + trackRect.Height / 2.0;
-        var maxHalfH = Math.Max(2.0, trackRect.Height * 0.44);
-        var brush = new SolidColorBrush(_waveformFillColor);
+        var maxHalfH = Math.Max(2.5, trackRect.Height * 0.42);
+
+        // Subtle center axis line so silence and quiet passages read clearly.
+        ctx.DrawLine(
+            new Pen(new SolidColorBrush(_waveformAxisColor), 0.75),
+            new Point(trackRect.X, centerY),
+            new Point(trackRect.Right, centerY));
+
+        // Precompute per-section foreground peak brushes (selected sections take visual priority on overlaps).
+        var sectionBands = new List<(double X0, double X1, IBrush Unplayed, IBrush Played, bool IsSelected)>(placements.Count);
+        for (int i = 0; i < placements.Count; i++)
+        {
+            var pl = placements[i];
+            var isSel = selectedSet.Contains(pl.Section);
+            var unplayedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.52 : 0.40);
+            var playedColor = LerpColor(pl.Section.SectionColor, Colors.White, isSel ? 0.76 : 0.62);
+            var unplayedBrush = new SolidColorBrush(Color.FromArgb(isSel ? (byte)230 : (byte)205, unplayedColor.R, unplayedColor.G, unplayedColor.B));
+            var playedBrush = new SolidColorBrush(Color.FromArgb(isSel ? (byte)255 : (byte)238, playedColor.R, playedColor.G, playedColor.B));
+            sectionBands.Add((pl.X0, pl.X1, unplayedBrush, playedBrush, isSel));
+        }
+
+        var gapUnplayedBrush = new SolidColorBrush(_waveformGapUnplayedColor);
+        var gapPlayedBrush = new SolidColorBrush(_waveformGapPlayedColor);
 
         for (int i = 0; i < columnCount; i++)
         {
             var amp = peaks[i];
-            if (amp <= 0.015f)
+            if (amp <= 0.012f)
                 continue;
 
-            var halfH = Math.Max(1.2, amp * maxHalfH);
             var x = trackRect.X + i * colWidth;
+            var barCenterX = x + barWidth / 2.0;
+            var isPlayed = barCenterX <= playedX;
+
+            IBrush brush = isPlayed ? gapPlayedBrush : gapUnplayedBrush;
+            bool matchedSelected = false;
+            for (int j = 0; j < sectionBands.Count; j++)
+            {
+                var band = sectionBands[j];
+                if (barCenterX < band.X0 || barCenterX > band.X1)
+                    continue;
+
+                if (band.IsSelected || !matchedSelected)
+                {
+                    brush = isPlayed ? band.Played : band.Unplayed;
+                    if (band.IsSelected)
+                    {
+                        matchedSelected = true;
+                        break;
+                    }
+                }
+            }
+
+            var halfH = Math.Max(1.3, amp * maxHalfH);
             ctx.DrawRectangle(brush, null, new Rect(x, centerY - halfH, barWidth, halfH * 2.0));
+        }
+    }
+
+    private void DrawSectionLabelsOverlay(
+        DrawingContext ctx,
+        List<TimelineSectionPlacement> placements,
+        HashSet<LoopSection> selectedSet,
+        TimelineTrackMetrics metrics)
+    {
+        var popMax = TimelineSectionLayout.HoverPopAmount(metrics.LaneCount);
+        for (int i = 0; i < placements.Count; i++)
+        {
+            var pl = placements[i];
+            var hoverT = _anim.GetSectionHoverT(pl.Section);
+            var popPx = selectedSet.Contains(pl.Section) ? 1.0 + popMax * hoverT * 0.75 : popMax * hoverT;
+            var rect = new Rect(pl.X0, pl.Top - popPx, Math.Max(0, pl.X1 - pl.X0), pl.Height + popPx * 2.0);
+            DrawFullFitSectionLabel(ctx, pl.Section, rect);
         }
     }
 
@@ -1124,16 +1207,18 @@ public class VideoTimelineControl : Control
         TimelineTrackMetrics metrics,
         in TimelineProjection p,
         double playedX,
-        double dur)
+        double dur,
+        bool hasWaveform)
     {
         bool isMultiSelect = selectedList.Count > 1;
         bool anySelected = selectedList.Count > 0;
-        bool hasWaveform = Waveform != null && Waveform.BucketCount > 0;
+        // When a waveform is rendered in the foreground, use translucent DAW-style tinted regions
+        // with crisp colored top accent bars & borders so peaks remain razor-sharp.
         byte restingBaseAlpha = hasWaveform
-            ? (anySelected ? (byte)178 : (byte)196)
+            ? (anySelected ? (byte)46 : (byte)56)
             : (anySelected ? (byte)215 : (byte)235);
-        byte selectedAlpha = hasWaveform ? (byte)215 : (byte)255;
-        bool showLabels = ShowSectionLabels;
+        byte selectedAlpha = hasWaveform ? (byte)86 : (byte)255;
+        bool drawInlineLabels = ShowSectionLabels && !hasWaveform;
         var popMax = TimelineSectionLayout.HoverPopAmount(metrics.LaneCount);
         var segRadius = metrics.LaneCount == 1 ? Math.Min(metrics.LaneHeight / 2.0, 5.0) : 3.0;
 
@@ -1146,7 +1231,7 @@ public class VideoTimelineControl : Control
             if (isSelected || hoverT > 0.01)
                 continue;
 
-            DrawSectionSegment(ctx, pl, restingBaseAlpha, popPx: 0, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.0, showLabels);
+            DrawSectionSegment(ctx, pl, restingBaseAlpha, popPx: 0, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.0, drawInlineLabels, hasWaveform);
         }
 
         // Second pass: hovered sections (drawn above resting neighbors so hover pop is unobstructed)
@@ -1159,7 +1244,7 @@ public class VideoTimelineControl : Control
                 continue;
 
             byte alpha = (byte)Math.Round(Lerp(restingBaseAlpha, selectedAlpha, hoverT));
-            DrawSectionSegment(ctx, pl, alpha, popPx: popMax * hoverT, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: hoverT > 0.2, liftColor: 0.1 * hoverT, showLabels);
+            DrawSectionSegment(ctx, pl, alpha, popPx: popMax * hoverT, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: hoverT > 0.2, liftColor: 0.1 * hoverT, drawInlineLabels, hasWaveform);
         }
 
         // Third pass: selected section(s)
@@ -1171,7 +1256,7 @@ public class VideoTimelineControl : Control
                 if (!selectedSet.Contains(pl.Section))
                     continue;
 
-                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx: 0.5, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.05, showLabels);
+                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx: 0.5, segRadius, playedX, dur, isEmphasized: false, showBrightBorder: false, liftColor: 0.05, drawInlineLabels, hasWaveform);
             }
 
             if (p.Intersects(mergedSpan.Value.Start, mergedSpan.Value.End))
@@ -1195,7 +1280,7 @@ public class VideoTimelineControl : Control
 
                 var hoverT = _anim.GetSectionHoverT(pl.Section);
                 var popPx = 1.0 + popMax * hoverT * 0.75;
-                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx, segRadius, playedX, dur, isEmphasized: true, showBrightBorder: true, liftColor: 0.08 + 0.06 * hoverT, showLabels);
+                DrawSectionSegment(ctx, pl, alpha: selectedAlpha, popPx, segRadius, playedX, dur, isEmphasized: true, showBrightBorder: true, liftColor: 0.08 + 0.06 * hoverT, drawInlineLabels, hasWaveform);
                 break;
             }
         }
@@ -1212,7 +1297,8 @@ public class VideoTimelineControl : Control
         bool isEmphasized,
         bool showBrightBorder,
         double liftColor,
-        bool showSectionLabels)
+        bool showSectionLabels,
+        bool isWaveformMode)
     {
         var width = Math.Max(0, pl.X1 - pl.X0);
         if (width <= 0)
@@ -1234,8 +1320,20 @@ public class VideoTimelineControl : Control
 
         using (ctx.PushClip(new RoundedRect(rect, r)))
         {
-            // Subtle top-edge highlight gives bars tactile definition across overlapping lanes.
-            if (rect.Height >= 4.0)
+            if (isWaveformMode)
+            {
+                // Crisp solid top accent bar keeps section hue and group shading immediately readable.
+                if (rect.Height >= 6.0)
+                {
+                    var capAlpha = isEmphasized ? (byte)255 : (byte)220;
+                    var capColor = isEmphasized ? LerpColor(pl.Section.SectionColor, Colors.White, 0.25) : pl.Section.SectionColor;
+                    ctx.DrawRectangle(
+                        new SolidColorBrush(Color.FromArgb(capAlpha, capColor.R, capColor.G, capColor.B)),
+                        null,
+                        new Rect(rect.X, rect.Y, rect.Width, 2.25));
+                }
+            }
+            else if (rect.Height >= 4.0)
             {
                 ctx.DrawRectangle(
                     new SolidColorBrush(_sectionTopHighlightColor),
@@ -1250,52 +1348,22 @@ public class VideoTimelineControl : Control
                 if (playedW > 0.5)
                 {
                     ctx.DrawRectangle(
-                        new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)),
+                        new SolidColorBrush(Color.FromArgb(isWaveformMode ? (byte)18 : (byte)36, 255, 255, 255)),
                         null,
                         new Rect(pl.X0, rect.Y, playedW, rect.Height));
 
                     if (rect.Height >= 5.0)
                     {
                         ctx.DrawRectangle(
-                            new SolidColorBrush(Color.FromArgb(165, 255, 255, 255)),
+                            new SolidColorBrush(Color.FromArgb(isWaveformMode ? (byte)190 : (byte)165, 255, 255, 255)),
                             null,
                             new Rect(pl.X0, rect.Bottom - 1.5, playedW, 1.5));
                     }
                 }
             }
 
-            // Inline section name — only shown when enabled and the bar can fit the entire name without truncation.
-            if (showSectionLabels && rect.Height >= 13.0 && !string.IsNullOrWhiteSpace(pl.Section.Name))
-            {
-                var availableW = rect.Width - 12.0;
-                if (availableW > 0)
-                {
-                    var fontSize = rect.Height >= 22.0 ? 11.0 : 9.5;
-                    var labelText = new FormattedText(
-                        pl.Section.Name,
-                        CultureInfo.InvariantCulture,
-                        FlowDirection.LeftToRight,
-                        _labelTypeface,
-                        fontSize,
-                        Brushes.White);
-
-                    if (labelText.Width <= availableW)
-                    {
-                        var shadowText = new FormattedText(
-                            pl.Section.Name,
-                            CultureInfo.InvariantCulture,
-                            FlowDirection.LeftToRight,
-                            _labelTypeface,
-                            fontSize,
-                            new SolidColorBrush(Color.FromArgb(185, 14, 12, 10)));
-
-                        var textX = rect.X + (rect.Width - labelText.Width) / 2.0;
-                        var textY = rect.Y + (rect.Height - labelText.Height) / 2.0 - 0.5;
-                        ctx.DrawText(shadowText, new Point(textX + 0.75, textY + 0.75));
-                        ctx.DrawText(labelText, new Point(textX, textY));
-                    }
-                }
-            }
+            if (showSectionLabels)
+                DrawFullFitSectionLabel(ctx, pl.Section, rect);
         }
 
         if (showBrightBorder && width >= 3.0)
@@ -1305,10 +1373,55 @@ public class VideoTimelineControl : Control
             var borderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 255, 255, 255));
             ctx.DrawRectangle(null, new Pen(borderBrush, thickness), rect.Deflate(thickness / 2.0), r, r);
         }
+        else if (isWaveformMode && width >= 3.0)
+        {
+            var c = pl.Section.SectionColor;
+            ctx.DrawRectangle(
+                null,
+                new Pen(new SolidColorBrush(Color.FromArgb(165, c.R, c.G, c.B)), 1.0),
+                rect.Deflate(0.5),
+                r,
+                r);
+        }
         else if (width >= 4.0)
         {
             ctx.DrawRectangle(null, new Pen(new SolidColorBrush(_sectionOutlineColor), 0.75), rect.Deflate(0.375), r, r);
         }
+    }
+
+    private static void DrawFullFitSectionLabel(DrawingContext ctx, LoopSection section, Rect rect)
+    {
+        if (rect.Height < 13.0 || string.IsNullOrWhiteSpace(section.Name))
+            return;
+
+        var availableW = rect.Width - 12.0;
+        if (availableW <= 0)
+            return;
+
+        var fontSize = rect.Height >= 22.0 ? 11.0 : 9.5;
+        var labelText = new FormattedText(
+            section.Name,
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            _labelTypeface,
+            fontSize,
+            Brushes.White);
+
+        if (labelText.Width > availableW)
+            return;
+
+        var shadowText = new FormattedText(
+            section.Name,
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            _labelTypeface,
+            fontSize,
+            new SolidColorBrush(Color.FromArgb(205, 14, 12, 10)));
+
+        var textX = rect.X + (rect.Width - labelText.Width) / 2.0;
+        var textY = rect.Y + (rect.Height - labelText.Height) / 2.0 - 0.5;
+        ctx.DrawText(shadowText, new Point(textX + 0.75, textY + 0.75));
+        ctx.DrawText(labelText, new Point(textX, textY));
     }
 
     private void DrawHoverSeekPreview(

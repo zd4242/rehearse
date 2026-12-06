@@ -513,7 +513,7 @@ public static class TimelineSectionLayout
         switch (laneCount)
         {
             case 1:
-                laneH = Lerp(24.0, 28.0, hoverT);
+                laneH = Lerp(28.0, 32.0, hoverT);
                 laneGap = 0.0;
                 baseH = laneH;
                 break;
