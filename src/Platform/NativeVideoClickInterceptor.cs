@@ -20,12 +20,23 @@ internal sealed class NativeVideoClickInterceptor(Action onClicked) : IDisposabl
     [DllImport("user32.dll")]
     private static extern nint SetFocus(nint hWnd);
 
+    [DllImport("user32.dll")]
+    private static extern nint LoadCursor(nint hInstance, nint lpCursorName);
+
+    [DllImport("user32.dll")]
+    private static extern nint SetCursor(nint hCursor);
+
     private const int GWLP_WNDPROC = -4;
     private const uint WM_SETFOCUS = 0x0007;
+    private const uint WM_SETCURSOR = 0x0020;
     private const uint WM_NCDESTROY = 0x0082;
     private const uint WM_LBUTTONDOWN = 0x0201;
     private const uint WM_LBUTTONDBLCLK = 0x0203;
     private const uint WM_PARENTNOTIFY = 0x0210;
+    private const int HTCLIENT = 1;
+    private const int IDC_HAND = 32649;
+
+    private static readonly nint _handCursor = LoadCursor(IntPtr.Zero, IDC_HAND);
 
     private readonly Action _onClicked = onClicked;
     private WndProcDelegate? _wndProc;
@@ -80,6 +91,12 @@ internal sealed class NativeVideoClickInterceptor(Action onClicked) : IDisposabl
         {
             SetFocus(_appHwnd);
             return IntPtr.Zero;
+        }
+
+        if (msg == WM_SETCURSOR && (lParam & 0xFFFF) == HTCLIENT)
+        {
+            SetCursor(_handCursor);
+            return 1;
         }
 
         if (msg is WM_LBUTTONDOWN or WM_LBUTTONDBLCLK)
