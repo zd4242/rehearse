@@ -121,4 +121,30 @@ public class StaffCombRegionDetectorTests
 
         Assert.True(confidence >= 0.45, $"Expected faint-gray staff presence >= 0.45, got {confidence:F2}");
     }
+
+    [Fact]
+    public void EvaluateTabPresenceConfidence_FractionalStaffSpacing_DoesNotDrift()
+    {
+        // Reproduces fractional 1080p staff spacing (d = 23.6px -> alternating 24, 23, 24, 22, 25)
+        // where extrapolating from only the first gap (24) drifts by 3px by line 5.
+        const int w = 800;
+        const int h = 177;
+        var pixels = new byte[w * h * 3];
+        Array.Fill(pixels, (byte)250);
+
+        int[] rows = [28, 52, 75, 99, 121, 146];
+        foreach (var y in rows)
+        {
+            for (var x = 40; x < w - 40; x++)
+            {
+                var idx = (y * w + x) * 3;
+                pixels[idx] = pixels[idx + 1] = pixels[idx + 2] = 90;
+            }
+        }
+
+        var gray = ImageProcessingPrimitives.ToGrayscale(new BgrImage(w, h, pixels));
+        var confidence = _detector.EvaluateTabPresenceConfidence(gray, w, h);
+
+        Assert.True(confidence >= 0.55, $"Expected fractional-spacing staff to be detected, got {confidence:F2}");
+    }
 }

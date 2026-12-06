@@ -13,7 +13,7 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
 {
     private const double _minFlatBackgroundRatio = 0.62;
     private const double _minHorizontalSpanRatio = 0.40;
-    private const double _maxSpacingJitterPx = 1.6;
+    private const double _minSpacingJitterPx = 1.8;
     private const double _minPeakRidgeEnergy = 4.5;
     private const double _minActiveColumnRidge = 7.0;
     private const double _minAverageRowEnergy = 6.0;
@@ -150,23 +150,24 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
 
         for (var i = 0; i < peaks.Count; i++)
         {
-            for (var j = i + 1; j < peaks.Count; j++)
+            for (var j = i + 5; j < peaks.Count; j++)
             {
-                var d = (double)(peaks[j] - peaks[i]);
+                var d = (double)(peaks[j] - peaks[i]) / 5.0;
                 if (d < minSpacing)
                     continue;
 
                 if (d > maxSpacing)
                     break;
 
+                var maxJitter = Math.Max(_minSpacingJitterPx, d * 0.09);
                 var rows = new int[6];
                 rows[0] = peaks[i];
-                rows[1] = peaks[j];
+                rows[5] = peaks[j];
                 var ok = true;
-                for (var k = 2; k < 6; k++)
+                for (var k = 1; k < 5; k++)
                 {
-                    var p = FindClosestPeak(peaks, peaks[i] + k * d, _maxSpacingJitterPx);
-                    if (p < 0)
+                    var p = FindClosestPeak(peaks, peaks[i] + k * d, maxJitter);
+                    if (p < 0 || p <= rows[k - 1])
                     {
                         ok = false;
                         break;
@@ -175,7 +176,7 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
                     rows[k] = p;
                 }
 
-                if (!ok)
+                if (!ok || rows[4] >= rows[5])
                     continue;
 
                 combsFound++;
@@ -280,35 +281,39 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
         if (peaks.Count < lineCount)
             return [];
 
+        var intervals = Math.Max(1, lineCount - 1);
         var minSpacing = Math.Max(4.0, height * 0.008);
         // A tightly cropped N-line staff spans (N - 1) intervals across almost the full crop height.
-        var maxSpacing = Math.Max(14.0, (height - 4.0) / Math.Max(1, lineCount - 1));
+        var maxSpacing = Math.Max(14.0, (height - 4.0) / intervals);
 
         var candidates = new List<StaffBand>();
 
+        // Pair first and last peaks and interpolate intermediate lines so fractional pixel spacing
+        // (e.g. 9.6px or 23.6px) never accumulates integer rounding drift across the staff.
         for (var i = 0; i < peaks.Count; i++)
         {
-            for (var j = i + 1; j < peaks.Count; j++)
+            for (var j = i + intervals; j < peaks.Count; j++)
             {
-                var d = (double)(peaks[j] - peaks[i]);
+                var d = (double)(peaks[j] - peaks[i]) / intervals;
                 if (d < minSpacing)
                     continue;
 
                 if (d > maxSpacing)
                     break;
 
+                var maxJitter = Math.Max(_minSpacingJitterPx, d * 0.09);
                 var matchedRows = new int[lineCount];
                 matchedRows[0] = peaks[i];
-                matchedRows[1] = peaks[j];
+                matchedRows[intervals] = peaks[j];
 
                 var allMatched = true;
                 double totalJitter = 0;
 
-                for (var k = 2; k < lineCount; k++)
+                for (var k = 1; k < intervals; k++)
                 {
                     var expectedY = peaks[i] + k * d;
-                    var bestPeak = FindClosestPeak(peaks, expectedY, _maxSpacingJitterPx);
-                    if (bestPeak < 0)
+                    var bestPeak = FindClosestPeak(peaks, expectedY, maxJitter);
+                    if (bestPeak < 0 || bestPeak <= matchedRows[k - 1])
                     {
                         allMatched = false;
                         break;
@@ -318,7 +323,7 @@ public sealed class StaffCombRegionDetector : ITablatureRegionDetector
                     matchedRows[k] = bestPeak;
                 }
 
-                if (!allMatched)
+                if (!allMatched || matchedRows[intervals - 1] >= matchedRows[intervals])
                     continue;
 
                 if (!TryValidateStaffBand(gray, width, height, matchedRows, d, totalJitter, minSpanRatio, out var band))
