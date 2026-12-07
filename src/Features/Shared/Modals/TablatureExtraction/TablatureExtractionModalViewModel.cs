@@ -103,6 +103,10 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
     [ObservableAsProperty] public bool CanGoToPreviousPreviewPage { get; }
     [ObservableAsProperty] public bool CanGoToNextPreviewPage { get; }
     [Reactive] public int IncludedLineCount { get; private set; }
+    [Reactive] public ExtractedLineItemViewModel? InspectedLine { get; private set; }
+    [ObservableAsProperty] public bool IsInspectingLine { get; }
+    [ObservableAsProperty] public bool CanInspectPreviousLine { get; }
+    [ObservableAsProperty] public bool CanInspectNextLine { get; }
 
     // Commands
     public ICommand CancelCommand { get; }
@@ -116,6 +120,10 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
     public ICommand PreviewZoomInCommand { get; }
     public ICommand PreviewZoomOutCommand { get; }
     public ICommand PreviewResetZoomCommand { get; }
+    public ICommand InspectLineCommand { get; }
+    public ICommand CloseLineInspectorCommand { get; }
+    public ICommand InspectPreviousLineCommand { get; }
+    public ICommand InspectNextLineCommand { get; }
     public ICommand MoveLineUpCommand { get; }
     public ICommand MoveLineDownCommand { get; }
     public ICommand SavePagesCommand { get; }
@@ -186,6 +194,21 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.PreviewZoomText)
             .DisposeWith(Disposables);
 
+        this.WhenAnyValue(x => x.InspectedLine)
+            .Select(line => line != null)
+            .ToPropertyEx(this, x => x.IsInspectingLine)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.InspectedLine)
+            .Select(line => line != null && ExtractedLines.IndexOf(line) > 0)
+            .ToPropertyEx(this, x => x.CanInspectPreviousLine)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.InspectedLine)
+            .Select(line => line != null && ExtractedLines.IndexOf(line) is >= 0 and var idx && idx < ExtractedLines.Count - 1)
+            .ToPropertyEx(this, x => x.CanInspectNextLine)
+            .DisposeWith(Disposables);
+
         PopulateVideoAndDestinationOptions(initialVideo, initialDestination);
 
         CancelCommand = ReactiveCommand.Create(CancelAndClose);
@@ -206,6 +229,7 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
 
         BackToSetupCommand = ReactiveCommand.Create(() =>
         {
+            InspectedLine = null;
             ErrorMessage = null;
             CurrentStep = ExtractionModalStep.Setup;
         });
@@ -219,16 +243,31 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
             this.WhenAnyValue(x => x.CanGoToNextPreviewPage));
 
         PreviewZoomInCommand = ReactiveCommand.Create(
-            () => { PreviewZoom = Math.Min(3.0, Math.Round(PreviewZoom + 0.25, 2)); },
-            this.WhenAnyValue(x => x.PreviewZoom, z => z < 3.0));
+            () => { PreviewZoom = Math.Min(4.0, Math.Round(PreviewZoom + 0.25, 2)); },
+            this.WhenAnyValue(x => x.PreviewZoom, z => z < 4.0));
 
         PreviewZoomOutCommand = ReactiveCommand.Create(
-            () => { PreviewZoom = Math.Max(0.75, Math.Round(PreviewZoom - 0.25, 2)); },
-            this.WhenAnyValue(x => x.PreviewZoom, z => z > 0.75));
+            () => { PreviewZoom = Math.Max(1.0, Math.Round(PreviewZoom - 0.25, 2)); },
+            this.WhenAnyValue(x => x.PreviewZoom, z => z > 1.0));
 
         PreviewResetZoomCommand = ReactiveCommand.Create(
             () => { PreviewZoom = 1.0; },
             this.WhenAnyValue(x => x.PreviewZoom, z => Math.Abs(z - 1.0) > 0.01));
+
+        InspectLineCommand = ReactiveCommand.Create<ExtractedLineItemViewModel>(InspectLine);
+
+        CloseLineInspectorCommand = ReactiveCommand.Create(() =>
+        {
+            InspectedLine = null;
+        });
+
+        InspectPreviousLineCommand = ReactiveCommand.Create(
+            () => StepInspectedLine(-1),
+            this.WhenAnyValue(x => x.CanInspectPreviousLine));
+
+        InspectNextLineCommand = ReactiveCommand.Create(
+            () => StepInspectedLine(1),
+            this.WhenAnyValue(x => x.CanInspectNextLine));
 
         MoveLineUpCommand = ReactiveCommand.Create<ExtractedLineItemViewModel>(MoveLineUp);
         MoveLineDownCommand = ReactiveCommand.Create<ExtractedLineItemViewModel>(MoveLineDown);
@@ -635,6 +674,47 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
         IncludedLineCount = ExtractedLines.Count(l => l.IsIncluded);
     }
 
+    private void InspectLine(ExtractedLineItemViewModel? item)
+    {
+        if (item == null)
+            return;
+
+        InspectedLine = item;
+        JumpPreviewToPageContainingLine(item);
+    }
+
+    private void StepInspectedLine(int delta)
+    {
+        if (InspectedLine == null)
+            return;
+
+        var idx = ExtractedLines.IndexOf(InspectedLine);
+        var nextIdx = idx + delta;
+        if (idx < 0 || nextIdx < 0 || nextIdx >= ExtractedLines.Count)
+            return;
+
+        InspectLine(ExtractedLines[nextIdx]);
+    }
+
+    private void JumpPreviewToPageContainingLine(ExtractedLineItemViewModel item)
+    {
+        if (!item.IsIncluded || _stitchedPreviewPages.Count == 0)
+            return;
+
+        var start = item.Source.Line.StartSeconds;
+        var end = item.Source.Line.EndSeconds;
+
+        for (var p = 0; p < _stitchedPreviewPages.Count; p++)
+        {
+            if (_stitchedPreviewPages[p].LineSyncInfos.Any(s =>
+                    Math.Abs(s.StartSeconds - start) < 0.01 && Math.Abs(s.EndSeconds - end) < 0.01))
+            {
+                SetPreviewPageIndex(p);
+                return;
+            }
+        }
+    }
+
     public async Task RefreshStitchedPreviewAsync()
     {
         if (_isDisposed || ExtractedLines.Count == 0)
@@ -794,6 +874,7 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
 
     private void DisposeExtractedLines()
     {
+        InspectedLine = null;
         foreach (var item in ExtractedLines)
             item.Dispose();
 

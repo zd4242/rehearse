@@ -74,8 +74,8 @@
                     HorizontalAlignment="Center"
                     Margin="24"
                     MinWidth="400"
-                    MaxWidth="1240"
-                    MaxHeight="840">
+                    MaxWidth="1600"
+                    MaxHeight="1040">
                 <Border.RenderTransform>
                     <ScaleTransform/>
                 </Border.RenderTransform>

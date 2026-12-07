@@ -89,6 +89,45 @@ public class TablatureExtractionModalViewModelTests
         Assert.True(resolver.TempDisposed);
     }
 
+    [Fact]
+    public async Task LineInspectorAndPreviewZoom_NavigateAndClampCleanly()
+    {
+        var video = new LocalVideoMedia { Title = "Tutorial", VideoId = Guid.NewGuid() };
+        var song = new Song { Title = "Song", Media = [video] };
+
+        using var vm = CreateVm(song, video, null, _ => Task.CompletedTask, new FakeSourceResolver(), new FakeExtractionPipeline());
+        await vm.ScanSelectedVideoAsync();
+        await vm.RunExtractionAsync();
+
+        // Preview zoom defaults to 100% (fit-to-viewport), zooms in up to 400%, resets back to 100%.
+        Assert.Equal(1.0, vm.PreviewZoom);
+        Assert.Equal("100%", vm.PreviewZoomText);
+        Assert.False(vm.PreviewZoomOutCommand.CanExecute(null));
+
+        vm.PreviewZoomInCommand.Execute(null);
+        Assert.Equal(1.25, vm.PreviewZoom);
+        Assert.Equal("125%", vm.PreviewZoomText);
+
+        vm.PreviewResetZoomCommand.Execute(null);
+        Assert.Equal(1.0, vm.PreviewZoom);
+
+        // Single-line inspector opens on click, steps next/prev, and closes cleanly.
+        Assert.False(vm.IsInspectingLine);
+        vm.InspectLineCommand.Execute(vm.ExtractedLines[0]);
+        Assert.True(vm.IsInspectingLine);
+        Assert.Equal(vm.ExtractedLines[0], vm.InspectedLine);
+        Assert.False(vm.CanInspectPreviousLine);
+        Assert.True(vm.CanInspectNextLine);
+
+        vm.InspectNextLineCommand.Execute(null);
+        Assert.Equal(vm.ExtractedLines[1], vm.InspectedLine);
+        Assert.True(vm.CanInspectPreviousLine);
+
+        vm.CloseLineInspectorCommand.Execute(null);
+        Assert.False(vm.IsInspectingLine);
+        Assert.Null(vm.InspectedLine);
+    }
+
     private static TablatureExtractionModalViewModel CreateVm(
         Song song,
         VideoMediaBase? initialVideo,
