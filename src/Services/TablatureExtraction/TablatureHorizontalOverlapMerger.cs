@@ -1,3 +1,4 @@
+using Rehearse.Services.Contracts;
 using Rehearse.Services.TablatureExtraction.Models;
 
 namespace Rehearse.Services.TablatureExtraction;
@@ -8,14 +9,15 @@ namespace Rehearse.Services.TablatureExtraction;
 /// seamless ribbon, and re-wraps them cleanly at vertical measure barlines so no measure is
 /// repeated or cut in half. Non-overlapping page-flip lines pass through untouched.
 /// </summary>
-public sealed class TablatureHorizontalOverlapMerger
+public sealed class TablatureHorizontalOverlapMerger(ILoggingService? loggingService = null)
 {
-    private const int _compareMaxWidth = 480;
+    private const int _compareMaxWidth = 720;
     private const double _minOverlapWidthRatio = 0.10;
     private const double _maxOverlapWidthRatio = 0.65;
-    private const double _minOverlapNcc = 0.80;
-    private const double _minOverlapIoU = 0.78;
-    private const int _contentThreshold = 26;
+    private const double _minOverlapNcc = 0.84;
+    private const double _minOverlapIoU = 0.80;
+    private const int _minOverlapSymbolClusters = 3;
+    private const int _contentThreshold = 24;
     private const double _barlineMinRowCoverage = 0.78;
     private const int _minBarlineSpacingPx = 36;
 
@@ -40,10 +42,13 @@ public sealed class TablatureHorizontalOverlapMerger
                 continue;
             }
 
-            var match = FindHorizontalOverlap(lines[i], lines[i + 1]);
+            var match = FindHorizontalOverlap(lines[i], lines[i + 1], out var bestNcc, out var bestIoU);
             overlaps[i] = match;
             if (match.Found)
                 anyOverlap = true;
+
+            loggingService?.Debug(
+                $"[TabExtract] Overlap {i + 1}->{i + 2}: found={match.Found}, ov={match.OverlapPixels}px, ncc={bestNcc:F2}, iou={bestIoU:F2}, bounds=({match.LeftContentEndX},{match.RightContentStartX})");
         }
 
         if (!anyOverlap)
@@ -86,25 +91,32 @@ public sealed class TablatureHorizontalOverlapMerger
     public static int FindHorizontalOverlapPixels(CleanedTabLine leftLine, CleanedTabLine rightLine) =>
         FindHorizontalOverlap(leftLine, rightLine).OverlapPixels;
 
-    public static OverlapMatch FindHorizontalOverlap(CleanedTabLine leftLine, CleanedTabLine rightLine)
+    public static OverlapMatch FindHorizontalOverlap(CleanedTabLine leftLine, CleanedTabLine rightLine) =>
+        FindHorizontalOverlap(leftLine, rightLine, out _, out _);
+
+    public static OverlapMatch FindHorizontalOverlap(
+        CleanedTabLine leftLine,
+        CleanedTabLine rightLine,
+        out double peakNcc,
+        out double peakIoU)
     {
+        peakNcc = 0;
+        peakIoU = 0;
+
         var w = leftLine.CleanedImage.Width;
         var h = leftLine.CleanedImage.Height;
         if (w < 60 || h < 16 || rightLine.CleanedImage.Width != w || rightLine.CleanedImage.Height != h)
             return default;
 
-        var (leftStartFull, leftEndFull) = FindHorizontalContentBounds(leftLine.CleanedImage, leftLine.BackgroundColor);
-        var (rightStartFull, rightEndFull) = FindHorizontalContentBounds(rightLine.CleanedImage, rightLine.BackgroundColor);
-        if (leftEndFull - leftStartFull < 40 || rightEndFull - rightStartFull < 40)
-            return default;
-
-        var sigA = BuildStaffMaskedSignature(leftLine);
-        var sigB = BuildStaffMaskedSignature(rightLine);
+        var sharedStaffRows = MergeStaffRows(leftLine.StaffRows, rightLine.StaffRows);
+        var sigA = BuildStaffMaskedSignature(leftLine, sharedStaffRows);
+        var sigB = BuildStaffMaskedSignature(rightLine, sharedStaffRows);
 
         var compW = sigA.Width;
-        var scaleToComp = (double)compW / w;
-        var compLeftEnd = Math.Clamp((int)Math.Round(leftEndFull * scaleToComp), 1, compW);
-        var compRightStart = Math.Clamp((int)Math.Round(rightStartFull * scaleToComp), 0, compW - 1);
+        var (compLeftStart, compLeftEnd) = FindStaffMaskedInkBounds(sigA);
+        var (compRightStart, compRightEnd) = FindStaffMaskedInkBounds(sigB);
+        if (compLeftEnd - compLeftStart < 20 || compRightEnd - compRightStart < 20)
+            return default;
 
         var maxPossibleOv = Math.Min(compLeftEnd, compW - compRightStart);
         var minOv = Math.Max(12, (int)Math.Round(compW * _minOverlapWidthRatio));
@@ -120,6 +132,12 @@ public sealed class TablatureHorizontalOverlapMerger
         for (var ov = minOv; ov <= maxOv; ov++)
         {
             var (ncc, iou) = EvaluateOverlap(sigA, sigB, compLeftEnd, compRightStart, ov);
+            if (ncc > peakNcc)
+            {
+                peakNcc = ncc;
+                peakIoU = iou;
+            }
+
             if (ncc >= _minOverlapNcc && iou >= _minOverlapIoU)
             {
                 var score = 0.5 * ncc + 0.5 * iou;
@@ -134,40 +152,55 @@ public sealed class TablatureHorizontalOverlapMerger
         if (bestOv < 0)
             return default;
 
-        // Convert to full-resolution pixels and refine to exact 1px alignment.
+        // Convert ink-anchored bounds and overlap to full-resolution pixels, then refine to 1px.
         var scaleToFull = (double)w / compW;
+        var leftEndFull = Math.Clamp((int)Math.Round(compLeftEnd * scaleToFull), 1, w);
+        var rightStartFull = Math.Clamp((int)Math.Round(compRightStart * scaleToFull), 0, w - 1);
         var approxFullOv = Math.Clamp((int)Math.Round(bestOv * scaleToFull), 1, Math.Min(leftEndFull, w - rightStartFull));
         var exactOv = RefineOverlapFullResolution(leftLine, rightLine, leftEndFull, rightStartFull, approxFullOv);
         return new OverlapMatch(exactOv, leftEndFull, rightStartFull);
     }
 
-    private static (int StartX, int EndX) FindHorizontalContentBounds(BgrImage image, RgbColor bg)
+    private static List<int> MergeStaffRows(IReadOnlyList<int> rowsA, IReadOnlyList<int> rowsB)
     {
-        var w = image.Width;
-        var h = image.Height;
-        var px = image.Pixels;
-        var stride = image.Stride;
+        var merged = new HashSet<int>(rowsA.Count + rowsB.Count);
+        foreach (var r in rowsA)
+            merged.Add(r);
+
+        foreach (var r in rowsB)
+            merged.Add(r);
+
+        return [.. merged];
+    }
+
+    private static (int StartX, int EndX) FindStaffMaskedInkBounds(OverlapSignature sig)
+    {
+        var w = sig.Width;
+        var h = sig.Height;
         var minX = w;
         var maxX = -1;
 
-        for (var y = 0; y < h; y += 2)
+        for (var x = 0; x < w; x++)
         {
-            var row = y * stride;
-            for (var x = 0; x < w; x++)
+            var activeCount = 0;
+            for (var y = 0; y < h; y++)
             {
-                var i = row + x * 3;
-                var diff = Math.Max(
-                    Math.Abs(px[i] - bg.B),
-                    Math.Max(Math.Abs(px[i + 1] - bg.G), Math.Abs(px[i + 2] - bg.R)));
+                if (sig.IsStaffBandRow[y])
+                    continue;
 
-                if (diff >= 20)
-                {
-                    if (x < minX)
-                        minX = x;
+                if (sig.Mask[y * w + x] != 0)
+                    activeCount++;
+            }
 
-                    if (x > maxX)
-                        maxX = x;
-                }
+            // Require at least 2 non-staff ink pixels in a column so horizontal staff endpoints
+            // and isolated 1px compression specks never anchor the overlap in empty staff space.
+            if (activeCount >= 2)
+            {
+                if (x < minX)
+                    minX = x;
+
+                if (x > maxX)
+                    maxX = x;
             }
         }
 
@@ -492,7 +525,7 @@ public sealed class TablatureHorizontalOverlapMerger
         return (minStart, maxEnd);
     }
 
-    private static OverlapSignature BuildStaffMaskedSignature(CleanedTabLine line)
+    private static OverlapSignature BuildStaffMaskedSignature(CleanedTabLine line, IReadOnlyList<int> sharedStaffRows)
     {
         var gray = ImageProcessingPrimitives.ToGrayscale(line.CleanedImage);
         var small = ImageProcessingPrimitives.DownsampleGray(
@@ -510,11 +543,13 @@ public sealed class TablatureHorizontalOverlapMerger
                 mask[i] = 1;
         }
 
-        // Suppress continuous horizontal staff rows so only fret numbers & barlines drive overlap matching.
-        if (line.StaffRows.Count > 0 && line.CleanedImage.Height > 0)
+        // Suppress horizontal staff lines identically across both lines using the union of their
+        // detected staff rows so ±1px row detection jitter never anti-correlates two matching lines.
+        var isStaffBandRow = new bool[sh];
+        if (sharedStaffRows.Count > 0 && line.CleanedImage.Height > 0)
         {
             var scaleY = (double)sh / line.CleanedImage.Height;
-            foreach (var srcRow in line.StaffRows)
+            foreach (var srcRow in sharedStaffRows)
             {
                 var cy = (int)Math.Round(srcRow * scaleY);
                 for (var dy = -1; dy <= 1; dy++)
@@ -523,10 +558,13 @@ public sealed class TablatureHorizontalOverlapMerger
                     if (y < 0 || y >= sh)
                         continue;
 
+                    isStaffBandRow[y] = true;
                     var row = y * sw;
-                    for (var x = 1; x < sw - 1; x++)
+                    for (var x = 0; x < sw; x++)
                     {
-                        var horizGrad = Math.Abs(small[row + x + 1] - small[row + x - 1]);
+                        var xPrev = Math.Max(0, x - 1);
+                        var xNext = Math.Min(sw - 1, x + 1);
+                        var horizGrad = Math.Abs(small[row + xNext] - small[row + xPrev]);
                         if (horizGrad < 18)
                         {
                             contrast[row + x] = 0;
@@ -538,7 +576,44 @@ public sealed class TablatureHorizontalOverlapMerger
         }
 
         var dilated = ImageProcessingPrimitives.DilateBinaryMask(mask, sw, sh, radius: 1);
-        return new OverlapSignature(sw, sh, contrast, mask, dilated);
+        var blurredContrast = BlurContrast3x3(contrast, sw, sh);
+        return new OverlapSignature(sw, sh, blurredContrast, mask, dilated, isStaffBandRow);
+    }
+
+    private static byte[] BlurContrast3x3(byte[] src, int w, int h)
+    {
+        var tmp = new byte[w * h];
+        var dst = new byte[w * h];
+
+        // Horizontal [1, 2, 1] / 4 pass
+        for (var y = 0; y < h; y++)
+        {
+            var row = y * w;
+            for (var x = 0; x < w; x++)
+            {
+                var l = src[row + Math.Max(0, x - 1)];
+                var c = src[row + x];
+                var r = src[row + Math.Min(w - 1, x + 1)];
+                tmp[row + x] = (byte)((l + (c << 1) + r + 2) >> 2);
+            }
+        }
+
+        // Vertical [1, 2, 1] / 4 pass
+        for (var y = 0; y < h; y++)
+        {
+            var rowPrev = Math.Max(0, y - 1) * w;
+            var rowCur = y * w;
+            var rowNext = Math.Min(h - 1, y + 1) * w;
+            for (var x = 0; x < w; x++)
+            {
+                var t = tmp[rowPrev + x];
+                var c = tmp[rowCur + x];
+                var b = tmp[rowNext + x];
+                dst[rowCur + x] = (byte)((t + (c << 1) + b + 2) >> 2);
+            }
+        }
+
+        return dst;
     }
 
     private static (double Ncc, double IoU) EvaluateOverlap(
@@ -592,7 +667,7 @@ public sealed class TablatureHorizontalOverlapMerger
                         hitB++;
                 }
 
-                if (actA || actB)
+                if (actA || actB || a.DilatedMask[idxA] != 0 || b.DilatedMask[idxB] != 0)
                 {
                     double va = a.Contrast[idxA];
                     double vb = b.Contrast[idxB];
@@ -603,9 +678,14 @@ public sealed class TablatureHorizontalOverlapMerger
             }
         }
 
-        // Require enough fret/barline content in the overlap so blank margins never falsely match.
+        // Require enough fret/barline content and at least 3 distinct horizontal symbol clusters
+        // (e.g. a barline + notes, or 3+ notes) so blank margins or 1-2 coincidentally aligned
+        // digits never trigger a false overlap.
         var totalActive = countA + countB;
         if (totalActive < 28)
+            return (0, 0);
+
+        if (CountHorizontalSymbolClusters(a, leftStartX + uStart, uEnd - uStart) < _minOverlapSymbolClusters)
             return (0, 0);
 
         var iou = (double)(hitA + hitB) / totalActive;
@@ -614,5 +694,50 @@ public sealed class TablatureHorizontalOverlapMerger
         return (ncc, iou);
     }
 
-    private sealed record OverlapSignature(int Width, int Height, byte[] Contrast, byte[] Mask, byte[] DilatedMask);
+    private static int CountHorizontalSymbolClusters(OverlapSignature sig, int startX, int width)
+    {
+        var w = sig.Width;
+        var h = sig.Height;
+        var clusters = 0;
+        var gapColumns = 5;
+
+        for (var x = startX; x < startX + width; x++)
+        {
+            var colActive = false;
+            for (var y = 0; y < h; y++)
+            {
+                if (sig.IsStaffBandRow[y])
+                    continue;
+
+                if (sig.Mask[y * w + x] != 0)
+                {
+                    colActive = true;
+                    break;
+                }
+            }
+
+            if (colActive)
+            {
+                // Merge gaps <= 4px so multi-digit fret numbers (e.g. "10", "12") count as one symbol.
+                if (gapColumns > 4)
+                    clusters++;
+
+                gapColumns = 0;
+            }
+            else
+            {
+                gapColumns++;
+            }
+        }
+
+        return clusters;
+    }
+
+    private sealed record OverlapSignature(
+        int Width,
+        int Height,
+        byte[] Contrast,
+        byte[] Mask,
+        byte[] DilatedMask,
+        bool[] IsStaffBandRow);
 }

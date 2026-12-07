@@ -31,11 +31,14 @@ public class TablatureHorizontalOverlapMergerTests
             new ExtractedLineSegment(0, 18, 29, 18, 29, [win3])
         ]);
 
-        var overlap12 = TablatureHorizontalOverlapMerger.FindHorizontalOverlapPixels(cleaned[0], cleaned[1]);
-        var overlap23 = TablatureHorizontalOverlapMerger.FindHorizontalOverlapPixels(cleaned[1], cleaned[2]);
+        var match12 = TablatureHorizontalOverlapMerger.FindHorizontalOverlap(cleaned[0], cleaned[1]);
+        var match23 = TablatureHorizontalOverlapMerger.FindHorizontalOverlap(cleaned[1], cleaned[2]);
 
-        Assert.InRange(overlap12, 266, 274);
-        Assert.InRange(overlap23, 266, 274);
+        Assert.True(match12.Found);
+        Assert.True(match23.Found);
+        // Each window advances by exactly 450px along the ribbon.
+        Assert.InRange(match12.LeftContentEndX - match12.OverlapPixels - match12.RightContentStartX, 446, 454);
+        Assert.InRange(match23.LeftContentEndX - match23.OverlapPixels - match23.RightContentStartX, 446, 454);
 
         var merged = _merger.MergeOverlappingLines(cleaned);
 
@@ -103,11 +106,76 @@ public class TablatureHorizontalOverlapMergerTests
 
         var match = TablatureHorizontalOverlapMerger.FindHorizontalOverlap(cleaned[0], cleaned[1]);
         Assert.True(match.Found, "Expected overlap to be found despite asymmetric blank margins");
-        Assert.InRange(match.OverlapPixels, 232, 248);
+        // rawA (0..660, padLeft=0) vs rawB (420..1100, padLeft=40) -> horizontal shift is 420 - 40 = 380px.
+        Assert.InRange(match.LeftContentEndX - match.OverlapPixels - match.RightContentStartX, 376, 384);
 
         var merged = _merger.MergeOverlappingLines(cleaned);
         Assert.Equal(2, merged.Count);
         Assert.Equal(0, TablatureHorizontalOverlapMerger.FindHorizontalOverlapPixels(merged[0], merged[1]));
+    }
+
+    [Fact]
+    public void MergeOverlappingLines_EmptyStaffOverhangAndCutOffRightNotes_DetectsOverlapAndRestoresNotes()
+    {
+        // Reproduces Lumière Line #4 -> #5:
+        // Line A has the final beat of its last measure cut off (replaced by empty trailing staff lines),
+        // while Line B begins with empty leading staff lines before the shared measure and includes
+        // the complete measure on the right.
+        var ribbon = RenderContinuousDarkRibbon(measureCount: 7, measureWidth: 180, height: 112);
+        var bg = new RgbColor(14, 14, 18);
+
+        // Line A covers x=0..720, but we erase the last beat (x=670..720) back to bare horizontal staff lines.
+        var winA = ribbon.Crop(new ImageRect(0, 0, 720, 112));
+        EraseDigitsKeepStaffLines(winA, startX: 670, endX: 720, topY: 20, spacing: 14, bg);
+
+        // Line B covers x=495..1215, with x=0..45 (45px before the measure barline at x=540) erased to bare staff lines.
+        var winB = ribbon.Crop(new ImageRect(495, 0, 720, 112));
+        EraseDigitsKeepStaffLines(winB, startX: 0, endX: 43, topY: 20, spacing: 14, bg);
+
+        var cleaned = _cleaner.CleanSegments([
+            new ExtractedLineSegment(0, 0, 10, 0, 10, [winA]),
+            new ExtractedLineSegment(0, 10, 20, 10, 20, [winB])
+        ]);
+
+        var match = TablatureHorizontalOverlapMerger.FindHorizontalOverlap(cleaned[0], cleaned[1]);
+        Assert.True(match.Found, "Expected overlap to be detected despite empty leading/trailing staff overhangs");
+        Assert.InRange(match.LeftContentEndX - match.OverlapPixels - match.RightContentStartX, 491, 499);
+
+        var merged = _merger.MergeOverlappingLines(cleaned);
+        Assert.Equal(2, merged.Count);
+        Assert.Equal(0, TablatureHorizontalOverlapMerger.FindHorizontalOverlapPixels(merged[0], merged[1]));
+    }
+
+    private static void EraseDigitsKeepStaffLines(BgrImage img, int startX, int endX, int topY, int spacing, RgbColor bg)
+    {
+        var staffYs = new HashSet<int>();
+        for (var s = 0; s < 6; s++)
+        {
+            staffYs.Add(topY + s * spacing);
+            staffYs.Add(topY + s * spacing + 1);
+        }
+
+        for (var y = 0; y < img.Height; y++)
+        {
+            var isStaff = staffYs.Contains(y);
+            var row = y * img.Stride;
+            for (var x = startX; x < endX && x < img.Width; x++)
+            {
+                var i = row + x * 3;
+                if (isStaff)
+                {
+                    img.Pixels[i] = 240;
+                    img.Pixels[i + 1] = 235;
+                    img.Pixels[i + 2] = 235;
+                }
+                else
+                {
+                    img.Pixels[i] = bg.B;
+                    img.Pixels[i + 1] = bg.G;
+                    img.Pixels[i + 2] = bg.R;
+                }
+            }
+        }
     }
 
     private static BgrImage PadHorizontal(BgrImage src, int padLeft, int padRight, RgbColor bg)
