@@ -98,7 +98,6 @@ public class SongDetailViewModel : ViewModelBase
     public ICommand DockTabCommand { get; }
     public ICommand CloseSplitCommand { get; }
     public ICommand ToggleSplitCommand { get; }
-    public ICommand SaveNotesCommand { get; }
     public ICommand EditSongCommand { get; }
     public ICommand DownloadSelectedYouTubeCommand { get; }
     public ICommand ExtractTablatureFromTabCommand { get; }
@@ -130,6 +129,8 @@ public class SongDetailViewModel : ViewModelBase
     private bool _transportBarOpenBeforeDrag;
     private bool _isReorderingTabs;
     private bool _isLoadingSong;
+
+    private static readonly TimeSpan NotesAutoSaveDelay = TimeSpan.FromMilliseconds(750);
 
     private bool ShouldPersistLayoutState =>
         _settingsService.Current is { RememberSongState: true, RememberLayoutState: true };
@@ -322,14 +323,16 @@ public class SongDetailViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.IsSecondaryPaneActive)
             .DisposeWith(Disposables);
 
-        SaveNotesCommand = ReactiveCommand.CreateFromTask(async () =>
-        {
-            if (_currentSong != null && Notes != null)
+        this.WhenAnyValue(x => x.Notes)
+            .Throttle(NotesAutoSaveDelay, RxApp.MainThreadScheduler)
+            .Where(notes => _currentSong != null && notes != null && notes != _currentSong.Notes)
+            .SelectMany(async notes =>
             {
-                _currentSong.Notes = Notes;
-                await SaveCurrentSongAsync("Notes saved.");
-            }
-        });
+                _currentSong!.Notes = notes!;
+                return await SaveCurrentSongAsync();
+            })
+            .Subscribe()
+            .DisposeWith(Disposables);
 
         EditSongCommand = ReactiveCommand.Create(() =>
         {

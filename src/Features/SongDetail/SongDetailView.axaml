@@ -723,24 +723,16 @@
                             </Panel>
 
                             <!-- Notes -->
-                            <Grid RowDefinitions="*,Auto"
-                                  IsVisible="{Binding IsNotesPanelVisible}">
-                                <TextBox Grid.Row="0"
-                                         Text="{Binding Notes}"
+                            <Grid IsVisible="{Binding IsNotesPanelVisible}">
+                                <TextBox Text="{Binding Notes}"
                                          Background="{DynamicResource DeepBackground}"
                                          BorderBrush="{DynamicResource BorderBrush}"
                                          CornerRadius="6"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
+                                         VerticalContentAlignment="Top"
                                          Watermark="Add practice notes..."
                                          Height="NaN"/>
-
-                                <Button Grid.Row="1"
-                                        Classes="accent"
-                                        Content="Save Changes"
-                                        HorizontalAlignment="Stretch"
-                                        Command="{Binding SaveNotesCommand}"
-                                        Margin="0,10,0,0"/>
                             </Grid>
                         </Panel>
                     </Grid>

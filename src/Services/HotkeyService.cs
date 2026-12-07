@@ -30,6 +30,17 @@ public class HotkeyService : IHotkeyService
         new(Key.Escape)
     ];
 
+    // Standard text-editing shortcuts that a focused text input handles natively.
+    private HashSet<KeyGesture> TextEditingHotkeys { get; } = [
+        new(Key.V, KeyModifiers.Control),
+        new(Key.C, KeyModifiers.Control),
+        new(Key.X, KeyModifiers.Control),
+        new(Key.A, KeyModifiers.Control),
+        new(Key.Z, KeyModifiers.Control),
+        new(Key.Y, KeyModifiers.Control),
+        new(Key.Z, KeyModifiers.Control | KeyModifiers.Shift)
+    ];
+
     public void SetTopLevel(TopLevel topLevel)
     {
         if (_topLevel != null)
@@ -153,6 +164,9 @@ public class HotkeyService : IHotkeyService
 
             // Don't fire single-key shortcuts if the user is typing in a TextBox.
             if (!ValidSingleKeyHotkeys.Contains(registration.Key) && IsTypingInInputControl() && !IsModifierKeyPressed(e))
+                continue;
+
+            if (TextEditingHotkeys.Contains(registration.Key) && IsTypingInInputControl())
                 continue;
 
             var cmd = ResolveCommand(registration.Value);
