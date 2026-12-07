@@ -14,8 +14,10 @@ public sealed class TablatureExtractionPipeline(
     TemporalPlayheadCleaner cleaner,
     TablatureDeduplicator deduplicator,
     TablaturePageStitcher stitcher,
-    ILoggingService? loggingService = null) : ITablatureExtractionPipeline
+    ILoggingService? loggingService = null,
+    TablatureHorizontalOverlapMerger? overlapMerger = null) : ITablatureExtractionPipeline
 {
+    private readonly TablatureHorizontalOverlapMerger _overlapMerger = overlapMerger ?? new TablatureHorizontalOverlapMerger();
     public async Task<TablatureScanResult> ScanAsync(
         string videoPath,
         TablatureScanOptions? options = null,
@@ -127,7 +129,11 @@ public sealed class TablatureExtractionPipeline(
         {
             var chronological = OrderChronologically(cleaned);
             var trimmed = TemporalPlayheadCleaner.TrimConsistently(chronological);
-            return deduplicator.Deduplicate(trimmed);
+            var merged = _overlapMerger.MergeOverlappingLines(trimmed);
+            if (merged.Count != trimmed.Count)
+                loggingService?.Information($"[TabExtract] Merged overlapping scroll: {trimmed.Count} -> {merged.Count} lines");
+
+            return deduplicator.Deduplicate(merged);
         }, cancellationToken).ConfigureAwait(false);
 
         progress?.Report(new TablatureExtractionProgress(TablatureExtractionStage.Deduplicating, 1));

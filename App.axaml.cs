@@ -75,6 +75,7 @@ public partial class App : Application
         services.AddSingleton<IVideoFrameStreamReader, FfmpegFrameStreamReader>();
         services.AddSingleton<ITablatureVideoSourceResolver, TablatureVideoSourceResolver>();
         services.AddSingleton<TemporalPlayheadCleaner>();
+        services.AddSingleton<TablatureHorizontalOverlapMerger>();
         services.AddSingleton<TablatureDeduplicator>();
         services.AddSingleton<TablaturePageStitcher>();
         services.AddSingleton<ITablatureBitmapFactory, AvaloniaTablatureBitmapFactory>();
