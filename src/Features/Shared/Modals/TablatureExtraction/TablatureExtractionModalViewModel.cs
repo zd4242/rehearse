@@ -104,7 +104,9 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
     [ObservableAsProperty] public bool CanGoToNextPreviewPage { get; }
     [Reactive] public int IncludedLineCount { get; private set; }
     [Reactive] public ExtractedLineItemViewModel? InspectedLine { get; private set; }
+    [Reactive] public ExtractedLineItemViewModel? HoveredLine { get; set; }
     [ObservableAsProperty] public bool IsInspectingLine { get; }
+    [ObservableAsProperty] public bool IsHoverPreviewVisible { get; }
     [ObservableAsProperty] public bool CanInspectPreviousLine { get; }
     [ObservableAsProperty] public bool CanInspectNextLine { get; }
 
@@ -199,6 +201,10 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
             .ToPropertyEx(this, x => x.IsInspectingLine)
             .DisposeWith(Disposables);
 
+        this.WhenAnyValue(x => x.HoveredLine, x => x.InspectedLine, (hovered, inspected) => hovered != null && inspected == null)
+            .ToPropertyEx(this, x => x.IsHoverPreviewVisible)
+            .DisposeWith(Disposables);
+
         this.WhenAnyValue(x => x.InspectedLine)
             .Select(line => line != null && ExtractedLines.IndexOf(line) > 0)
             .ToPropertyEx(this, x => x.CanInspectPreviousLine)
@@ -230,6 +236,7 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
         BackToSetupCommand = ReactiveCommand.Create(() =>
         {
             InspectedLine = null;
+            HoveredLine = null;
             ErrorMessage = null;
             CurrentStep = ExtractionModalStep.Setup;
         });
@@ -679,6 +686,7 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
         if (item == null)
             return;
 
+        HoveredLine = null;
         InspectedLine = item;
         JumpPreviewToPageContainingLine(item);
     }
@@ -875,6 +883,7 @@ public sealed class TablatureExtractionModalViewModel : ViewModelBase
     private void DisposeExtractedLines()
     {
         InspectedLine = null;
+        HoveredLine = null;
         foreach (var item in ExtractedLines)
             item.Dispose();
 

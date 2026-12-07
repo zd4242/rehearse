@@ -129,4 +129,23 @@ public partial class TablatureExtractionModalView : ReactiveUserControl<Tablatur
     {
         e.Handled = true;
     }
+
+    private void OnLineThumbnailPointerEntered(object? sender, PointerEventArgs e)
+    {
+        if (DataContext is TablatureExtractionModalViewModel vm
+            && sender is Control { DataContext: ExtractedLineItemViewModel item })
+        {
+            vm.HoveredLine = item;
+        }
+    }
+
+    private void OnLineThumbnailPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (DataContext is TablatureExtractionModalViewModel vm
+            && sender is Control { DataContext: ExtractedLineItemViewModel item }
+            && ReferenceEquals(vm.HoveredLine, item))
+        {
+            vm.HoveredLine = null;
+        }
+    }
 }

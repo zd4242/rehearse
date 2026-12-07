@@ -23,6 +23,23 @@
         <Style Selector="Button.thumbnailZoom:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="Transparent"/>
         </Style>
+        <Style Selector="GridSplitter.reviewSplitter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="SizeWestEast"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <Border Width="2"
+                                CornerRadius="1"
+                                HorizontalAlignment="Center"
+                                Background="{DynamicResource BorderBrush}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="GridSplitter.reviewSplitter:pointerover /template/ Border > Border">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        </Style>
     </UserControl.Styles>
 
     <Panel x:Name="RootPanel" Width="1160" Height="740">
@@ -225,7 +242,13 @@
                     </StackPanel>
 
                     <!-- STEP 3: REVIEW & STITCH -->
-                    <Grid ColumnDefinitions="390,14,*" IsVisible="{Binding IsReviewStep}">
+                    <Grid IsVisible="{Binding IsReviewStep}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="400" MinWidth="260"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*" MinWidth="340"/>
+                        </Grid.ColumnDefinitions>
+
                         <!-- Left: Extracted Lines List -->
                         <Border Grid.Column="0"
                                 Background="{DynamicResource CardBackground}"
@@ -239,7 +262,7 @@
                                         <TextBlock Text="{Binding IncludedLineCount, StringFormat='{}{0} lines selected'}"
                                                    FontSize="12"
                                                    FontWeight="Medium"/>
-                                        <TextBlock Text="· click line to zoom"
+                                        <TextBlock Text="· hover to peek, click to inspect"
                                                    FontSize="11"
                                                    Foreground="{DynamicResource SubtleForeground}"/>
                                     </StackPanel>
@@ -300,10 +323,12 @@
                                                                 Focusable="False"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Stretch"
-                                                                ToolTip.Tip="Click to zoom and inspect this line"
+                                                                ToolTip.Tip="Hover to preview · Click to inspect"
+                                                                PointerEntered="OnLineThumbnailPointerEntered"
+                                                                PointerExited="OnLineThumbnailPointerExited"
                                                                 Command="{Binding $parent[UserControl].((te:TablatureExtractionModalViewModel)DataContext).InspectLineCommand}"
                                                                 CommandParameter="{Binding}">
-                                                            <Border Background="Black" CornerRadius="3" ClipToBounds="True" MaxHeight="76">
+                                                            <Border Background="Black" CornerRadius="3" ClipToBounds="True" MaxHeight="120">
                                                                 <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
                                                             </Border>
                                                         </Button>
@@ -325,8 +350,15 @@
                             </Grid>
                         </Border>
 
+                        <!-- Draggable Vertical Separator -->
+                        <GridSplitter Grid.Column="1"
+                                      Classes="reviewSplitter"
+                                      ResizeDirection="Columns"
+                                      ResizeBehavior="PreviousAndNext"/>
+
                         <!-- Right: Styling Controls + Live Fit-to-Viewport Stitched Page Preview -->
-                        <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                        <Panel Grid.Column="2">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
                             <!-- Styling Controls -->
                             <Border Grid.Row="0"
                                     Background="{DynamicResource CardBackground}"
@@ -441,6 +473,45 @@
                                 </StackPanel>
                             </Grid>
                         </Grid>
+
+                        <!-- Non-blocking Quick Hover Preview Card over Right Pane -->
+                        <Border Background="{DynamicResource ModalBackground}"
+                                BorderBrush="{DynamicResource AccentBrush}"
+                                BorderThickness="1.5"
+                                CornerRadius="8"
+                                BoxShadow="0 8 24 0 #99000000"
+                                Padding="12"
+                                Margin="8"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False"
+                                IsVisible="{Binding IsHoverPreviewVisible}">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock FontSize="13" FontWeight="SemiBold">
+                                        <Run Text="Line #"/>
+                                        <Run Text="{Binding HoveredLine.LineNumber, FallbackValue=''}"/>
+                                        <Run Text=" · "/>
+                                        <Run Text="{Binding HoveredLine.TimeRangeText, FallbackValue=''}"/>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding HoveredLine.DuplicateBadgeText, FallbackValue=''}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding HoveredLine.HasDuplicateBadge, FallbackValue=False}"/>
+                                </StackPanel>
+                                <Border Background="Black"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="6"
+                                        MaxHeight="240">
+                                    <Image Source="{Binding HoveredLine.Thumbnail}"
+                                           Stretch="Uniform"
+                                           HorizontalAlignment="Center"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        </Panel>
                     </Grid>
                 </Panel>
 
