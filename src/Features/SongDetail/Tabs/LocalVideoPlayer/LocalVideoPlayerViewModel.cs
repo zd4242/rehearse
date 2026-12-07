@@ -404,6 +404,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     // --- IMediaPlayerAdapter Methods ---
     public override bool SupportsFinePlaybackRate => true;
     public override bool SupportsLiveScrubSeek => true;
+    public override bool UsesLinearVolumeSlider => true;
 
     public override void Play()
     {

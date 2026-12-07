@@ -16,6 +16,7 @@ public interface IMediaPlayerAdapter
     IObservable<double> Volume { get; }
     bool SupportsFinePlaybackRate { get; }
     bool SupportsLiveScrubSeek { get; }
+    bool UsesLinearVolumeSlider { get; } // False if the slider needs a square-law curve to feel natural
 
     void Play();
     void Pause();

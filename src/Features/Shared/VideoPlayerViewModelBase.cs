@@ -62,6 +62,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     public virtual IObservable<bool> CanControlPlayer => IsReady;
     public virtual bool SupportsFinePlaybackRate => false;
     public virtual bool SupportsLiveScrubSeek => false;
+    public virtual bool UsesLinearVolumeSlider => false;
 
     // Compensates for the window-level LayoutTransformControl so native video controls
     // (WebView, VideoView) are sized to their correct physical bounds at any zoom level.

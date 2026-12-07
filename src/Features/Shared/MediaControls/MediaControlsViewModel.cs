@@ -144,7 +144,7 @@ public class MediaControlsViewModel : ViewModelBase
     private const double _defaultNudgeStepSec = 0.05;
     private const double _fineNudgeStepSec = 0.01;
 
-    // Volume points per keypress. The slider is square-law, so this is a fine ~2.5 points of slider
+    // Volume points per keypress. On a square-law slider this is a fine ~2.5 points of slider
     // travel near full volume and a coarser jump down in the quiet end where the curve is steep.
     private const double _volumeHotkeyStep = 5.0;
 
@@ -178,9 +178,16 @@ public class MediaControlsViewModel : ViewModelBase
             && !status.Equals("Ended", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static double VolumeToSlider(double vol) => Math.Pow(Math.Max(vol, 0) / 100.0, 0.5) * 100.0;
-    private static double SliderToVolume(double pos)
+    private double VolumeToSlider(double vol) =>
+        _player.UsesLinearVolumeSlider
+            ? Math.Clamp(vol, 0, 100)
+            : Math.Pow(Math.Max(vol, 0) / 100.0, 0.5) * 100.0;
+
+    private double SliderToVolume(double pos)
     {
+        if (_player.UsesLinearVolumeSlider)
+            return Math.Clamp(pos, 0, 100);
+
         var vol = Math.Pow(Math.Max(pos, 0) / 100.0, 2.0) * 100.0;
         return vol < 1.0 ? 0.0 : vol;  // Sub-1% volumes behave as 0 in the YT player, so snap cleanly
     }
