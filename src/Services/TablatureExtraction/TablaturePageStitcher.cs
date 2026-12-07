@@ -23,17 +23,33 @@ public sealed class TablaturePageStitcher
         var linesPerPage = Math.Clamp(opts.LinesPerPage, 1, 20);
         var pageGroups = PartitionIntoPages(includedLines, linesPerPage, opts.ManualPageBreakBeforeIndices);
 
-        // Normalize all pages to the same crisp horizontal line width.
+        // Normalize all pages to the same width and height (matching the tallest page, like printed
+        // sheet music) so shorter final pages align flush and render at the exact same scale in the carousel.
         var targetLineWidth = includedLines.Max(l => l.CleanedImage.Width);
+        var uniformPageHeight = pageGroups.Max(group => ComputeNaturalPageHeight(group, targetLineWidth, opts));
         var pages = new List<StitchedTablaturePage>(pageGroups.Count);
 
         foreach (var group in pageGroups)
         {
-            var page = RenderSinglePage(group, targetLineWidth, opts, alternateOccurrencesByLineIndex);
+            var page = RenderSinglePage(group, targetLineWidth, uniformPageHeight, opts, alternateOccurrencesByLineIndex);
             pages.Add(page);
         }
 
         return pages;
+    }
+
+    private static int ComputeNaturalPageHeight(List<CleanedTabLine> pageLines, int targetLineWidth, PageStitchOptions opts)
+    {
+        var totalLineHeight = 0;
+        foreach (var line in pageLines)
+        {
+            var scale = (double)targetLineWidth / line.CleanedImage.Width;
+            totalLineHeight += Math.Max(1, (int)Math.Round(line.CleanedImage.Height * scale));
+        }
+
+        return 2 * opts.PagePaddingPx
+               + totalLineHeight
+               + Math.Max(0, pageLines.Count - 1) * opts.LineSpacingPx;
     }
 
     public static List<List<CleanedTabLine>> PartitionIntoPages(
@@ -69,6 +85,7 @@ public sealed class TablaturePageStitcher
     private static StitchedTablaturePage RenderSinglePage(
         List<CleanedTabLine> pageLines,
         int targetLineWidth,
+        int uniformPageHeight,
         PageStitchOptions opts,
         IReadOnlyDictionary<int, List<TablatureTimeRange>>? alternateOccurrencesByLineIndex)
     {
@@ -92,9 +109,10 @@ public sealed class TablaturePageStitcher
         }
 
         var pageWidth = targetLineWidth + 2 * opts.PagePaddingPx;
-        var pageHeight = 2 * opts.PagePaddingPx
-                         + processedImages.Sum(p => p.ScaledHeight)
-                         + Math.Max(0, processedImages.Count - 1) * opts.LineSpacingPx;
+        var naturalHeight = 2 * opts.PagePaddingPx
+                            + processedImages.Sum(p => p.ScaledHeight)
+                            + Math.Max(0, processedImages.Count - 1) * opts.LineSpacingPx;
+        var pageHeight = Math.Max(naturalHeight, uniformPageHeight);
 
         var pageBg = ResolvePageBackground(pageLines[0], opts.ColorMode);
 

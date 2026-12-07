@@ -33,6 +33,10 @@ public class TablaturePageStitcherTests
         Assert.Equal(4, pages[1].LineSyncInfos.Count);
         Assert.Single(pages[0].LineSyncInfos[0].AlternateOccurrences!);
 
+        // Shorter page (2 lines) matches full page (4 lines) dimensions so carousel widths stay uniform.
+        Assert.Equal(pages[1].Width, pages[0].Width);
+        Assert.Equal(pages[1].Height, pages[0].Height);
+
         foreach (var page in pages)
         {
             using var decoded = SKBitmap.Decode(page.PngBytes);
