@@ -21,7 +21,9 @@ public sealed class ExtractedLineItemViewModel : ReactiveObject, IDisposable
     public bool HasDuplicateBadge => !string.IsNullOrEmpty(DuplicateBadgeText);
     public bool IsMusicalRepeat => Source.Classification == DuplicateClassification.MusicalRepeat;
     public bool IsAutoExcludedDuplicate =>
-        Source.Classification is DuplicateClassification.DuplicateConsecutive or DuplicateClassification.DuplicateRepeatedBlock;
+        Source.Classification is DuplicateClassification.DuplicateConsecutive
+            or DuplicateClassification.DuplicateRepeatedBlock
+            or DuplicateClassification.DuplicateOccluded;
 
     [Reactive] public bool IsIncluded { get; set; }
     [Reactive] public bool UseRawFrame { get; set; }
@@ -69,6 +71,7 @@ public sealed class ExtractedLineItemViewModel : ReactiveObject, IDisposable
         {
             DuplicateClassification.DuplicateRepeatedBlock => $"Repeated section · matches {target}",
             DuplicateClassification.DuplicateConsecutive => $"Consecutive repeat · matches {target}",
+            DuplicateClassification.DuplicateOccluded => $"Occluded · matches {target}",
             DuplicateClassification.MusicalRepeat => $"Matches {target}",
             _ => null
         };

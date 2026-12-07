@@ -47,6 +47,7 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
         var bands = regionDetector.DetectStaffBandsInFrame(
             gray, cleanedImage.Width, cleanedImage.Height, lineCount: 6, minSpanRatio: 0.45);
         IReadOnlyList<int> staffRows = bands.Count > 0 ? bands[0].LineRows : [];
+        ImageRect? staffBounds = bands.Count > 0 ? bands[0].Bounds : null;
 
         return new CleanedTabLine(
             Index: index,
@@ -59,7 +60,8 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
             BackgroundColor: bgColor,
             StaffRows: staffRows,
             MeasureHeaderSample: seg.MeasureHeaderSample,
-            ActiveStartSeconds: seg.ActiveStartSeconds);
+            ActiveStartSeconds: seg.ActiveStartSeconds,
+            StaffBounds: staffBounds);
     }
 
     public BgrImage ComputePlayheadFreeComposite(IReadOnlyList<BgrImage> frames, RgbColor bgColor)
@@ -231,11 +233,17 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
                 .Where(r => r >= 0 && r < trimRect.Height)
                 .ToList();
 
+            ImageRect? shiftedStaffBounds = line.StaffBounds is { } sb
+                ? new ImageRect(sb.X - trimRect.X, sb.Y - trimRect.Y, sb.Width, sb.Height)
+                    .Clamp(trimRect.Width, trimRect.Height)
+                : null;
+
             trimmed.Add(line with
             {
                 CleanedImage = line.CleanedImage.Crop(trimRect),
                 RawImage = line.RawImage.Crop(trimRect),
-                StaffRows = shiftedStaffRows
+                StaffRows = shiftedStaffRows,
+                StaffBounds = shiftedStaffBounds
             });
         }
 

@@ -15,6 +15,9 @@ public sealed class TablatureDeduplicator
     private const double _globalMatchThreshold = 0.84;
     private const double _quarterMatchThreshold = 0.74;
     private const double _quarterNccThreshold = 0.72;
+    private const double _occludedSpanRatioThreshold = 0.85;
+    private const double _occludedSubSpanIoUThreshold = 0.88;
+    private const double _occludedSubSpanNccThreshold = 0.85;
     private const int _maxShiftX = 4;
     private const int _maxShiftY = 2;
 
@@ -40,6 +43,7 @@ public sealed class TablatureDeduplicator
         var normalized = BuildNormalizedContentMasks(lines);
         var (groupIds, firstOccurrenceIndex, matchConfidences) = GroupSimilarLines(normalized);
         var classifications = ClassifySequenceRepeats(groupIds, lines.Count);
+        MarkOccludedAdjacentDuplicates(lines, normalized, groupIds, firstOccurrenceIndex, matchConfidences, classifications);
 
         var results = new List<DeduplicatedTabLine>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
@@ -399,6 +403,138 @@ public sealed class TablatureDeduplicator
         }
 
         return classifications;
+    }
+
+    /// <summary>
+    /// Detects adjacent pairs where one line has a truncated horizontal staff span (e.g., an intro
+    /// finger-notation box, subscribe popup, or end-screen card covering part of the staff) whose
+    /// unoccluded staff region matches its full-width neighbor. Marks the occluded copy as
+    /// DuplicateOccluded while keeping the clean full-width line included.
+    /// </summary>
+    private static void MarkOccludedAdjacentDuplicates(
+        IReadOnlyList<CleanedTabLine> lines,
+        List<LineContentSignature> signatures,
+        int[] groupIds,
+        int[] firstOccurrenceIndex,
+        double[] matchConfidences,
+        DuplicateClassification[] classifications)
+    {
+        for (var i = 0; i < lines.Count - 1; i++)
+        {
+            if (groupIds[i] == groupIds[i + 1])
+                continue;
+
+            var boundsA = lines[i].StaffBounds;
+            var boundsB = lines[i + 1].StaffBounds;
+            if (boundsA is not { IsEmpty: false } a || boundsB is not { IsEmpty: false } b)
+                continue;
+
+            int shorterIdx;
+            int longerIdx;
+            ImageRect shorterBounds;
+
+            if (a.Width < b.Width * _occludedSpanRatioThreshold)
+            {
+                shorterIdx = i;
+                longerIdx = i + 1;
+                shorterBounds = a;
+            }
+            else if (b.Width < a.Width * _occludedSpanRatioThreshold)
+            {
+                shorterIdx = i + 1;
+                longerIdx = i;
+                shorterBounds = b;
+            }
+            else
+            {
+                continue;
+            }
+
+            if (classifications[shorterIdx] is DuplicateClassification.DuplicateConsecutive
+                or DuplicateClassification.DuplicateRepeatedBlock
+                or DuplicateClassification.DuplicateOccluded)
+            {
+                continue;
+            }
+
+            var srcWidth = Math.Max(1, lines[shorterIdx].CleanedImage.Width);
+            var sigShorter = signatures[shorterIdx];
+            var sigLonger = signatures[longerIdx];
+            var scaleX = (double)sigShorter.Width / srcWidth;
+
+            // Inset slightly from the occlusion boundary so popup borders aren't included.
+            var x0 = Math.Clamp((int)Math.Round(shorterBounds.X * scaleX) + 4, 0, sigShorter.Width - 1);
+            var x1 = Math.Clamp((int)Math.Round(shorterBounds.Right * scaleX) - 4, x0 + 1, sigShorter.Width);
+            if (x1 - x0 < sigShorter.Width * 0.30)
+                continue;
+
+            var (iou, ncc) = ComputeSubSpanSimilarity(sigShorter, sigLonger, x0, x1);
+            if (iou >= _occludedSubSpanIoUThreshold && ncc >= _occludedSubSpanNccThreshold)
+            {
+                classifications[shorterIdx] = DuplicateClassification.DuplicateOccluded;
+                groupIds[shorterIdx] = groupIds[longerIdx];
+                firstOccurrenceIndex[shorterIdx] = longerIdx;
+                matchConfidences[shorterIdx] = 0.5 * iou + 0.5 * ncc;
+            }
+        }
+    }
+
+    private static (double IoU, double Ncc) ComputeSubSpanSimilarity(
+        LineContentSignature a,
+        LineContentSignature b,
+        int x0,
+        int x1)
+    {
+        var countA = 0;
+        var countB = 0;
+        var hitA = 0;
+        var hitB = 0;
+        double dot = 0;
+        double normA = 0;
+        double normB = 0;
+
+        for (var y = 0; y < a.Height; y++)
+        {
+            var row = y * a.Width;
+            for (var x = x0; x < x1; x++)
+            {
+                var idx = row + x;
+                var activeA = a.Mask[idx] != 0;
+                var activeB = b.Mask[idx] != 0;
+
+                if (activeA)
+                {
+                    countA++;
+                    if (b.DilatedMask[idx] != 0)
+                        hitA++;
+                }
+
+                if (activeB)
+                {
+                    countB++;
+                    if (a.DilatedMask[idx] != 0)
+                        hitB++;
+                }
+
+                if (activeA || activeB)
+                {
+                    var valA = Math.Abs(a.Gray[idx] - a.BgLuma);
+                    var valB = Math.Abs(b.Gray[idx] - b.BgLuma);
+                    dot += valA * valB;
+                    normA += valA * valA;
+                    normB += valB * valB;
+                }
+            }
+        }
+
+        var total = countA + countB;
+        if (total < 16)
+            return (0, 0);
+
+        var iou = (double)(hitA + hitB) / total;
+        var denom = Math.Sqrt(normA * normB);
+        var ncc = denom > 1e-6 ? dot / denom : 0;
+        return (iou, ncc);
     }
 
     private static byte[] ResizeGrayNearest(byte[] src, int srcW, int srcH, int dstW, int dstH)

@@ -132,6 +132,7 @@ public enum DuplicateClassification
     Unique,
     DuplicateConsecutive,
     DuplicateRepeatedBlock,
+    DuplicateOccluded,
     MusicalRepeat
 }
 
@@ -192,7 +193,8 @@ public sealed record CleanedTabLine(
     RgbColor BackgroundColor,
     IReadOnlyList<int> StaffRows,
     BgrImage? MeasureHeaderSample = null,
-    double ActiveStartSeconds = 0);
+    double ActiveStartSeconds = 0,
+    ImageRect? StaffBounds = null);
 
 public sealed record DeduplicatedTabLine(
     CleanedTabLine Line,
