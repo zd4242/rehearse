@@ -115,8 +115,9 @@ public sealed class TablatureHorizontalOverlapMerger
         var bestOv = -1;
         var bestScore = 0.0;
 
-        // Coarse scan (step 2px) anchored to actual ink bounds (ignoring blank outer margins).
-        for (var ov = minOv; ov <= maxOv; ov += 2)
+        // Scan every 1px overlap width: thin fret digits create razor-sharp 1px alignment peaks
+        // that a 2px stride can step right over.
+        for (var ov = minOv; ov <= maxOv; ov++)
         {
             var (ncc, iou) = EvaluateOverlap(sigA, sigB, compLeftEnd, compRightStart, ov);
             if (ncc >= _minOverlapNcc && iou >= _minOverlapIoU)
@@ -132,23 +133,6 @@ public sealed class TablatureHorizontalOverlapMerger
 
         if (bestOv < 0)
             return default;
-
-        // Fine 1px refinement around the coarse winner.
-        var refineStart = Math.Max(minOv, bestOv - 3);
-        var refineEnd = Math.Min(maxOv, bestOv + 3);
-        for (var ov = refineStart; ov <= refineEnd; ov++)
-        {
-            var (ncc, iou) = EvaluateOverlap(sigA, sigB, compLeftEnd, compRightStart, ov);
-            if (ncc >= _minOverlapNcc && iou >= _minOverlapIoU)
-            {
-                var score = 0.5 * ncc + 0.5 * iou;
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    bestOv = ov;
-                }
-            }
-        }
 
         // Convert to full-resolution pixels and refine to exact 1px alignment.
         var scaleToFull = (double)w / compW;
