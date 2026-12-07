@@ -113,7 +113,8 @@ public sealed class StaticSwappingLineExtractor(
                 var inkMask = ImageProcessingPrimitives.ComputeAdaptiveInkStrokeMask(smallGray, sw, sh);
                 ImageProcessingPrimitives.SuppressTallVerticalLines(inkMask, sw, sh);
                 var dilatedMask = ImageProcessingPrimitives.DilateBinaryMask(inkMask, sw, sh, radius: 1);
-                var signature = new FrameSignature(sw, sh, inkMask, dilatedMask);
+                var bgLuma = (byte)Math.Clamp(Math.Round(ImageProcessingPrimitives.EstimateBackgroundColor(cropped).Luma), 0, 255);
+                var signature = new FrameSignature(sw, sh, smallGray, bgLuma, inkMask, dilatedMask);
 
                 var emitted = trackers[s].HandleTabFrame(frame.TimestampSeconds, cropped, signature);
                 if (emitted != null)
@@ -139,7 +140,7 @@ public sealed class StaticSwappingLineExtractor(
             (sampleRejection != null ? $", sampleRejection=({sampleRejection})" : string.Empty));
     }
 
-    private sealed record FrameSignature(int Width, int Height, byte[] Mask, byte[] DilatedMask);
+    private sealed record FrameSignature(int Width, int Height, byte[] Gray, byte BgLuma, byte[] Mask, byte[] DilatedMask);
 
     private sealed class ActiveSegmentBuilder
     {
@@ -256,8 +257,7 @@ public sealed class StaticSwappingLineExtractor(
                     return null;
                 }
 
-                var pendingSim = CompareSignatures(_pending.ReferenceSignature, signature);
-                if (pendingSim >= options.TransitionSimilarityThreshold)
+                if (IsSameLine(_pending.ReferenceSignature, signature, options))
                 {
                     _pending.AddFrame(timestamp, frame, options.MaxFramesPerSegment);
                     if (_pending.TotalObservedFrames >= options.MinStableFrames)
@@ -274,8 +274,7 @@ public sealed class StaticSwappingLineExtractor(
                 return null;
             }
 
-            var activeSim = CompareSignatures(_active.ReferenceSignature, signature);
-            if (activeSim >= options.TransitionSimilarityThreshold)
+            if (IsSameLine(_active.ReferenceSignature, signature, options))
             {
                 _pending = null;
                 _active.AddFrame(timestamp, frame, options.MaxFramesPerSegment);
@@ -297,8 +296,7 @@ public sealed class StaticSwappingLineExtractor(
                 return null;
             }
 
-            var simToPending = CompareSignatures(_pending.ReferenceSignature, signature);
-            if (simToPending >= options.TransitionSimilarityThreshold)
+            if (IsSameLine(_pending.ReferenceSignature, signature, options))
             {
                 _pending.AddFrame(timestamp, frame, options.MaxFramesPerSegment);
                 if (_pending.TotalObservedFrames >= options.MinStableFrames)
@@ -331,13 +329,60 @@ public sealed class StaticSwappingLineExtractor(
             return result;
         }
 
-        private static double CompareSignatures(FrameSignature a, FrameSignature b)
+        private static bool IsSameLine(FrameSignature a, FrameSignature b, LineExtractionOptions opts)
         {
             if (a.Width != b.Width || a.Height != b.Height)
-                return 0;
+                return false;
 
-            return ImageProcessingPrimitives.ComputeDilatedMaskIoU(
+            var iou = ImageProcessingPrimitives.ComputeDilatedMaskIoU(
                 a.Mask, a.DilatedMask, b.Mask, b.DilatedMask, a.Width, a.Height);
+            if (iou < opts.TransitionSimilarityThreshold)
+                return false;
+
+            // Compare grayscale ink contrast across 4 horizontal quarters so two lines sharing
+            // similar beat/chord layouts (or differing in only 1-2 measures) still split cleanly.
+            var quarters = 4;
+            var quarterW = Math.Max(1, a.Width / quarters);
+            var minQuarterNcc = 1.0;
+
+            for (var q = 0; q < quarters; q++)
+            {
+                var x0 = q * quarterW;
+                var x1 = q == quarters - 1 ? a.Width : (q + 1) * quarterW;
+
+                double dot = 0;
+                double normA = 0;
+                double normB = 0;
+                var activePixels = 0;
+
+                for (var y = 0; y < a.Height; y++)
+                {
+                    var row = y * a.Width;
+                    for (var x = x0; x < x1; x++)
+                    {
+                        var idx = row + x;
+                        if (a.Mask[idx] == 0 && b.Mask[idx] == 0)
+                            continue;
+
+                        activePixels++;
+                        var valA = Math.Abs(a.Gray[idx] - a.BgLuma);
+                        var valB = Math.Abs(b.Gray[idx] - b.BgLuma);
+                        dot += valA * valB;
+                        normA += valA * valA;
+                        normB += valB * valB;
+                    }
+                }
+
+                if (activePixels < 10)
+                    continue;
+
+                var denom = Math.Sqrt(normA * normB);
+                var qNcc = denom > 1e-6 ? dot / denom : 1.0;
+                if (qNcc < minQuarterNcc)
+                    minQuarterNcc = qNcc;
+            }
+
+            return minQuarterNcc >= opts.TransitionInkNccThreshold;
         }
     }
 }

@@ -99,6 +99,27 @@ public class StaticSwappingLineExtractorTests
         Assert.Equal(1, segments[3].SlotIndex);
     }
 
+    [Fact]
+    public async Task ExtractSegmentsAsync_SameRhythmDifferentFrets_SplitsIntoDistinctSegments()
+    {
+        // Reproduces consecutive lines with identical beat/chord positions (e.g. waltz systems)
+        // that differ in fret digits: must split into 2 segments rather than merging into 1.
+        var crop = new ImageRect(40, 368, 720, 114);
+        var frames = new List<VideoFrame>
+        {
+            new(0.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, false, SyntheticTabFrameBuilder.PatternA, includeFretboardDistractor: false, includeStandardNotation: false, verticalPlayheadXRatio: 0.2)),
+            new(1.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, false, SyntheticTabFrameBuilder.PatternA, includeFretboardDistractor: false, includeStandardNotation: false, verticalPlayheadXRatio: 0.6)),
+            new(2.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, false, SyntheticTabFrameBuilder.PatternAWithOneChangedDigit, includeFretboardDistractor: false, includeStandardNotation: false, verticalPlayheadXRatio: 0.2)),
+            new(3.0, SyntheticTabFrameBuilder.RenderTutorialFrame(800, 540, false, SyntheticTabFrameBuilder.PatternAWithOneChangedDigit, includeFretboardDistractor: false, includeStandardNotation: false, verticalPlayheadXRatio: 0.6))
+        };
+
+        var segments = await _extractor.ExtractSegmentsAsync(ToAsyncEnumerable(frames), [crop]);
+
+        Assert.Equal(2, segments.Count);
+        Assert.Equal(0.0, segments[0].StartSeconds);
+        Assert.Equal(2.0, segments[1].StartSeconds);
+    }
+
     private static async IAsyncEnumerable<VideoFrame> ToAsyncEnumerable(IEnumerable<VideoFrame> items)
     {
         foreach (var item in items)

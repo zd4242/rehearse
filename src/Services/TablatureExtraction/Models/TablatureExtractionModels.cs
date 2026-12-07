@@ -166,10 +166,11 @@ public sealed record TablatureRegionProposal(
 }
 
 public sealed record LineExtractionOptions(
-    double TransitionSimilarityThreshold = 0.68,
+    double TransitionSimilarityThreshold = 0.80,
     int MinStableFrames = 2,
     int MaxFramesPerSegment = 25,
-    double PresenceConfidenceThreshold = 0.30);
+    double PresenceConfidenceThreshold = 0.30,
+    double TransitionInkNccThreshold = 0.72);
 
 public sealed record ExtractedLineSegment(
     int SlotIndex,

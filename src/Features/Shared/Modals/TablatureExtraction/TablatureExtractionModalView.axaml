@@ -249,8 +249,10 @@
                                               FontSize="11.5"/>
                                 </Grid>
 
-                                <ScrollViewer Grid.Row="1"
+                                <ScrollViewer x:Name="LinesListScrollViewer"
+                                              Grid.Row="1"
                                               VerticalScrollBarVisibility="Auto"
+                                              BringIntoViewOnFocusChange="False"
                                               input:MiddleMouseAutoScroll.IsEnabled="True">
                                     <ItemsControl ItemsSource="{Binding ExtractedLines}">
                                         <ItemsControl.ItemTemplate>
@@ -295,6 +297,7 @@
                                                         </Grid>
 
                                                         <Button Classes="thumbnailZoom"
+                                                                Focusable="False"
                                                                 HorizontalAlignment="Stretch"
                                                                 HorizontalContentAlignment="Stretch"
                                                                 ToolTip.Tip="Click to zoom and inspect this line"
