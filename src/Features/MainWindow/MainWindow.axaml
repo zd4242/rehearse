@@ -38,6 +38,9 @@ mc:Ignorable="d"
             <Setter Property="Height" Value="30"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
             <Setter Property="Padding" Value="0"/>
         </Style>
         <Style Selector="Button.TitleBarButton:pointerover /template/ ContentPresenter">

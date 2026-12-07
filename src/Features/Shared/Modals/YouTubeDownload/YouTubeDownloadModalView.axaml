@@ -7,64 +7,32 @@
              x:Class="Rehearse.Features.Shared.Modals.YouTubeDownload.YouTubeDownloadModalView"
              x:DataType="youTubeDownload:YouTubeDownloadModalViewModel">
 
-    <UserControl.Styles>
-        <Style Selector="Button.advancedToggle">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0,4"/>
-            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.advancedToggle:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-        </Style>
-        <Style Selector="Button.advancedToggle:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-        </Style>
-        <Style Selector="Button.advancedToggle:disabled">
-            <Setter Property="Opacity" Value="0.45"/>
-        </Style>
-        <Style Selector="Button.advancedToggle:disabled /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
-        </Style>
-    </UserControl.Styles>
-
     <Border Padding="24" Width="440">
         <StackPanel Spacing="16">
             <!-- Header -->
             <StackPanel Spacing="4">
                 <TextBlock Text="Download Video"
-                           FontSize="18"
-                           FontWeight="SemiBold"/>
+                           Classes="modalTitle"/>
                 <TextBlock Text="{Binding VideoTitle}"
-                           FontSize="12.5"
-                           Foreground="{DynamicResource MutedForeground}"
-                           TextWrapping="Wrap"
+                           Classes="modalSubtitle"
                            MaxLines="2"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding VideoTitle}"
                            IsVisible="{Binding VideoTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
 
-            <Border Height="1" Background="{DynamicResource BorderBrush}"/>
+            <Border Classes="divider"/>
 
             <!-- Loading State -->
             <StackPanel IsVisible="{Binding IsLoadingData}" Spacing="10" Margin="0,12">
                 <ProgressBar IsIndeterminate="True" HorizontalAlignment="Stretch"/>
                 <TextBlock Text="Fetching video formats..."
-                           FontSize="12.5"
-                           Foreground="{DynamicResource MutedForeground}"
+                           Classes="modalSubtitle"
                            HorizontalAlignment="Center"/>
             </StackPanel>
 
             <!-- Error State -->
-            <Border Background="{DynamicResource ErrorBackground}"
-                    BorderBrush="{DynamicResource DangerForeground}"
-                    BorderThickness="1"
-                    CornerRadius="6"
-                    Padding="12,10"
+            <Border Classes="errorBanner"
                     IsVisible="{Binding LoadErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <TextBlock Text="{Binding LoadErrorMessage}"
                            Foreground="{DynamicResource ErrorBrush}"
@@ -75,10 +43,7 @@
             <!-- Main Options -->
             <StackPanel Spacing="14" IsVisible="{Binding HasLoadedData}">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="Video Quality"
-                               FontSize="12.5"
-                               FontWeight="Medium"
-                               Foreground="{DynamicResource MutedForeground}"/>
+                    <TextBlock Text="Video Quality" Classes="fieldLabel"/>
                     <ComboBox ItemsSource="{Binding VideoStreams}"
                               SelectedItem="{Binding SelectedVideoStream}"
                               HorizontalAlignment="Stretch"
@@ -90,15 +55,14 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                     <TextBlock Text="{Binding DownloadSummary}"
-                               FontSize="12"
-                               Foreground="{DynamicResource SubtleForeground}"
+                               Classes="helperText"
                                Margin="2,2,0,0"
                                IsVisible="{Binding DownloadSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 </StackPanel>
 
                 <!-- Collapsible Advanced Options -->
                 <StackPanel Spacing="8">
-                    <Button Classes="advancedToggle"
+                    <Button Classes="disclosure"
                             Command="{Binding ToggleAdvancedCommand}"
                             HorizontalAlignment="Left"
                             IsEnabled="{Binding !IsDownloading}">

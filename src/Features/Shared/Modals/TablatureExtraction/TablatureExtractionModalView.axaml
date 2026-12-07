@@ -43,38 +43,30 @@
     </UserControl.Styles>
 
     <Panel x:Name="RootPanel" Width="1160" Height="740">
-        <Border Padding="22">
-            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
+        <Border Padding="24">
+            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
                 <!-- Header -->
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="2">
+                    <StackPanel Spacing="3">
                         <TextBlock Text="Extract Tablature from Video"
-                                   FontSize="17"
-                                   FontWeight="SemiBold"/>
+                                   Classes="modalTitle"/>
                         <TextBlock Text="Step 1 of 2 · Confirm tablature region and time range"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource MutedForeground}"
+                                   Classes="modalSubtitle"
                                    IsVisible="{Binding IsSetupStep}"/>
                         <TextBlock Text="Extracting and cleaning tablature lines..."
-                                   FontSize="12"
-                                   Foreground="{DynamicResource MutedForeground}"
+                                   Classes="modalSubtitle"
                                    IsVisible="{Binding IsExtractingStep}"/>
                         <TextBlock Text="Step 2 of 2 · Review lines, duplicates, and page layout"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource MutedForeground}"
+                                   Classes="modalSubtitle"
                                    IsVisible="{Binding IsReviewStep}"/>
                     </StackPanel>
                 </Grid>
 
-                <Border Grid.Row="1" Height="1" Background="{DynamicResource BorderBrush}"/>
+                <Border Grid.Row="1" Classes="divider"/>
 
                 <!-- Error Banner -->
                 <Border Grid.Row="2"
-                        Background="{DynamicResource ErrorBackground}"
-                        BorderBrush="{DynamicResource DangerForeground}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="10,8"
+                        Classes="errorBanner"
                         IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <TextBlock Text="{Binding ErrorMessage}"
                                Foreground="{DynamicResource ErrorBrush}"
@@ -85,14 +77,12 @@
                 <!-- Main Body (stretches to fill available responsive height) -->
                 <Panel Grid.Row="3">
                     <!-- STEP 1: SETUP (REGION & RANGE) -->
-                    <Grid ColumnDefinitions="*,16,270" IsVisible="{Binding IsSetupStep}">
+                    <Grid ColumnDefinitions="*,16,280" IsVisible="{Binding IsSetupStep}">
                         <!-- Left: Video Frame Preview + Crop Overlay -->
-                        <Grid Grid.Column="0" RowDefinitions="*,Auto" RowSpacing="8">
+                        <Grid Grid.Column="0" RowDefinitions="*,Auto" RowSpacing="10">
                             <Border Grid.Row="0"
-                                    Background="{DynamicResource DeepBackground}"
-                                    BorderBrush="{DynamicResource BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="6"
+                                    Classes="recessed"
+                                    CornerRadius="8"
                                     ClipToBounds="True">
                                 <Panel>
                                     <te:TablatureCropOverlayControl PreviewBitmap="{Binding PreviewFrameBitmap}"
@@ -108,10 +98,8 @@
                                                 IsVisible="{Binding IsScanning}">
                                         <ProgressBar IsIndeterminate="True"/>
                                         <TextBlock Text="{Binding ScanStatusText}"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource MutedForeground}"
-                                                   HorizontalAlignment="Center"
-                                                   TextWrapping="Wrap"/>
+                                                   Classes="modalSubtitle"
+                                                   HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Panel>
                             </Border>
@@ -119,20 +107,23 @@
                             <!-- Preview Scrubber & Layout Summary -->
                             <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
                                 <Button Grid.Column="0"
+                                        Classes="subtle compact"
                                         Content="-10s"
-                                        FontSize="11.5"
-                                        Padding="8,4"
                                         Command="{Binding JumpPreviewBackCommand}"/>
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding PreviewTimestampText}"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource MutedForeground}"
-                                           VerticalAlignment="Center"
-                                           Margin="8,0"/>
+                                <Border Grid.Column="1"
+                                        Classes="recessed"
+                                        Padding="10,3"
+                                        Margin="6,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding PreviewTimestampText}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource PrimaryForeground}"
+                                               VerticalAlignment="Center"/>
+                                </Border>
                                 <Button Grid.Column="2"
+                                        Classes="subtle compact"
                                         Content="+10s"
-                                        FontSize="11.5"
-                                        Padding="8,4"
                                         Command="{Binding JumpPreviewForwardCommand}"/>
                                 <TextBlock Grid.Column="3"
                                            Text="{Binding LayoutSummaryText}"
@@ -141,84 +132,78 @@
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"
                                            ToolTip.Tip="{Binding LayoutSummaryText}"
-                                           Margin="10,0,8,0"/>
+                                           Margin="12,0,10,0"/>
                                 <Button Grid.Column="4"
+                                        Classes="subtle compact"
                                         Content="Rescan"
-                                        FontSize="11.5"
-                                        Padding="8,4"
                                         Command="{Binding RescanCommand}"/>
                             </Grid>
                         </Grid>
 
-                        <!-- Right: Options -->
-                        <StackPanel Grid.Column="2" Spacing="10">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Source Video"
-                                           FontSize="12"
-                                           FontWeight="Medium"
-                                           Foreground="{DynamicResource MutedForeground}"/>
-                                <ComboBox ItemsSource="{Binding AvailableVideos}"
-                                          SelectedItem="{Binding SelectedVideo}"
-                                          HorizontalAlignment="Stretch"
-                                          IsEnabled="{Binding !IsScanning}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Title}"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                            </StackPanel>
+                        <!-- Right: Options Card -->
+                        <Border Grid.Column="2"
+                                Classes="card"
+                                Padding="16"
+                                VerticalAlignment="Stretch">
+                            <StackPanel Spacing="14">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Source Video" Classes="fieldLabel"/>
+                                    <ComboBox ItemsSource="{Binding AvailableVideos}"
+                                              SelectedItem="{Binding SelectedVideo}"
+                                              HorizontalAlignment="Stretch"
+                                              IsEnabled="{Binding !IsScanning}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Title}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
 
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Destination"
-                                           FontSize="12"
-                                           FontWeight="Medium"
-                                           Foreground="{DynamicResource MutedForeground}"/>
-                                <ComboBox ItemsSource="{Binding AvailableDestinations}"
-                                          SelectedItem="{Binding SelectedDestination}"
-                                          HorizontalAlignment="Stretch">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding DisplayName}"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <TextBox Text="{Binding NewTabTitle, Mode=TwoWay}"
-                                         Watermark="New tab title"
-                                         IsVisible="{Binding IsCreatingNewTab}"/>
-                            </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Destination" Classes="fieldLabel"/>
+                                    <ComboBox ItemsSource="{Binding AvailableDestinations}"
+                                              SelectedItem="{Binding SelectedDestination}"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DisplayName}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBox Text="{Binding NewTabTitle, Mode=TwoWay}"
+                                             Watermark="New tab title"
+                                             IsVisible="{Binding IsCreatingNewTab}"/>
+                                </StackPanel>
 
-                            <CheckBox Content="Include standard notation"
-                                      IsChecked="{Binding IncludeStandardNotation}"
-                                      IsVisible="{Binding HasStandardNotationOption}"
-                                      FontSize="12"/>
+                                <CheckBox Content="Include standard notation"
+                                          IsChecked="{Binding IncludeStandardNotation}"
+                                          IsVisible="{Binding HasStandardNotationOption}"/>
 
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Time Range"
-                                           FontSize="12"
-                                           FontWeight="Medium"
-                                           Foreground="{DynamicResource MutedForeground}"/>
-                                <ComboBox ItemsSource="{Binding TimeRangePresets}"
-                                          SelectedItem="{Binding SelectedTimeRangePreset}"
-                                          HorizontalAlignment="Stretch">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding DisplayName}"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <Grid ColumnDefinitions="*,8,*">
-                                    <TextBox Grid.Column="0"
-                                             Text="{Binding StartTimeText, Mode=TwoWay}"
-                                             Watermark="Start (0:00)"
-                                             FontSize="12"/>
-                                    <TextBox Grid.Column="2"
-                                             Text="{Binding EndTimeText, Mode=TwoWay}"
-                                             Watermark="End"
-                                             FontSize="12"/>
-                                </Grid>
+                                <Border Classes="divider"/>
+
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Time Range" Classes="fieldLabel"/>
+                                    <ComboBox ItemsSource="{Binding TimeRangePresets}"
+                                              SelectedItem="{Binding SelectedTimeRangePreset}"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DisplayName}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Grid ColumnDefinitions="*,8,*">
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding StartTimeText, Mode=TwoWay}"
+                                                 Watermark="Start (0:00)"/>
+                                        <TextBox Grid.Column="2"
+                                                 Text="{Binding EndTimeText, Mode=TwoWay}"
+                                                 Watermark="End"/>
+                                    </Grid>
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
+                        </Border>
                     </Grid>
 
                     <!-- STEP 2: EXTRACTING PROGRESS -->
@@ -305,16 +290,16 @@
                                                                            IsVisible="{Binding HasDuplicateBadge}"/>
                                                             </StackPanel>
                                                             <Button Grid.Column="2"
+                                                                    Classes="subtle compact"
                                                                     Content="↑"
-                                                                    FontSize="10.5"
-                                                                    Padding="5,2"
+                                                                    Padding="6,2"
                                                                     Margin="2,0"
                                                                     Command="{Binding $parent[UserControl].((te:TablatureExtractionModalViewModel)DataContext).MoveLineUpCommand}"
                                                                     CommandParameter="{Binding}"/>
                                                             <Button Grid.Column="3"
+                                                                    Classes="subtle compact"
                                                                     Content="↓"
-                                                                    FontSize="10.5"
-                                                                    Padding="5,2"
+                                                                    Padding="6,2"
                                                                     Command="{Binding $parent[UserControl].((te:TablatureExtractionModalViewModel)DataContext).MoveLineDownCommand}"
                                                                     CommandParameter="{Binding}"/>
                                                         </Grid>
@@ -437,13 +422,11 @@
                             <!-- Page Navigator & Preview Zoom -->
                             <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
                                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                                    <Button Content="Previous"
-                                            FontSize="11.5"
-                                            Padding="10,4"
+                                    <Button Classes="subtle compact"
+                                            Content="Previous"
                                             Command="{Binding PreviousPreviewPageCommand}"/>
-                                    <Button Content="Next"
-                                            FontSize="11.5"
-                                            Padding="10,4"
+                                    <Button Classes="subtle compact"
+                                            Content="Next"
                                             Command="{Binding NextPreviewPageCommand}"/>
                                 </StackPanel>
                                 <TextBlock Grid.Column="1"
@@ -452,25 +435,24 @@
                                            Foreground="{DynamicResource MutedForeground}"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                    <Button Content="-"
-                                            FontSize="12"
-                                            Padding="8,3"
-                                            ToolTip.Tip="Zoom out preview (Ctrl+Scroll)"
-                                            Command="{Binding PreviewZoomOutCommand}"/>
-                                    <Button Content="{Binding PreviewZoomText}"
-                                            FontSize="11.5"
-                                            Padding="8,3"
-                                            MinWidth="52"
-                                            HorizontalContentAlignment="Center"
-                                            ToolTip.Tip="Fit page to preview (100%)"
-                                            Command="{Binding PreviewResetZoomCommand}"/>
-                                    <Button Content="+"
-                                            FontSize="12"
-                                            Padding="8,3"
-                                            ToolTip.Tip="Zoom in preview (Ctrl+Scroll)"
-                                            Command="{Binding PreviewZoomInCommand}"/>
-                                </StackPanel>
+                                <Border Grid.Column="2" Classes="stepperCapsule" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Classes="stepperButton"
+                                                ToolTip.Tip="Zoom out preview (Ctrl+Scroll)"
+                                                Command="{Binding PreviewZoomOutCommand}">
+                                            <Path Data="M0,5 H10"/>
+                                        </Button>
+                                        <Button Classes="stepperButton level"
+                                                Content="{Binding PreviewZoomText}"
+                                                ToolTip.Tip="Fit page to preview (100%)"
+                                                Command="{Binding PreviewResetZoomCommand}"/>
+                                        <Button Classes="stepperButton"
+                                                ToolTip.Tip="Zoom in preview (Ctrl+Scroll)"
+                                                Command="{Binding PreviewZoomInCommand}">
+                                            <Path Data="M0,5 H10 M5,0 V10"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
                             </Grid>
                         </Grid>
 
@@ -576,20 +558,18 @@
                         </StackPanel>
 
                         <Button Grid.Column="1"
+                                Classes="subtle compact"
                                 Content="← Prev"
-                                FontSize="12"
-                                Padding="10,4"
                                 Margin="0,0,6,0"
                                 Command="{Binding InspectPreviousLineCommand}"/>
                         <Button Grid.Column="2"
+                                Classes="subtle compact"
                                 Content="Next →"
-                                FontSize="12"
-                                Padding="10,4"
                                 Margin="0,0,10,0"
                                 Command="{Binding InspectNextLineCommand}"/>
                         <Button Grid.Column="3"
+                                Classes="subtle compact"
                                 Content="Close"
-                                FontSize="12"
                                 Padding="12,4"
                                 Command="{Binding CloseLineInspectorCommand}"/>
                     </Grid>

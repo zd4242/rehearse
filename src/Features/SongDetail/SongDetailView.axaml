@@ -736,7 +736,7 @@
                                          Height="NaN"/>
 
                                 <Button Grid.Row="1"
-                                        Classes="primaryAction"
+                                        Classes="accent"
                                         Content="Save Changes"
                                         HorizontalAlignment="Stretch"
                                         Command="{Binding SaveNotesCommand}"

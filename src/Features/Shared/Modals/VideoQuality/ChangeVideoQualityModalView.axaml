@@ -8,61 +8,33 @@
              x:Class="Rehearse.Features.Shared.Modals.VideoQuality.ChangeVideoQualityModalView"
              x:DataType="vq:ChangeVideoQualityModalViewModel">
 
-    <UserControl.Styles>
-        <Style Selector="Button.modeTab">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,7"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Button.modeTab.active">
-            <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-        </Style>
-        <Style Selector="Button.advancedToggle">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0,4"/>
-            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.advancedToggle:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="White"/>
-        </Style>
-    </UserControl.Styles>
-
     <Border Padding="24" Width="480">
         <StackPanel Spacing="16">
             <!-- Header -->
             <StackPanel Spacing="4">
                 <TextBlock Text="Change Video Quality"
-                           FontSize="18"
-                           FontWeight="SemiBold"/>
+                           Classes="modalTitle"/>
                 <TextBlock Text="{Binding VideoDisplayTitle}"
                            FontSize="13"
                            Foreground="{DynamicResource MutedForeground}"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding VideoDisplayTitle}"/>
                 <TextBlock Text="{Binding CurrentSummary}"
-                           FontSize="12"
-                           Foreground="{DynamicResource SubtleForeground}"/>
+                           Classes="helperText"/>
             </StackPanel>
 
-            <Border Height="1" Background="{DynamicResource BorderBrush}"/>
+            <Border Classes="divider"/>
 
             <!-- Mode Selector -->
             <Grid ColumnDefinitions="*,8,*">
                 <Button Grid.Column="0"
-                        Classes="modeTab"
+                        Classes="segment"
                         Classes.active="{Binding IsYouTubeMode}"
                         Command="{Binding SelectYouTubeModeCommand}"
                         HorizontalAlignment="Stretch"
                         Content="Re-download from YouTube"/>
                 <Button Grid.Column="2"
-                        Classes="modeTab"
+                        Classes="segment"
                         Classes.active="{Binding IsLocalMode}"
                         Command="{Binding SelectLocalModeCommand}"
                         HorizontalAlignment="Stretch"
@@ -72,16 +44,14 @@
             <!-- YouTube Mode -->
             <StackPanel Spacing="12" IsVisible="{Binding IsYouTubeMode}">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="YouTube URL"
-                               FontSize="12"
-                               FontWeight="Medium"
-                               Foreground="{DynamicResource MutedForeground}"/>
+                    <TextBlock Text="YouTube URL" Classes="fieldLabel"/>
                     <Grid ColumnDefinitions="*,8,Auto">
                         <TextBox Grid.Column="0"
                                  Text="{Binding YouTubeUrlInput}"
                                  Watermark="https://www.youtube.com/watch?v=..."
                                  IsEnabled="{Binding !IsProcessing}"/>
                         <Button Grid.Column="2"
+                                Classes="subtle"
                                 Content="Load"
                                 Command="{Binding FetchYouTubeStreamsCommand}"
                                 Padding="12,6"/>
@@ -91,16 +61,11 @@
                 <StackPanel IsVisible="{Binding IsLoadingStreams}" Spacing="8" Margin="0,6">
                     <ProgressBar IsIndeterminate="True" HorizontalAlignment="Stretch"/>
                     <TextBlock Text="Fetching YouTube formats..."
-                               FontSize="12"
-                               Foreground="{DynamicResource MutedForeground}"
+                               Classes="modalSubtitle"
                                HorizontalAlignment="Center"/>
                 </StackPanel>
 
-                <Border Background="{DynamicResource ErrorBackground}"
-                        BorderBrush="{DynamicResource DangerForeground}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="12,10"
+                <Border Classes="errorBanner"
                         IsVisible="{Binding LoadErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <TextBlock Text="{Binding LoadErrorMessage}"
                                Foreground="{DynamicResource ErrorBrush}"
@@ -110,10 +75,7 @@
 
                 <StackPanel Spacing="12" IsVisible="{Binding HasLoadedStreams}">
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Target Video Quality"
-                                   FontSize="12"
-                                   FontWeight="Medium"
-                                   Foreground="{DynamicResource MutedForeground}"/>
+                        <TextBlock Text="Target Video Quality" Classes="fieldLabel"/>
                         <ComboBox ItemsSource="{Binding VideoStreams}"
                                   SelectedItem="{Binding SelectedVideoStream}"
                                   HorizontalAlignment="Stretch"
@@ -125,13 +87,12 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                         <TextBlock Text="{Binding YouTubeEstimateSummary}"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource SubtleForeground}"
+                                   Classes="helperText"
                                    IsVisible="{Binding YouTubeEstimateSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     </StackPanel>
 
                     <StackPanel Spacing="6">
-                        <Button Classes="advancedToggle"
+                        <Button Classes="disclosure"
                                 Command="{Binding ToggleAdvancedCommand}"
                                 HorizontalAlignment="Left">
                             <TextBlock Text="Advanced audio &amp; codec options" FontSize="12"/>

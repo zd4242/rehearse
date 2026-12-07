@@ -16,13 +16,9 @@
     <StackPanel Spacing="24">
         <!-- Default Video Player -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Default Video Player"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Default Video Player" Classes="settingTitle"/>
             <TextBlock Text="Which video player tab opens first when viewing a song."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ComboBox ItemsSource="{Binding VideoPlayerOptions}"
                       SelectedItem="{Binding DefaultVideoPlayer}"
                       MinWidth="180"
@@ -37,13 +33,9 @@
 
         <!-- Autoplay -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Autoplay on Song Open"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Autoplay on Song Open" Classes="settingTitle"/>
             <TextBlock Text="Automatically start video playback when opening a song."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ToggleSwitch IsChecked="{Binding AutoplayOnSongOpen}"
                           OnContent="On"
                           OffContent="Off"
@@ -52,13 +44,9 @@
 
         <!-- Default Playback Speed -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Default Playback Speed"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Default Playback Speed" Classes="settingTitle"/>
             <TextBlock Text="Starting playback speed applied when opening a song."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ComboBox ItemsSource="{Binding PlaybackSpeedOptions}"
                       SelectedItem="{Binding DefaultPlaybackSpeed}"
                       MinWidth="180"
@@ -73,13 +61,9 @@
 
         <!-- Loop Boundary Audio Preview Window -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Loop Boundary Audio Preview"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Loop Boundary Audio Preview" Classes="settingTitle"/>
             <TextBlock Text="Length of the audio window auditioned at a loop section's start or end when fine-tuning a boundary."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0" VerticalAlignment="Center">
                 <Slider Minimum="0.15"
                         Maximum="1.5"
@@ -89,6 +73,9 @@
                         Width="220"
                         VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding LoopBoundaryAudioPreviewSeconds, StringFormat='{}{0:0.00}s'}"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource PrimaryForeground}"
                            VerticalAlignment="Center"
                            MinWidth="48"/>
             </StackPanel>
@@ -96,13 +83,9 @@
 
         <!-- Timeline Section Labels -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Show Loop Section Names on Timeline"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Show Loop Section Names on Timeline" Classes="settingTitle"/>
             <TextBlock Text="Display loop section names inside timeline bars when a section is wide enough to fit the full name without truncation."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ToggleSwitch IsChecked="{Binding ShowTimelineSectionLabels}"
                           OnContent="When Name Fits"
                           OffContent="Off"
@@ -111,13 +94,9 @@
 
         <!-- Timeline Group Labels -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Always Show Timeline Group Labels"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Always Show Timeline Group Labels" Classes="settingTitle"/>
             <TextBlock Text="Display group names permanently below timeline group brackets instead of only on hover."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ToggleSwitch IsChecked="{Binding AlwaysShowTimelineGroupLabels}"
                           OnContent="Always Visible"
                           OffContent="On Hover"

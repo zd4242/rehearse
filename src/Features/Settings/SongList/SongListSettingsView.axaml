@@ -16,13 +16,9 @@
     <StackPanel Spacing="24">
         <!-- Default Sort -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Default Sort"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Default Sort" Classes="settingTitle"/>
             <TextBlock Text="How the song list is sorted when the app first opens."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ComboBox ItemsSource="{Binding SortOptions}"
                       SelectedItem="{Binding DefaultSortOption}"
                       MinWidth="180"
@@ -37,13 +33,9 @@
 
         <!-- Sort Direction -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Sort Direction"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Sort Direction" Classes="settingTitle"/>
             <TextBlock Text="Whether the sort order is descending or ascending by default."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ToggleSwitch IsChecked="{Binding DefaultSortDescending}"
                           OnContent="Descending"
                           OffContent="Ascending"
@@ -52,13 +44,9 @@
 
         <!-- Default View Type -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Default View"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Default View" Classes="settingTitle"/>
             <TextBlock Text="Whether the song list opens in Grid or Details view by default."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ComboBox ItemsSource="{Binding ViewTypeOptions}"
                       SelectedItem="{Binding DefaultViewType}"
                       MinWidth="180"
@@ -73,13 +61,9 @@
 
         <!-- Favorites First -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Favorites First"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Favorites First" Classes="settingTitle"/>
             <TextBlock Text="Pin favorited songs to the top of the song list."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ToggleSwitch IsChecked="{Binding ShowFavoritedSongsFirst}"
                           OnContent="On"
                           OffContent="Off"

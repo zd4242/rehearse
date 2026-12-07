@@ -15,13 +15,9 @@
 
     <StackPanel Spacing="24">
         <StackPanel Spacing="6">
-            <TextBlock Text="Theme"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Theme" Classes="settingTitle"/>
             <TextBlock Text="Controls the overall color scheme of the application."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ComboBox ItemsSource="{Binding ThemeOptions}"
                       SelectedItem="{Binding Theme}"
                       MinWidth="180"
@@ -35,52 +31,35 @@
         </StackPanel>
 
         <StackPanel Spacing="6">
-            <TextBlock Text="UI Scale"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="UI Scale" Classes="settingTitle"/>
             <TextBlock Text="Adjusts the size of the entire application interface. Use Ctrl+= / Ctrl+- to change while using the app."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <StackPanel Orientation="Horizontal"
-                        Spacing="4"
-                        Margin="0,4,0,0">
-                <Button Command="{Binding ZoomOutCommand}"
-                        ToolTip.Tip="Zoom Out (Ctrl+-)"
-                        Width="28"
-                        Height="28"
-                        Padding="0"
-                        HorizontalContentAlignment="Center">
-                    <TextBlock Text="−" FontSize="16"/>
-                </Button>
-                <Border Width="60"
-                        Height="28"
-                        CornerRadius="4"
-                        BorderThickness="1"
-                        BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                        HorizontalAlignment="Center"
+                        Spacing="8"
+                        Margin="0,4,0,0"
                         VerticalAlignment="Center">
-                    <TextBlock Text="{Binding UiScaleDisplay}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               FontSize="12"/>
+                <Border Classes="stepperCapsule">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Classes="stepperButton"
+                                Command="{Binding ZoomOutCommand}"
+                                ToolTip.Tip="Zoom Out (Ctrl+-)">
+                            <Path Data="M0,5 H10"/>
+                        </Button>
+                        <Button Classes="stepperButton level"
+                                Content="{Binding UiScaleDisplay}"
+                                Command="{Binding ResetZoomCommand}"
+                                ToolTip.Tip="Reset to 100%"/>
+                        <Button Classes="stepperButton"
+                                Command="{Binding ZoomInCommand}"
+                                ToolTip.Tip="Zoom In (Ctrl+=)">
+                            <Path Data="M0,5 H10 M5,0 V10"/>
+                        </Button>
+                    </StackPanel>
                 </Border>
-                <Button Command="{Binding ZoomInCommand}"
-                        ToolTip.Tip="Zoom In (Ctrl+=)"
-                        Width="28"
-                        Height="28"
-                        Padding="0"
-                        HorizontalContentAlignment="Center">
-                    <TextBlock Text="+" FontSize="16"/>
-                </Button>
-                <Button Command="{Binding ResetZoomCommand}"
-                        ToolTip.Tip="Reset to 100%"
-                        Height="28"
-                        Padding="8,0"
-                        VerticalContentAlignment="Center"
-                        Margin="4,0,0,0">
-                    <TextBlock Text="Reset" FontSize="12"/>
-                </Button>
+                <Button Classes="subtle compact"
+                        Content="Reset"
+                        Command="{Binding ResetZoomCommand}"
+                        ToolTip.Tip="Reset to 100%"/>
             </StackPanel>
         </StackPanel>
     </StackPanel>

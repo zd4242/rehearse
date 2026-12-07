@@ -21,32 +21,24 @@
         </Style>
     </UserControl.Styles>
 
-    <Border Background="{DynamicResource ModalBackground}"
-        CornerRadius="5"
-        Padding="20" 
-        Width="700"  
-        Height="500">
-        
-        <DockPanel>
-            <!-- Title -->
-            <TextBlock DockPanel.Dock="Top" Text="Bulk Tag Management" FontSize="24" FontWeight="Bold" Margin="0,0,0,15"/>
-            
-            <!-- Bottom Buttons -->
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,20,0,0">
-                <Button Content="Cancel" Command="{Binding CancelCommand}" Width="120"/>
-                <Button Content="Apply Changes" Command="{Binding ApplyChangesCommand}" Classes="primary" Width="120"/>
-            </StackPanel>
+    <Border Padding="24"
+            Width="700"
+            Height="520">
+
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
+            <!-- Header -->
+            <TextBlock Grid.Row="0" Text="Bulk Tag Management" Classes="modalTitle"/>
+            <Border Grid.Row="1" Classes="divider"/>
 
             <!-- Main Content -->
-            <Grid ColumnDefinitions="200,*" Margin="0,0,0,0" ColumnSpacing="20">
+            <Grid Grid.Row="2" ColumnDefinitions="200,*" ColumnSpacing="16">
                 <!-- Left Panel: Tags -->
                 <DockPanel Grid.Column="0">
-                    <TextBlock DockPanel.Dock="Top" Text="TAGS" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,5"/>
-                    <!-- Tag search will be implemented later -->
-                    <!-- <TextBox DockPanel.Dock="Top" Watermark="Search..." Margin="0,0,0,10"/> -->
-                    <Border Background="{DynamicResource DeepBackground}" CornerRadius="4" VerticalAlignment="Stretch">
+                    <TextBlock DockPanel.Dock="Top" Text="Tags" Classes="fieldLabel" Margin="0,0,0,6"/>
+                    <Border Classes="recessed" VerticalAlignment="Stretch" Padding="4">
                         <ListBox ItemsSource="{Binding AllTags}"
                                  SelectedItem="{Binding SelectedTag}"
+                                 Background="Transparent"
                                  input:MiddleMouseAutoScroll.IsEnabled="True"
                                  SelectionMode="Single">
                             <ListBox.ItemTemplate>
@@ -60,23 +52,19 @@
 
                 <!-- Right Panel: Songs -->
                 <DockPanel Grid.Column="1">
-                    <TextBlock DockPanel.Dock="Top" Text="SONGS" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,5"/>
-                    <TextBox DockPanel.Dock="Top" Watermark="Search songs..." Text="{Binding SongSearchText}" Margin="0,0,0,5"/>
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
-                        <Button Content="Select All" Command="{Binding SelectAllCommand}"/>
-                        <Button Content="Clear All" Command="{Binding ClearAllCommand}"/>
-                    </StackPanel>
-                    <Border Background="{DynamicResource DeepBackground}" CornerRadius="4" VerticalAlignment="Stretch">
-                        
-                        <!-- UPDATED: Added SelectionMode and Styles -->
-                        <ListBox ItemsSource="{Binding FilteredSongs}" 
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+                        <TextBlock Grid.Column="0" Text="Songs" Classes="fieldLabel" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Classes="subtle compact" Content="Select All" Command="{Binding SelectAllCommand}" Margin="0,0,6,0"/>
+                        <Button Grid.Column="2" Classes="subtle compact" Content="Clear All" Command="{Binding ClearAllCommand}"/>
+                    </Grid>
+                    <TextBox DockPanel.Dock="Top" Watermark="Search songs..." Text="{Binding SongSearchText}" Margin="0,0,0,8"/>
+                    <Border Classes="recessed" VerticalAlignment="Stretch" Padding="4">
+                        <ListBox ItemsSource="{Binding FilteredSongs}"
+                                 Background="Transparent"
                                  IsEnabled="{Binding SelectedTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                  input:MiddleMouseAutoScroll.IsEnabled="True"
                                  SelectionMode="Multiple">
-                            
-                            <!-- Style to bind the Row Selection to the ViewModel property -->
                             <ListBox.Styles>
-                                <!-- FIX: Added x:DataType so the compiler knows where to find 'IsChecked' -->
                                 <Style Selector="ListBoxItem" x:DataType="bulkTagEditModal:SongCheckBoxItemViewModel">
                                     <Setter Property="IsSelected" Value="{Binding IsChecked, Mode=TwoWay}"/>
                                 </Style>
@@ -86,26 +74,31 @@
                                 <DataTemplate x:DataType="bulkTagEditModal:SongCheckBoxItemViewModel">
                                     <Grid ColumnDefinitions="Auto,*">
                                         <!-- CheckBox is passive (IsHitTestVisible=False); the ListBoxItem selection drives the state -->
-                                        <CheckBox Grid.Column="0" 
-                                                IsChecked="{Binding IsChecked}" 
-                                                IsHitTestVisible="False"
-                                                Margin="0,0,10,0"/>
-                                        
-                                        <TextBlock Grid.Column="1" 
-                                                TextTrimming="CharacterEllipsis" 
-                                                VerticalAlignment="Center">
+                                        <CheckBox Grid.Column="0"
+                                                  IsChecked="{Binding IsChecked}"
+                                                  IsHitTestVisible="False"
+                                                  Margin="0,0,10,0"/>
+
+                                        <TextBlock Grid.Column="1"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center">
                                             <Run Text="{Binding Title}" FontWeight="SemiBold"/>
-                                            <Run Text="-"/> 
-                                            <Run Text="{Binding Artist}"/>
+                                            <Run Text=" – " Foreground="{DynamicResource SubtleForeground}"/>
+                                            <Run Text="{Binding Artist}" Foreground="{DynamicResource MutedForeground}"/>
                                         </TextBlock>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        
                     </Border>
                 </DockPanel>
             </Grid>
-        </DockPanel>
+
+            <!-- Footer -->
+            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="84"/>
+                <Button Content="Apply Changes" Command="{Binding ApplyChangesCommand}" Classes="accent" MinWidth="120"/>
+            </StackPanel>
+        </Grid>
     </Border>
 </UserControl>

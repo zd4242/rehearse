@@ -16,47 +16,57 @@
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForeground}"/>
+        </Style>
+        <Style Selector="ListBoxItem:selected">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
         </Style>
         <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
         </Style>
+        <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
+        </Style>
     </UserControl.Styles>
 
-    <Grid Margin="12" RowDefinitions="Auto,*">
+    <Grid Margin="16,12,16,16" RowDefinitions="Auto,*">
         <!-- Header -->
         <Border Grid.Row="0"
-                BorderBrush="{DynamicResource MediumGrayBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="0,0,0,4">
+                Padding="0,0,0,10">
             <Grid ColumnDefinitions="Auto,*">
                 <Button Grid.Column="0"
-                        Background="Transparent"
+                        Classes="ghost"
                         Command="{Binding NavigateBackCommand}"
-                        Padding="10,6"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
                         ToolTip.Tip="Navigate Back">
                     <PathIcon Data="M16.2426 6.34317L14.8284 4.92896L7.75739 12L14.8285 19.0711L16.2427 17.6569L10.5858 12L16.2426 6.34317Z"
-                             Width="10"
-                             Height="10"/>
+                              Width="12"
+                              Height="12"/>
                 </Button>
                 <TextBlock Grid.Column="1"
                            Text="Settings"
-                           FontSize="16"
-                           FontWeight="SemiBold"
+                           Classes="modalTitle"
                            VerticalAlignment="Center"
-                           Margin="12,0"/>
+                           Margin="10,0"/>
             </Grid>
         </Border>
 
         <!-- Body: Sidebar + Content -->
-        <Grid Grid.Row="1" ColumnDefinitions="180,*" Margin="0,12,0,0">
+        <Grid Grid.Row="1" ColumnDefinitions="188,*" Margin="0,16,0,0">
             <!-- Category Sidebar -->
             <Border Grid.Column="0"
-                    BorderBrush="{DynamicResource MediumGrayBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,0,1,0"
-                    Padding="0,0,8,0">
+                    Padding="0,0,12,0">
                 <ListBox ItemsSource="{Binding Categories}"
                          SelectedItem="{Binding SelectedCategory}"
                          input:MiddleMouseAutoScroll.IsEnabled="True"
@@ -76,7 +86,7 @@
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
                 <ContentControl Content="{Binding SelectedCategoryViewModel}"
-                                Margin="24,0"/>
+                                Margin="24,0,8,0"/>
             </ScrollViewer>
         </Grid>
     </Grid>

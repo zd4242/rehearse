@@ -15,39 +15,9 @@
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="16"/>
         </Style>
-        <Style Selector="Button.subtleAction">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="5"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="FontSize" Value="12"/>
-        </Style>
-        <Style Selector="Button.dangerAction">
-            <Setter Property="Background" Value="{DynamicResource DangerBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="5"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="FontSize" Value="12"/>
-        </Style>
-        <Style Selector="Button.dangerAction:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource DangerHoverBackground}"/>
-        </Style>
-        <Style Selector="Button.segmentToggle">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,5"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="CornerRadius" Value="5"/>
-        </Style>
-        <Style Selector="Button.segmentToggle.active">
-            <Setter Property="Background" Value="{DynamicResource SurfaceActiveBackground}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-        </Style>
         <Style Selector="Button.rowHeader">
             <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -56,6 +26,7 @@
         </Style>
         <Style Selector="Button.rowHeader:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
     </UserControl.Styles>
 
@@ -87,10 +58,10 @@
                                 Orientation="Horizontal"
                                 Spacing="8"
                                 VerticalAlignment="Top">
-                        <Button Classes="subtleAction"
+                        <Button Classes="subtle"
                                 Content="Refresh"
                                 Command="{Binding RefreshCommand}"/>
-                        <Button Classes="subtleAction"
+                        <Button Classes="subtle"
                                 Content="Open Data Folder"
                                 Command="{Binding OpenDataFolderCommand}"/>
                         <Button Content="Batch Optimize..."
@@ -186,7 +157,7 @@
                                TextWrapping="Wrap"/>
                 </StackPanel>
                 <Button Grid.Column="2"
-                        Classes="subtleAction"
+                        Classes="subtle"
                         Content="Show Affected Songs"
                         Command="{Binding FilterToMissingFilesCommand}"
                         VerticalAlignment="Center"/>
@@ -206,20 +177,20 @@
                         <Grid ColumnDefinitions="*,Auto,Auto">
                             <TextBlock Grid.Column="0" Text="Storyboards" FontSize="12" Foreground="{DynamicResource MutedForeground}" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding StoryboardCacheFormatted}" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Content="Clear" Command="{Binding ClearStoryboardsCacheCommand}" Padding="6,2" FontSize="11"/>
+                            <Button Grid.Column="2" Classes="subtle compact" Content="Clear" Command="{Binding ClearStoryboardsCacheCommand}" Padding="8,2" FontSize="11"/>
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto,Auto">
                             <TextBlock Grid.Column="0" Text="Thumbnails" FontSize="12" Foreground="{DynamicResource MutedForeground}" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding ThumbnailCacheFormatted}" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Content="Clear" Command="{Binding ClearThumbnailsCacheCommand}" Padding="6,2" FontSize="11"/>
+                            <Button Grid.Column="2" Classes="subtle compact" Content="Clear" Command="{Binding ClearThumbnailsCacheCommand}" Padding="8,2" FontSize="11"/>
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto,Auto">
                             <TextBlock Grid.Column="0" Text="Waveforms" FontSize="12" Foreground="{DynamicResource MutedForeground}" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding WaveformCacheFormatted}" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Content="Clear" Command="{Binding ClearWaveformsCacheCommand}" Padding="6,2" FontSize="11"/>
+                            <Button Grid.Column="2" Classes="subtle compact" Content="Clear" Command="{Binding ClearWaveformsCacheCommand}" Padding="8,2" FontSize="11"/>
                         </Grid>
                     </StackPanel>
-                    <Button Classes="subtleAction"
+                    <Button Classes="subtle"
                             Content="Clear All Caches"
                             Command="{Binding ClearAllCachesCommand}"
                             HorizontalAlignment="Stretch"
@@ -242,12 +213,12 @@
                                Foreground="{DynamicResource SubtleForeground}"
                                TextWrapping="Wrap"/>
                     <StackPanel Spacing="6" Margin="0,4,0,0">
-                        <Button Classes="subtleAction"
+                        <Button Classes="subtle"
                                 Content="Prune Older (Keep 3)"
                                 Command="{Binding PruneBackupsCommand}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"/>
-                        <Button Classes="subtleAction"
+                        <Button Classes="subtle"
                                 Content="Backup Settings →"
                                 Command="{Binding GoToBackupSettingsCommand}"
                                 HorizontalAlignment="Stretch"
@@ -281,11 +252,11 @@
         <StackPanel Spacing="10">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Classes="segmentToggle"
+                    <Button Classes="segment"
                             Classes.active="{Binding IsBySongMode}"
                             Command="{Binding SelectBySongModeCommand}"
                             Content="By Song"/>
-                    <Button Classes="segmentToggle"
+                    <Button Classes="segment"
                             Classes.active="{Binding IsByVideoMode}"
                             Command="{Binding SelectByVideoModeCommand}"
                             Content="By Video"/>
@@ -404,8 +375,8 @@
 
                                     <!-- Song-Level Action Strip -->
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button Classes="subtleAction" Content="Open Song" Command="{Binding OpenSongCommand}"/>
-                                        <Button Classes="subtleAction"
+                                        <Button Classes="subtle" Content="Open Song" Command="{Binding OpenSongCommand}"/>
+                                        <Button Classes="subtle"
                                                 Content="Clear Song Cache"
                                                 Command="{Binding ClearSongCacheCommand}"
                                                 IsVisible="{Binding HasCache}"/>
@@ -469,22 +440,22 @@
                                                         </Grid>
 
                                                         <WrapPanel Orientation="Horizontal">
-                                                            <Button Classes="subtleAction"
+                                                            <Button Classes="subtle"
                                                                     Content="Change Quality"
                                                                     Command="{Binding ChangeQualityCommand}"
                                                                     IsVisible="{Binding CanChangeQuality}"
                                                                     Margin="0,0,6,4"/>
-                                                            <Button Classes="subtleAction"
+                                                            <Button Classes="subtle"
                                                                     Content="Switch to YouTube (Keep Loops)"
                                                                     Command="{Binding SwitchToYouTubeCommand}"
                                                                     IsVisible="{Binding CanSwitchToYouTube}"
                                                                     Margin="0,0,6,4"/>
-                                                            <Button Classes="subtleAction"
+                                                            <Button Classes="subtle"
                                                                     Content="Reveal in Explorer"
                                                                     Command="{Binding RevealCommand}"
                                                                     IsVisible="{Binding CanReveal}"
                                                                     Margin="0,0,6,4"/>
-                                                            <Button Classes="subtleAction"
+                                                            <Button Classes="subtle"
                                                                     Content="Clear Cache"
                                                                     Command="{Binding ClearCacheCommand}"
                                                                     IsVisible="{Binding HasCache}"
@@ -612,21 +583,21 @@
                                 </Grid>
 
                                 <WrapPanel Orientation="Horizontal">
-                                    <Button Classes="subtleAction"
+                                    <Button Classes="subtle"
                                             Content="Change Quality"
                                             Command="{Binding ChangeQualityCommand}"
                                             IsVisible="{Binding CanChangeQuality}"
                                             Margin="0,0,6,4"/>
-                                    <Button Classes="subtleAction"
+                                    <Button Classes="subtle"
                                             Content="Switch to YouTube (Keep Loops)"
                                             Command="{Binding SwitchToYouTubeCommand}"
                                             IsVisible="{Binding CanSwitchToYouTube}"
                                             Margin="0,0,6,4"/>
-                                    <Button Classes="subtleAction"
+                                    <Button Classes="subtle"
                                             Content="Open Song"
                                             Command="{Binding OpenSongCommand}"
                                             Margin="0,0,6,4"/>
-                                    <Button Classes="subtleAction"
+                                    <Button Classes="subtle"
                                             Content="Reveal in Explorer"
                                             Command="{Binding RevealCommand}"
                                             IsVisible="{Binding CanReveal}"

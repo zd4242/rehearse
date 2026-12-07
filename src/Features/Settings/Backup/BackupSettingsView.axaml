@@ -10,13 +10,9 @@
     <StackPanel Spacing="24">
         <!-- Auto Backup Toggle -->
         <StackPanel Spacing="6">
-            <TextBlock Text="Auto Backup"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Auto Backup" Classes="settingTitle"/>
             <TextBlock Text="Automatically back up your song library on a schedule."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <ToggleSwitch IsChecked="{Binding AutoBackupEnabled}"
                           OnContent="Enabled"
                           OffContent="Disabled"
@@ -26,35 +22,30 @@
         <!-- Backup Interval -->
         <StackPanel Spacing="6"
                     IsEnabled="{Binding AutoBackupEnabled}">
-            <TextBlock Text="Backup Interval (Days)"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Backup Interval (Days)" Classes="settingTitle"/>
             <TextBlock Text="How often a backup is created automatically."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <NumericUpDown Value="{Binding AutoBackupIntervalDays}"
                            Minimum="1"
                            Maximum="365"
                            Increment="1"
                            FormatString="0"
-                           MinWidth="120"
+                           MinWidth="140"
+                           HorizontalAlignment="Left"
                            Margin="0,4,0,0"/>
         </StackPanel>
 
         <!-- Custom Backup Path -->
         <StackPanel Spacing="6"
                     IsEnabled="{Binding AutoBackupEnabled}">
-            <TextBlock Text="Custom Backup Location"
-                       FontWeight="SemiBold"
-                       FontSize="13"/>
+            <TextBlock Text="Custom Backup Location" Classes="settingTitle"/>
             <TextBlock Text="Override the default backup folder. Leave blank to use the default location."
-                       Opacity="0.6"
-                       FontSize="12"
-                       TextWrapping="Wrap"/>
+                       Classes="settingDescription"/>
             <TextBox Text="{Binding CustomBackupPath}"
                      Watermark="Default location"
                      MinWidth="320"
+                     MaxWidth="480"
+                     HorizontalAlignment="Left"
                      Margin="0,4,0,0"/>
         </StackPanel>
     </StackPanel>

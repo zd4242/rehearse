@@ -3,29 +3,30 @@
              xmlns:textEdit="clr-namespace:Rehearse.Features.Shared.Modals.TextEdit"
              x:DataType="textEdit:TextEditModalViewModel"
              x:Class="Rehearse.Features.Shared.Modals.TextEdit.TextEditModalView">
-    <StackPanel Margin="20" Spacing="10">
-        <StackPanel Spacing="5">
-            <TextBlock Text="{Binding Label}"/>
-            <TextBox Name="{x:Static textEdit:TextEditModalView.TextBoxName}" 
-                     Text="{Binding Value}">
-                <TextBox.KeyBindings>
-                    <KeyBinding Gesture="Enter" Command="{Binding ConfirmCommand}"/>
-                </TextBox.KeyBindings>
-            </TextBox>
+    <Border Padding="24" MinWidth="380">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Label}" Classes="fieldLabel"/>
+                <TextBox Name="{x:Static textEdit:TextEditModalView.TextBoxName}"
+                         Text="{Binding Value}">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding ConfirmCommand}"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="10"
+                        Margin="0,4,0,0">
+                <Button Content="Cancel"
+                        Command="{Binding CancelCommand}"
+                        MinWidth="84"/>
+                <Button Content="Save"
+                        Classes="accent"
+                        Command="{Binding ConfirmCommand}"
+                        MinWidth="84"/>
+            </StackPanel>
         </StackPanel>
-        
-        <StackPanel Orientation="Horizontal" 
-                    HorizontalAlignment="Right"
-                    Spacing="10"
-                    Margin="0,20,0,0">
-            <Button Content="Save" 
-                    HorizontalContentAlignment="Center"
-                    Command="{Binding ConfirmCommand}"
-                    Width="80"/>
-            <Button Content="Cancel"
-                    HorizontalContentAlignment="Center" 
-                    Command="{Binding CancelCommand}"
-                    Width="80"/>
-        </StackPanel>
-    </StackPanel>
+    </Border>
 </UserControl>
