@@ -79,6 +79,61 @@ public class TablatureHorizontalOverlapMergerTests
         Assert.Same(cleaned, merged);
     }
 
+    [Fact]
+    public void MergeOverlappingLines_PaddedBlankMarginsOnLeftAndRight_StillDetectsAndStitchesOverlap()
+    {
+        // Reproduces Lumière lines where Line A has trailing black margin on the right and Line B
+        // has leading black margin on the left inside the unified trim box.
+        var ribbon = RenderContinuousDarkRibbon(measureCount: 7, measureWidth: 180, height: 112);
+        var bg = new RgbColor(14, 14, 18);
+
+        // Line A: measures 0..3 (660px) padded with 60px blank black margin on the right -> 720px.
+        var rawA = ribbon.Crop(new ImageRect(0, 0, 660, 112));
+        var paddedA = PadHorizontal(rawA, padLeft: 0, padRight: 60, bg);
+
+        // Line B: measures 2.5..6.5 (680px) padded with 40px blank black margin on the left -> 720px.
+        // Overlap between rawA (0..660) and rawB (420..1100) is 240px!
+        var rawB = ribbon.Crop(new ImageRect(420, 0, 680, 112));
+        var paddedB = PadHorizontal(rawB, padLeft: 40, padRight: 0, bg);
+
+        var cleaned = _cleaner.CleanSegments([
+            new ExtractedLineSegment(0, 0, 10, 0, 10, [paddedA]),
+            new ExtractedLineSegment(0, 10, 20, 10, 20, [paddedB])
+        ]);
+
+        var match = TablatureHorizontalOverlapMerger.FindHorizontalOverlap(cleaned[0], cleaned[1]);
+        Assert.True(match.Found, "Expected overlap to be found despite asymmetric blank margins");
+        Assert.InRange(match.OverlapPixels, 232, 248);
+
+        var merged = _merger.MergeOverlappingLines(cleaned);
+        Assert.Equal(2, merged.Count);
+        Assert.Equal(0, TablatureHorizontalOverlapMerger.FindHorizontalOverlapPixels(merged[0], merged[1]));
+    }
+
+    private static BgrImage PadHorizontal(BgrImage src, int padLeft, int padRight, RgbColor bg)
+    {
+        var newW = src.Width + padLeft + padRight;
+        var dst = new byte[newW * src.Height * 3];
+        for (var i = 0; i < dst.Length; i += 3)
+        {
+            dst[i] = bg.B;
+            dst[i + 1] = bg.G;
+            dst[i + 2] = bg.R;
+        }
+
+        for (var y = 0; y < src.Height; y++)
+        {
+            Buffer.BlockCopy(
+                src.Pixels,
+                y * src.Stride,
+                dst,
+                y * (newW * 3) + padLeft * 3,
+                src.Stride);
+        }
+
+        return new BgrImage(newW, src.Height, dst);
+    }
+
     private static BgrImage RenderContinuousDarkRibbon(int measureCount, int measureWidth, int height)
     {
         var width = measureCount * measureWidth;

@@ -13,18 +13,23 @@ public sealed class TablatureHorizontalOverlapMerger
     private const int _compareMaxWidth = 480;
     private const double _minOverlapWidthRatio = 0.10;
     private const double _maxOverlapWidthRatio = 0.65;
-    private const double _minOverlapNcc = 0.86;
-    private const double _minOverlapIoU = 0.84;
+    private const double _minOverlapNcc = 0.80;
+    private const double _minOverlapIoU = 0.78;
     private const int _contentThreshold = 26;
     private const double _barlineMinRowCoverage = 0.78;
     private const int _minBarlineSpacingPx = 36;
+
+    public readonly record struct OverlapMatch(int OverlapPixels, int LeftContentEndX, int RightContentStartX)
+    {
+        public bool Found => OverlapPixels > 0;
+    }
 
     public IReadOnlyList<CleanedTabLine> MergeOverlappingLines(IReadOnlyList<CleanedTabLine> lines)
     {
         if (lines.Count < 2)
             return lines;
 
-        var overlaps = new int[lines.Count - 1];
+        var overlaps = new OverlapMatch[lines.Count - 1];
         var anyOverlap = false;
 
         for (var i = 0; i < lines.Count - 1; i++)
@@ -35,9 +40,9 @@ public sealed class TablatureHorizontalOverlapMerger
                 continue;
             }
 
-            var ov = FindHorizontalOverlapPixels(lines[i], lines[i + 1]);
-            overlaps[i] = ov;
-            if (ov > 0)
+            var match = FindHorizontalOverlap(lines[i], lines[i + 1]);
+            overlaps[i] = match;
+            if (match.Found)
                 anyOverlap = true;
         }
 
@@ -50,7 +55,7 @@ public sealed class TablatureHorizontalOverlapMerger
         while (idx < lines.Count)
         {
             var runEnd = idx;
-            while (runEnd < lines.Count - 1 && overlaps[runEnd] > 0)
+            while (runEnd < lines.Count - 1 && overlaps[runEnd].Found)
                 runEnd++;
 
             if (runEnd == idx)
@@ -61,7 +66,7 @@ public sealed class TablatureHorizontalOverlapMerger
             }
 
             var runLines = new List<CleanedTabLine>(runEnd - idx + 1);
-            var runOverlaps = new List<int>(runEnd - idx);
+            var runOverlaps = new List<OverlapMatch>(runEnd - idx);
             for (var k = idx; k <= runEnd; k++)
             {
                 runLines.Add(lines[k]);
@@ -78,30 +83,42 @@ public sealed class TablatureHorizontalOverlapMerger
             .ToList();
     }
 
-    public static int FindHorizontalOverlapPixels(CleanedTabLine leftLine, CleanedTabLine rightLine)
+    public static int FindHorizontalOverlapPixels(CleanedTabLine leftLine, CleanedTabLine rightLine) =>
+        FindHorizontalOverlap(leftLine, rightLine).OverlapPixels;
+
+    public static OverlapMatch FindHorizontalOverlap(CleanedTabLine leftLine, CleanedTabLine rightLine)
     {
         var w = leftLine.CleanedImage.Width;
         var h = leftLine.CleanedImage.Height;
         if (w < 60 || h < 16 || rightLine.CleanedImage.Width != w || rightLine.CleanedImage.Height != h)
-            return 0;
+            return default;
+
+        var (leftStartFull, leftEndFull) = FindHorizontalContentBounds(leftLine.CleanedImage, leftLine.BackgroundColor);
+        var (rightStartFull, rightEndFull) = FindHorizontalContentBounds(rightLine.CleanedImage, rightLine.BackgroundColor);
+        if (leftEndFull - leftStartFull < 40 || rightEndFull - rightStartFull < 40)
+            return default;
 
         var sigA = BuildStaffMaskedSignature(leftLine);
         var sigB = BuildStaffMaskedSignature(rightLine);
 
         var compW = sigA.Width;
-        var compH = sigA.Height;
+        var scaleToComp = (double)compW / w;
+        var compLeftEnd = Math.Clamp((int)Math.Round(leftEndFull * scaleToComp), 1, compW);
+        var compRightStart = Math.Clamp((int)Math.Round(rightStartFull * scaleToComp), 0, compW - 1);
+
+        var maxPossibleOv = Math.Min(compLeftEnd, compW - compRightStart);
         var minOv = Math.Max(12, (int)Math.Round(compW * _minOverlapWidthRatio));
-        var maxOv = Math.Min(compW - 12, (int)Math.Round(compW * _maxOverlapWidthRatio));
+        var maxOv = Math.Min(maxPossibleOv, (int)Math.Round(compW * _maxOverlapWidthRatio));
         if (minOv >= maxOv)
-            return 0;
+            return default;
 
         var bestOv = -1;
         var bestScore = 0.0;
 
-        // Coarse scan (step 2px) across candidate overlap widths.
+        // Coarse scan (step 2px) anchored to actual ink bounds (ignoring blank outer margins).
         for (var ov = minOv; ov <= maxOv; ov += 2)
         {
-            var (ncc, iou) = EvaluateOverlap(sigA, sigB, ov);
+            var (ncc, iou) = EvaluateOverlap(sigA, sigB, compLeftEnd, compRightStart, ov);
             if (ncc >= _minOverlapNcc && iou >= _minOverlapIoU)
             {
                 var score = 0.5 * ncc + 0.5 * iou;
@@ -114,14 +131,14 @@ public sealed class TablatureHorizontalOverlapMerger
         }
 
         if (bestOv < 0)
-            return 0;
+            return default;
 
         // Fine 1px refinement around the coarse winner.
         var refineStart = Math.Max(minOv, bestOv - 3);
         var refineEnd = Math.Min(maxOv, bestOv + 3);
         for (var ov = refineStart; ov <= refineEnd; ov++)
         {
-            var (ncc, iou) = EvaluateOverlap(sigA, sigB, ov);
+            var (ncc, iou) = EvaluateOverlap(sigA, sigB, compLeftEnd, compRightStart, ov);
             if (ncc >= _minOverlapNcc && iou >= _minOverlapIoU)
             {
                 var score = 0.5 * ncc + 0.5 * iou;
@@ -134,12 +151,54 @@ public sealed class TablatureHorizontalOverlapMerger
         }
 
         // Convert to full-resolution pixels and refine to exact 1px alignment.
-        var scale = (double)w / compW;
-        var approxFullOv = Math.Clamp((int)Math.Round(bestOv * scale), 1, w - 1);
-        return RefineOverlapFullResolution(leftLine, rightLine, approxFullOv);
+        var scaleToFull = (double)w / compW;
+        var approxFullOv = Math.Clamp((int)Math.Round(bestOv * scaleToFull), 1, Math.Min(leftEndFull, w - rightStartFull));
+        var exactOv = RefineOverlapFullResolution(leftLine, rightLine, leftEndFull, rightStartFull, approxFullOv);
+        return new OverlapMatch(exactOv, leftEndFull, rightStartFull);
     }
 
-    private static int RefineOverlapFullResolution(CleanedTabLine leftLine, CleanedTabLine rightLine, int approxOv)
+    private static (int StartX, int EndX) FindHorizontalContentBounds(BgrImage image, RgbColor bg)
+    {
+        var w = image.Width;
+        var h = image.Height;
+        var px = image.Pixels;
+        var stride = image.Stride;
+        var minX = w;
+        var maxX = -1;
+
+        for (var y = 0; y < h; y += 2)
+        {
+            var row = y * stride;
+            for (var x = 0; x < w; x++)
+            {
+                var i = row + x * 3;
+                var diff = Math.Max(
+                    Math.Abs(px[i] - bg.B),
+                    Math.Max(Math.Abs(px[i + 1] - bg.G), Math.Abs(px[i + 2] - bg.R)));
+
+                if (diff >= 20)
+                {
+                    if (x < minX)
+                        minX = x;
+
+                    if (x > maxX)
+                        maxX = x;
+                }
+            }
+        }
+
+        if (maxX < minX)
+            return (0, w);
+
+        return (minX, maxX + 1);
+    }
+
+    private static int RefineOverlapFullResolution(
+        CleanedTabLine leftLine,
+        CleanedTabLine rightLine,
+        int leftEndX,
+        int rightStartX,
+        int approxOv)
     {
         var w = leftLine.CleanedImage.Width;
         var h = leftLine.CleanedImage.Height;
@@ -147,17 +206,18 @@ public sealed class TablatureHorizontalOverlapMerger
         var pxB = rightLine.CleanedImage.Pixels;
         var stride = leftLine.CleanedImage.Stride;
 
-        var searchMin = Math.Max(1, approxOv - 5);
-        var searchMax = Math.Min(w - 1, approxOv + 5);
-        var bestOv = approxOv;
+        var maxAllowedOv = Math.Min(leftEndX, w - rightStartX);
+        var searchMin = Math.Max(1, approxOv - 6);
+        var searchMax = Math.Min(maxAllowedOv, approxOv + 6);
+        var bestOv = Math.Clamp(approxOv, 1, maxAllowedOv);
         var bestMad = double.MaxValue;
 
         for (var ov = searchMin; ov <= searchMax; ov++)
         {
-            // Sample interior of the overlap strip (avoiding 4px outer edge artifacts).
-            var uStart = Math.Min(4, ov / 4);
+            // Sample interior of the overlap strip (avoiding outer clipped-edge artifacts).
+            var uStart = Math.Min(12, ov / 4);
             var uEnd = Math.Max(uStart + 1, ov - uStart);
-            var leftStartX = w - ov;
+            var leftStartX = leftEndX - ov;
 
             long diffSum = 0;
             var samples = 0;
@@ -168,7 +228,7 @@ public sealed class TablatureHorizontalOverlapMerger
                 for (var u = uStart; u < uEnd; u += 2)
                 {
                     var idxA = row + (leftStartX + u) * 3;
-                    var idxB = row + u * 3;
+                    var idxB = row + (rightStartX + u) * 3;
                     diffSum += Math.Abs(pxA[idxA] - pxB[idxB])
                                + Math.Abs(pxA[idxA + 1] - pxB[idxB + 1])
                                + Math.Abs(pxA[idxA + 2] - pxB[idxB + 2]);
@@ -192,33 +252,44 @@ public sealed class TablatureHorizontalOverlapMerger
 
     private static List<CleanedTabLine> StitchAndRewrapRun(
         List<CleanedTabLine> runLines,
-        List<int> runOverlaps)
+        List<OverlapMatch> runOverlaps)
     {
         var template = runLines[0];
         var targetLineWidth = template.CleanedImage.Width;
         var height = template.CleanedImage.Height;
 
-        // Compute total ribbon width and per-segment splice ranges.
-        // For each adjacent pair with overlap ov, we splice at midpoint u = ov / 2 so outer
-        // edge clipping/artifacts at the far right of A or far left of B are discarded cleanly.
-        var ribbonWidth = targetLineWidth;
-        for (var i = 0; i < runOverlaps.Count; i++)
-            ribbonWidth += targetLineWidth - runOverlaps[i];
+        // Compute per-segment horizontal splice bounds [srcX0, srcX1) anchored to content bounds.
+        var slices = new List<(CleanedTabLine Line, int SrcX0, int SrcX1)>(runLines.Count);
+        var ribbonWidth = 0;
+
+        for (var i = 0; i < runLines.Count; i++)
+        {
+            var line = runLines[i];
+            var srcX0 = i == 0
+                ? 0
+                : runOverlaps[i - 1].RightContentStartX + (runOverlaps[i - 1].OverlapPixels / 2);
+
+            var srcX1 = i == runLines.Count - 1
+                ? targetLineWidth
+                : runOverlaps[i].LeftContentEndX - runOverlaps[i].OverlapPixels + (runOverlaps[i].OverlapPixels / 2);
+
+            srcX0 = Math.Clamp(srcX0, 0, targetLineWidth);
+            srcX1 = Math.Clamp(srcX1, srcX0, targetLineWidth);
+            slices.Add((line, srcX0, srcX1));
+            ribbonWidth += srcX1 - srcX0;
+        }
+
+        if (ribbonWidth <= 0)
+            return runLines;
 
         var ribbonPixels = new byte[ribbonWidth * height * 3];
         var ribbonStride = ribbonWidth * 3;
         var columnRanges = new List<(int StartX, int EndX, double StartSeconds, double EndSeconds)>(runLines.Count);
 
         var writeX = 0;
-        for (var i = 0; i < runLines.Count; i++)
+        foreach (var (line, srcX0, srcX1) in slices)
         {
-            var line = runLines[i];
-            var srcX0 = i == 0 ? 0 : runOverlaps[i - 1] / 2;
-            var srcX1 = i == runLines.Count - 1
-                ? targetLineWidth
-                : targetLineWidth - runOverlaps[i] + (runOverlaps[i] / 2);
-
-            var copyWidth = Math.Clamp(srcX1 - srcX0, 0, ribbonWidth - writeX);
+            var copyWidth = srcX1 - srcX0;
             if (copyWidth <= 0)
                 continue;
 
@@ -486,11 +557,23 @@ public sealed class TablatureHorizontalOverlapMerger
         return new OverlapSignature(sw, sh, contrast, mask, dilated);
     }
 
-    private static (double Ncc, double IoU) EvaluateOverlap(OverlapSignature a, OverlapSignature b, int ov)
+    private static (double Ncc, double IoU) EvaluateOverlap(
+        OverlapSignature a,
+        OverlapSignature b,
+        int leftEndX,
+        int rightStartX,
+        int ov)
     {
         var w = a.Width;
         var h = a.Height;
-        var leftStartX = w - ov;
+        var leftStartX = leftEndX - ov;
+
+        // Inset slightly at the outer borders so half-clipped edge digits never break a match.
+        var edgeInset = Math.Min(4, ov / 6);
+        var uStart = edgeInset;
+        var uEnd = ov - edgeInset;
+        if (uEnd <= uStart)
+            return (0, 0);
 
         double dot = 0;
         double normA = 0;
@@ -503,10 +586,10 @@ public sealed class TablatureHorizontalOverlapMerger
         for (var y = 0; y < h; y++)
         {
             var row = y * w;
-            for (var u = 0; u < ov; u++)
+            for (var u = uStart; u < uEnd; u++)
             {
                 var idxA = row + leftStartX + u;
-                var idxB = row + u;
+                var idxB = row + rightStartX + u;
 
                 var actA = a.Mask[idxA] != 0;
                 var actB = b.Mask[idxB] != 0;
