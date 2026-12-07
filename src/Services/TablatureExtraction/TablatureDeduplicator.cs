@@ -369,12 +369,16 @@ public sealed class TablatureDeduplicator
             }
         }
 
-        // Detect repeated contiguous blocks of length >= minBlockLength (e.g., Slow Version playthrough).
+        // Auto-exclude only true video walkthrough repeats:
+        //  1) Immediate back-to-back section repeats (prev + len == i, e.g. fast then slow per section), or
+        //  2) Full-playthrough repeats (restarting from the start of the song or covering >= 50% of unique lines).
+        // Natural multi-line musical repeats (e.g. a 4-line chorus returning after other sections) stay MusicalRepeat.
         var minBlockLength = count < 8 ? 2 : 3;
 
         for (var i = minBlockLength; i <= count - minBlockLength; i++)
         {
-            var longestMatch = 0;
+            var bestLen = 0;
+            var bestPrev = -1;
 
             for (var prev = 0; prev <= i - minBlockLength; prev++)
             {
@@ -386,19 +390,31 @@ public sealed class TablatureDeduplicator
                     len++;
                 }
 
-                if (len > longestMatch)
-                    longestMatch = len;
+                if (len > bestLen)
+                {
+                    bestLen = len;
+                    bestPrev = prev;
+                }
             }
 
-            if (longestMatch >= minBlockLength)
+            if (bestLen < minBlockLength)
+                continue;
+
+            var isImmediatelyAdjacent = bestPrev + bestLen == i;
+            var uniqueLinesBefore = groupIds.Take(i).Distinct().Count();
+            var isFullPlaythroughRepeat =
+                (bestPrev <= 1 && bestLen >= Math.Max(4, uniqueLinesBefore / 2))
+                || (bestLen >= Math.Max(4, (int)Math.Ceiling(uniqueLinesBefore * 0.5)));
+
+            if (isImmediatelyAdjacent || isFullPlaythroughRepeat)
             {
-                for (var k = 0; k < longestMatch; k++)
+                for (var k = 0; k < bestLen; k++)
                 {
                     if (classifications[i + k] != DuplicateClassification.DuplicateConsecutive)
                         classifications[i + k] = DuplicateClassification.DuplicateRepeatedBlock;
                 }
 
-                i += longestMatch - 1;
+                i += bestLen - 1;
             }
         }
 

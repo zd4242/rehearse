@@ -197,6 +197,32 @@ public class TablatureDeduplicatorTests
         Assert.True(results[1].DefaultIncluded);
     }
 
+    [Fact]
+    public void ClassifySequenceRepeats_MultiLineReturningChorusSeparatedByUniqueLines_StaysMusicalRepeat()
+    {
+        // Mirrors a real song where a 4-line theme (groups 4,5,6,7) returns later after unique lines 8..13.
+        int[] groupIds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 4, 5, 6, 7, 14];
+
+        var classifications = TablatureDeduplicator.ClassifySequenceRepeats(groupIds, groupIds.Length);
+
+        for (var i = 14; i <= 17; i++)
+            Assert.Equal(DuplicateClassification.MusicalRepeat, classifications[i]);
+
+        Assert.Equal(DuplicateClassification.Unique, classifications[18]);
+    }
+
+    [Fact]
+    public void ClassifySequenceRepeats_FullPlaythroughRepeatAfterBreak_MarkedRepeatedBlock()
+    {
+        // Full 6-line normal playthrough + 1 transition line + full 6-line slow playthrough.
+        int[] groupIds = [0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5];
+
+        var classifications = TablatureDeduplicator.ClassifySequenceRepeats(groupIds, groupIds.Length);
+
+        for (var i = 7; i <= 12; i++)
+            Assert.Equal(DuplicateClassification.DuplicateRepeatedBlock, classifications[i]);
+    }
+
     private IReadOnlyList<CleanedTabLine> BuildCleanedLines(IReadOnlyList<IReadOnlyList<SyntheticTabFrameBuilder.FretNote>> patterns)
     {
         var crop = new ImageRect(40, 368, 720, 114);
