@@ -66,8 +66,7 @@
                 ClipToBounds="True">
             <Panel>
                 <localVideo:MpvVideoView x:Name="videoView"
-                                         Player="{Binding Player}"
-                                         IsVisible="{Binding ShowVideoView}"/>
+                                         Player="{Binding Player}"/>
 
                 <!-- Preview thumbnail & paused overlay shown before playback starts -->
                 <Button Classes="videoPreviewOverlay"

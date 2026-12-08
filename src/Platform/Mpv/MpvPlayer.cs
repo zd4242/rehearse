@@ -20,8 +20,16 @@ public sealed class MpvPlayer : IDisposable
     private readonly ILoggingService _loggingService;
     private readonly Thread _eventThread;
 
+    private readonly record struct PendingLoad(
+        string FilePath,
+        TimeSpan StartPosition,
+        bool StartPaused,
+        double Volume,
+        double Speed);
+
     private nint _handle;
     private nint _renderContext;
+    private PendingLoad? _pendingLoad;
     private TaskCompletionSource? _renderContextDetachedTcs;
     private Task? _releaseTask;
     private bool _isDisposed;
@@ -95,9 +103,22 @@ public sealed class MpvPlayer : IDisposable
             if (_isDisposed || _handle == nint.Zero)
                 return;
 
+            // vo=libmpv rejects video initialization if loadfile runs before mpv_render_context_create.
+            if (_renderContext == nint.Zero)
+            {
+                _pendingLoad = new PendingLoad(filePath, startPosition, startPaused, volume, speed);
+                return;
+            }
+
+            _pendingLoad = null;
             handle = _handle;
         }
 
+        LoadFileCore(handle, filePath, startPosition, startPaused, volume, speed);
+    }
+
+    private void LoadFileCore(nint handle, string filePath, TimeSpan startPosition, bool startPaused, double volume, double speed)
+    {
         // Apply initial properties before loadfile so mpv opens directly at startPosition with the desired state.
         MpvNative.mpv_set_property_string(handle, "start", MpvOptions.FormatSeconds(startPosition));
 
@@ -127,6 +148,12 @@ public sealed class MpvPlayer : IDisposable
             if (_isDisposed || _handle == nint.Zero)
                 return;
 
+            if (_pendingLoad is { } pending)
+            {
+                _pendingLoad = pending with { StartPosition = position };
+                return;
+            }
+
             handle = _handle;
         }
 
@@ -147,6 +174,12 @@ public sealed class MpvPlayer : IDisposable
             if (_isDisposed || _handle == nint.Zero)
                 return;
 
+            if (_pendingLoad is { } pending)
+            {
+                _pendingLoad = pending with { Speed = rate };
+                return;
+            }
+
             handle = _handle;
         }
 
@@ -162,6 +195,12 @@ public sealed class MpvPlayer : IDisposable
             if (_isDisposed || _handle == nint.Zero)
                 return;
 
+            if (_pendingLoad is { } pending)
+            {
+                _pendingLoad = pending with { Volume = volume };
+                return;
+            }
+
             handle = _handle;
         }
 
@@ -171,6 +210,9 @@ public sealed class MpvPlayer : IDisposable
 
     public bool AttachRenderContext(Func<string, nint> getProcAddress, Action onUpdateRequested)
     {
+        nint handleForPendingLoad = nint.Zero;
+        PendingLoad? pendingLoad = null;
+
         lock (_stateLock)
         {
             if (_isDisposed || _handle == nint.Zero || _renderContext != nint.Zero)
@@ -219,7 +261,12 @@ public sealed class MpvPlayer : IDisposable
                     Marshal.GetFunctionPointerForDelegate(_renderUpdateCallback),
                     nint.Zero);
 
-                return true;
+                if (_pendingLoad is { } queued)
+                {
+                    pendingLoad = queued;
+                    _pendingLoad = null;
+                    handleForPendingLoad = _handle;
+                }
             }
             finally
             {
@@ -230,6 +277,11 @@ public sealed class MpvPlayer : IDisposable
                     Marshal.FreeHGlobal(apiTypePtr);
             }
         }
+
+        if (pendingLoad is { } load && handleForPendingLoad != nint.Zero)
+            LoadFileCore(handleForPendingLoad, load.FilePath, load.StartPosition, load.StartPaused, load.Volume, load.Speed);
+
+        return true;
     }
 
     public void RenderFrame(int fbo, int width, int height)
@@ -370,6 +422,12 @@ public sealed class MpvPlayer : IDisposable
         {
             if (_isDisposed || _handle == nint.Zero)
                 return;
+
+            if (_pendingLoad is { } pending)
+            {
+                _pendingLoad = pending with { StartPaused = paused };
+                return;
+            }
 
             handle = _handle;
         }
