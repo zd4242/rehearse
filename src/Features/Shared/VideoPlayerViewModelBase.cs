@@ -63,6 +63,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     public virtual bool SupportsFinePlaybackRate => false;
     public virtual bool SupportsLiveScrubSeek => false;
     public virtual bool UsesLinearVolumeSlider => false;
+    public virtual double MaxVolume => PlaybackDefaults.NominalMaxVolume;
 
     // Compensates for the window-level LayoutTransformControl so native video controls
     // (WebView, VideoView) are sized to their correct physical bounds at any zoom level.
@@ -91,7 +92,8 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
             _settingsService.Current,
             availableSections,
             DefaultVolume,
-            isInitiallySelectedTab);
+            isInitiallySelectedTab,
+            MaxVolume);
 
         InitialRestorePlan = plan;
         IsRestoringState = true;
@@ -132,7 +134,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
 
         target.PositionSeconds = Math.Round(Math.Max(0, InternalCurrentTime.TotalSeconds), 2);
         target.PlaybackRate = Math.Round(InternalPlaybackRate, 2);
-        target.Volume = Math.Round(Math.Clamp(InternalVolume, 0, 100), 1);
+        target.Volume = Math.Round(Math.Clamp(InternalVolume, 0, MaxVolume), 1);
         target.LoopingActive = LoopingManager.LoopingActive;
         target.MultiLoopSectionModeActive = LoopingManager.MultiLoopSectionModeActive;
         target.SelectedLoopSectionIds = LoopingManager.SelectedLoopSections.Select(s => s.Id).ToList();
@@ -243,7 +245,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
         this.WhenAnyValue(x => x.InternalVolume)
             .Skip(1)
             .DistinctUntilChanged()
-            .Subscribe(vol => UpdatePersistedVideoState(v => v.Volume = Math.Round(Math.Clamp(vol, 0, 100), 1)))
+            .Subscribe(vol => UpdatePersistedVideoState(v => v.Volume = Math.Round(Math.Clamp(vol, 0, MaxVolume), 1)))
             .DisposeWith(Disposables);
 
         LoopingManager.WhenAnyValue(x => x.LoopingActive)

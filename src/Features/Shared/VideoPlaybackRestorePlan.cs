@@ -24,7 +24,8 @@ public sealed record VideoPlaybackRestorePlan(
         AppSettings settings,
         IReadOnlyList<LoopSection> availableSections,
         double defaultVolume,
-        bool isInitiallySelectedTab)
+        bool isInitiallySelectedTab,
+        double maxVolume = PlaybackDefaults.NominalMaxVolume)
     {
         var selectedSections = ResolveSelectedSections(savedState, availableSections);
 
@@ -43,7 +44,7 @@ public sealed record VideoPlaybackRestorePlan(
             2,
             MidpointRounding.AwayFromZero);
 
-        var volume = Math.Clamp(savedState?.Volume ?? defaultVolume, 0, 100);
+        var volume = Math.Clamp(savedState?.Volume ?? defaultVolume, 0, maxVolume);
         var autoplay = settings.AutoplayOnSongOpen && isInitiallySelectedTab;
 
         return new VideoPlaybackRestorePlan(

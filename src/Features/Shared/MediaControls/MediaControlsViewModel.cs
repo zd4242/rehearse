@@ -74,6 +74,7 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsStatusNoticeVisible { get; }
     [ObservableAsProperty] public bool AreControlsEnabled { get; }
     public bool SupportsFinePlaybackRate => _player.SupportsFinePlaybackRate;
+    public double MaxVolume => _player.MaxVolume;
     public string SpeedControlTooltip => SupportsFinePlaybackRate
         ? "Playback Speed — drag horizontally to adjust (Shift for fine), double-click to reset to 1.00x, or scroll"
         : "Playback Speed — drag horizontally to adjust, double-click to reset to 1.00x, or scroll";
@@ -178,18 +179,41 @@ public class MediaControlsViewModel : ViewModelBase
             && !status.Equals("Ended", StringComparison.OrdinalIgnoreCase);
     }
 
-    private double VolumeToSlider(double vol) =>
-        _player.UsesLinearVolumeSlider
-            ? Math.Clamp(vol, 0, 100)
-            : Math.Pow(Math.Max(vol, 0) / 100.0, 0.5) * 100.0;
+    private double VolumeToSlider(double vol)
+    {
+        if (!_player.UsesLinearVolumeSlider)
+            return Math.Pow(Math.Max(vol, 0) / 100.0, 0.5) * 100.0;
+
+        var maxVol = _player.MaxVolume;
+        var clamped = Math.Clamp(vol, 0, maxVol);
+        if (maxVol <= PlaybackDefaults.NominalMaxVolume)
+            return clamped;
+
+        var nominalPos = PlaybackDefaults.NominalVolumeSliderPosition;
+        if (clamped <= PlaybackDefaults.NominalMaxVolume)
+            return clamped / PlaybackDefaults.NominalMaxVolume * nominalPos;
+
+        return nominalPos + (clamped - PlaybackDefaults.NominalMaxVolume) / (maxVol - PlaybackDefaults.NominalMaxVolume) * (100.0 - nominalPos);
+    }
 
     private double SliderToVolume(double pos)
     {
-        if (_player.UsesLinearVolumeSlider)
-            return Math.Clamp(pos, 0, 100);
+        if (!_player.UsesLinearVolumeSlider)
+        {
+            var vol = Math.Pow(Math.Max(pos, 0) / 100.0, 2.0) * 100.0;
+            return vol < 1.0 ? 0.0 : vol;  // Sub-1% volumes behave as 0 in the YT player, so snap cleanly
+        }
 
-        var vol = Math.Pow(Math.Max(pos, 0) / 100.0, 2.0) * 100.0;
-        return vol < 1.0 ? 0.0 : vol;  // Sub-1% volumes behave as 0 in the YT player, so snap cleanly
+        var maxVol = _player.MaxVolume;
+        var clamped = Math.Clamp(pos, 0, 100.0);
+        if (maxVol <= PlaybackDefaults.NominalMaxVolume)
+            return clamped;
+
+        var nominalPos = PlaybackDefaults.NominalVolumeSliderPosition;
+        if (clamped <= nominalPos)
+            return clamped / nominalPos * PlaybackDefaults.NominalMaxVolume;
+
+        return PlaybackDefaults.NominalMaxVolume + (clamped - nominalPos) / (100.0 - nominalPos) * (maxVol - PlaybackDefaults.NominalMaxVolume);
     }
 
     public MediaControlsViewModel(
@@ -1954,7 +1978,14 @@ public class MediaControlsViewModel : ViewModelBase
 
     public void AdjustVolume(double delta)
     {
-        Volume = Math.Clamp(Volume + delta, 0, 100);
+        var maxVol = _player.MaxVolume;
+        var next = Math.Clamp(Volume + delta, 0, maxVol);
+
+        // Pause at 100% when stepping upward into the boost zone so users don't accidentally overshoot.
+        if (maxVol > PlaybackDefaults.NominalMaxVolume && delta > 0 && Volume < PlaybackDefaults.NominalMaxVolume && next > PlaybackDefaults.NominalMaxVolume)
+            next = PlaybackDefaults.NominalMaxVolume;
+
+        Volume = next;
     }
 
     private void ToggleMute()
@@ -1962,12 +1993,12 @@ public class MediaControlsViewModel : ViewModelBase
         if (Volume > 0)
         {
             _previousVolume = Volume;
-            AdjustVolume(-100); // Force to 0
+            Volume = 0;
         }
         else
         {
             var target = _previousVolume > 0 ? _previousVolume : PlaybackDefaults.Volume;
-            Volume = target;
+            Volume = Math.Clamp(target, 0, _player.MaxVolume);
         }
     }
 

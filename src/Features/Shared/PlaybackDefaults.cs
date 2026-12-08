@@ -6,6 +6,9 @@ public static class PlaybackDefaults
     /// Starting volume, and the level unmuting falls back to when nothing was muted from.
     /// </summary>
     public const double Volume = 5;
+    public const double NominalMaxVolume = 100.0;
+    public const double BoostedMaxVolume = 200.0;
+    public const double NominalVolumeSliderPosition = 75.0;
 
     public const double MinPlaybackRate = 0.1;
     public const double MaxPlaybackRate = 2.0;

@@ -160,7 +160,8 @@
                             Classes="stepperCapsule"
                             Margin="6,0,0,0">
                         <controls:VolumeSliderControl SliderPosition="{Binding SliderPosition}"
-                                                      Volume="{Binding Volume}"/>
+                                                      Volume="{Binding Volume}"
+                                                      MaxVolume="{Binding MaxVolume}"/>
                     </Border>
                 </Grid>
             </StackPanel>

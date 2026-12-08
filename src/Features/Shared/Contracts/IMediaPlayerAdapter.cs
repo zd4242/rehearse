@@ -17,6 +17,7 @@ public interface IMediaPlayerAdapter
     bool SupportsFinePlaybackRate { get; }
     bool SupportsLiveScrubSeek { get; }
     bool UsesLinearVolumeSlider { get; } // False if the slider needs a square-law curve to feel natural
+    double MaxVolume { get; }
 
     void Play();
     void Pause();

@@ -185,7 +185,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         if (!_hasAppliedInitialPlaybackSettings)
         {
             _hasAppliedInitialPlaybackSettings = true;
-            MediaPlayer.Volume = (int)Math.Clamp(InternalVolume, 0, 100);
+            MediaPlayer.Volume = (int)Math.Round(Math.Clamp(InternalVolume, 0, MaxVolume));
             MediaPlayer.SetRate((float)InternalPlaybackRate);
         }
 
@@ -234,7 +234,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             InternalStatusText = "Ready";
 
             // Initial volume and playback rate sync
-            MediaPlayer.Volume = (int)Math.Clamp(InternalVolume, 0, 100);
+            MediaPlayer.Volume = (int)Math.Round(Math.Clamp(InternalVolume, 0, MaxVolume));
             MediaPlayer.SetRate((float)InternalPlaybackRate);
 
             // Parse asynchronously so Duration is known without starting playback,
@@ -405,6 +405,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     public override bool SupportsFinePlaybackRate => true;
     public override bool SupportsLiveScrubSeek => true;
     public override bool UsesLinearVolumeSlider => true;
+    public override double MaxVolume => PlaybackDefaults.BoostedMaxVolume;
 
     public override void Play()
     {
@@ -479,13 +480,13 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     public override void SetVolume(double volume)
     {
-        var clampedVolume = Math.Clamp(volume, 0, 100);
+        var clampedVolume = Math.Clamp(volume, 0, MaxVolume);
 
         // Recorded even before the player exists; InitializeMedia applies it once media loads.
         base.SetVolume(clampedVolume);
 
         if (MediaPlayer != null)
-            MediaPlayer.Volume = (int)clampedVolume;
+            MediaPlayer.Volume = (int)Math.Round(clampedVolume);
     }
 
     protected override void Dispose(bool disposing)

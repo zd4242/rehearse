@@ -142,4 +142,28 @@ public class VideoPlaybackRestorePlanTests
         Assert.Equal(2, plan.SelectedSections.Count);
         Assert.Equal(TimeSpan.FromSeconds(20), plan.ResolveStartPosition(TimeSpan.FromSeconds(120)));
     }
+
+    [Fact]
+    public void ResolveRespectsCustomMaxVolume()
+    {
+        var saved = new VideoMediaState { Volume = 165 };
+
+        var nominalPlan = VideoPlaybackRestorePlan.Resolve(
+            saved,
+            new AppSettings(),
+            [],
+            defaultVolume: 100,
+            isInitiallySelectedTab: true);
+
+        var boostedPlan = VideoPlaybackRestorePlan.Resolve(
+            saved,
+            new AppSettings(),
+            [],
+            defaultVolume: 100,
+            isInitiallySelectedTab: true,
+            maxVolume: 200);
+
+        Assert.Equal(100, nominalPlan.Volume);
+        Assert.Equal(165, boostedPlan.Volume);
+    }
 }
