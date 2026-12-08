@@ -7,6 +7,9 @@
 
 .claude/**
 
+# Fetched native binaries (run scripts/fetch-libmpv.ps1)
+native/win-x64/libmpv-2.dll
+
 # User-specific files
 *.suo
 *.user

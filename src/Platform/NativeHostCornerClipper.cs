@@ -3,7 +3,7 @@ using Avalonia.Threading;
 namespace Rehearse.Platform;
 
 /// <summary>
-/// Keeps a natively hosted control (WebView, VLC VideoView) clipped to the rounded corners of the
+/// Keeps a natively hosted control (e.g. WebView) clipped to the rounded corners of the
 /// card around it. Avalonia can't clip native child windows, so the region is applied to the
 /// NativeControlHost's companion HWND, which is located under the host and cached.
 /// </summary>

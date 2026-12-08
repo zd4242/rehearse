@@ -57,7 +57,7 @@ public partial class App : Application
         services.AddSingleton<ITagManagementService, TagManagementService>();
         services.AddSingleton<IYouTubeVideoDownloaderService, YouTubeVideoDownloaderService>();
         services.AddSingleton<IHotkeyService, HotkeyService>();
-        services.AddSingleton<IVlcInitializationService, VlcInitializationService>();
+        services.AddSingleton<IMpvLibraryService, MpvLibraryService>();
         services.AddSingleton<IVideoStoryboardService, VideoStoryboardService>();
         services.AddSingleton<IVideoWaveformService, LocalVideoWaveformProvider>();
         services.AddSingleton<IVideoThumbnailService, LocalVideoThumbnailProvider>();
@@ -129,8 +129,8 @@ public partial class App : Application
             _serviceProvider.GetRequiredService<ILoggingService>(),
             _serviceProvider.GetRequiredService<INotificationService>());
 
-        // Instantiate to trigger vlc to initialize in the background
-        _serviceProvider.GetRequiredService<IVlcInitializationService>();
+        // Instantiate to trigger libmpv preload in the background
+        _serviceProvider.GetRequiredService<IMpvLibraryService>();
     }
 
     public override void OnFrameworkInitializationCompleted()

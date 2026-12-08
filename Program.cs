@@ -13,9 +13,22 @@ sealed class Program
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
+    {
+        var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
             // .WithInterFont()
             .LogToTrace()
             .UseReactiveUI();
+
+        if (OperatingSystem.IsWindows())
+        {
+            // Explicit AngleEgl so libmpv's OpenGL render context shares Avalonia's ANGLE/EGL pipeline.
+            builder = builder.With(new Win32PlatformOptions
+            {
+                RenderingMode = [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software]
+            });
+        }
+
+        return builder;
+    }
 }

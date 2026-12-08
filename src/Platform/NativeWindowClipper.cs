@@ -4,7 +4,7 @@ using Avalonia;
 namespace Rehearse.Platform;
 
 /// <summary>
-/// Applies Win32 SetWindowRgn to native child HWNDs (WebView, VLC) so they clip to
+/// Applies Win32 SetWindowRgn to native child HWNDs (e.g. WebView) so they clip to
 /// rounded corners. Avalonia's ClipToBounds cannot affect native child windows.
 /// </summary>
 internal static class NativeWindowClipper

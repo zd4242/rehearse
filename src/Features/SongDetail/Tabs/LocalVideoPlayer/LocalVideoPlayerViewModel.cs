@@ -1,41 +1,39 @@
 using System.IO;
 using System.Reactive;
-using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Threading;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using LibVLCSharp.Shared;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Features.Shared;
 using Rehearse.Features.Shared.MediaControls;
 using Rehearse.Models.Media;
+using Rehearse.Platform.Mpv;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 
 public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedia>
 {
-    private readonly IVlcInitializationService _vlcInitializationService;
+    private readonly IMpvLibraryService _mpvLibraryService;
     private readonly IVideoStorageService _videoStorageService;
     private readonly IVideoStoryboardService _storyboardService;
     private readonly IVideoWaveformService _waveformService;
     private readonly IVideoThumbnailService _thumbnailService;
     private readonly ILoggingService _loggingService;
-    private LibVLC? _libVlc;
     private CancellationTokenSource? _storyboardCts;
     private CancellationTokenSource? _waveformCts;
     private CancellationTokenSource? _thumbnailCts;
-    private TimeSpan? _pendingStartSeek;
-    private bool _hasAppliedInitialPlaybackSettings;
-    private bool _awaitingSeekSettleForRateRestore;
-    private int _seekGeneration;
-
+    private Guid? _loadedMediaVideoId;
+    private string? _loadedVideoPath;
+    private TimeSpan _initialTargetStart;
+    private bool _hasLoadedDurationAssets;
+    private bool _isAtEof;
     private bool _isDisposed;
 
-    [Reactive] public MediaPlayer? MediaPlayer { get; set; }
+    [Reactive] public MpvPlayer? Player { get; private set; }
     [Reactive] public Bitmap? Thumbnail { get; private set; }
     [Reactive] public bool HasStartedPlayback { get; private set; }
 
@@ -46,7 +44,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     public ReactiveCommand<Unit, Unit> PlayFromOverlayCommand { get; }
 
     /// <summary>
-    /// Completes once VLC has stopped and released the video file. Disposal hands the player off
+    /// Completes once libmpv has stopped and released the video file. Disposal hands the player off
     /// to a background thread, so await this before touching the file.
     /// </summary>
     public Task PlayerReleased { get; private set; } = Task.CompletedTask;
@@ -55,7 +53,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         ISongDataService songDataService,
         ISettingsService settingsService,
         ISongStateService songStateService,
-        IVlcInitializationService vlcInitializationService,
+        IMpvLibraryService mpvLibraryService,
         IVideoStorageService videoStorageService,
         IVideoStoryboardService storyboardService,
         IVideoWaveformService waveformService,
@@ -64,7 +62,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         MediaControlsFactory mediaControlsFactory)
         : base(songDataService, settingsService, songStateService, mediaControlsFactory)
     {
-        _vlcInitializationService = vlcInitializationService;
+        _mpvLibraryService = mpvLibraryService;
         _videoStorageService = videoStorageService;
         _storyboardService = storyboardService;
         _waveformService = waveformService;
@@ -76,15 +74,15 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
                 this.WhenAnyValue(x => x.InternalIsReady))
             .DisposeWith(Disposables);
 
-        this.WhenAnyValue(x => x.Media, x => x.MediaPlayer, x => x.HasConfiguredState)
-            .Where(tuple => tuple.Item1 != null && tuple.Item2 != null && tuple.Item3)
+        this.WhenAnyValue(x => x.Media, x => x.HasConfiguredState)
+            .Where(tuple => tuple.Item1 != null && tuple.Item2)
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(tuple => InitializeMedia(tuple.Item1!))
+            .Subscribe(tuple => _ = InitializeMediaAsync(tuple.Item1!))
             .DisposeWith(Disposables);
 
         Observable.CombineLatest(
                 this.WhenAnyValue(x => x.Media),
-                this.WhenAnyValue(x => x.MediaPlayer),
+                this.WhenAnyValue(x => x.Player),
                 (media, player) => media != null && player != null)
             .ObserveOn(RxApp.MainThreadScheduler)
             .ToPropertyEx(this, x => x.CanShowPlayer)
@@ -99,124 +97,11 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
                 (canShow, started) => canShow && !started)
             .ToPropertyEx(this, x => x.ShowPausedOverlay)
             .DisposeWith(Disposables);
-
-        RxApp.MainThreadScheduler.Schedule(InitializeAsync);
     }
 
-    private async void InitializeAsync()
+    private async Task InitializeMediaAsync(LocalVideoMedia media)
     {
-        try
-        {
-            // LibVLC is a shared singleton pre-created at app startup — cheap to await.
-            // Only MediaPlayer needs to be created per instance.
-            var libVlc = await _vlcInitializationService.GetLibVlcAsync();
-            var player = await Task.Run(() => new MediaPlayer(libVlc)
-            {
-                EnableMouseInput = false,
-                EnableKeyInput = false,
-            });
-
-            if (_isDisposed)
-            {
-                player.Dispose();
-                return;
-            }
-
-            _libVlc = libVlc;
-            MediaPlayer = player;
-
-            SetupVlcEvents(player);
-        }
-        catch (Exception ex)
-        {
-            _loggingService.Error("Failed to initialize the VLC media player", ex);
-            if (!_isDisposed)
-            {
-                InternalStatusText = $"VLC Error: {ex.Message}";
-            }
-        }
-    }
-
-    /// <summary>
-    /// LibVLC raises these on its own event thread, where calling back into the player can deadlock,
-    /// so each one is applied on the UI thread before anything downstream reacts to it.
-    /// </summary>
-    private void SetupVlcEvents(MediaPlayer player)
-    {
-        player.TimeChanged += (_, e) =>
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_pendingStartSeek != null)
-                    return;
-
-                RestorePlaybackRateIfPending();
-                InternalCurrentTime = TimeSpan.FromMilliseconds(e.Time);
-            });
-
-        player.LengthChanged += (_, e) =>
-            Dispatcher.UIThread.Post(() => InternalDuration = TimeSpan.FromMilliseconds(e.Length));
-
-        player.Playing += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            if (!HasStartedPlayback)
-                HasStartedPlayback = true;
-
-            UpdateState(true, "Playing");
-            ApplyPendingPlaybackSettings();
-        });
-        player.SeekableChanged += (_, e) => Dispatcher.UIThread.Post(() =>
-        {
-            if (e.Seekable != 0)
-                ApplyPendingStartSeekIfPossible();
-        });
-        player.Paused += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Paused"));
-        player.Stopped += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Stopped"));
-        player.EndReached += (_, _) => Dispatcher.UIThread.Post(() => UpdateState(false, "Ended"));
-
-        player.EncounteredError += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            InternalStatusText = "Error loading file";
-            InternalIsReady = false;
-        });
-    }
-
-    private void ApplyPendingPlaybackSettings()
-    {
-        if (MediaPlayer == null)
-            return;
-
-        if (!_hasAppliedInitialPlaybackSettings)
-        {
-            _hasAppliedInitialPlaybackSettings = true;
-            MediaPlayer.Volume = (int)Math.Round(Math.Clamp(InternalVolume, 0, MaxVolume));
-            MediaPlayer.SetRate((float)InternalPlaybackRate);
-        }
-
-        ApplyPendingStartSeekIfPossible();
-    }
-
-    private void ApplyPendingStartSeekIfPossible()
-    {
-        if (_pendingStartSeek is not { } pending || MediaPlayer == null || !MediaPlayer.IsSeekable)
-            return;
-
-        _pendingStartSeek = null;
-        SeekPlayerAtUnityRate(pending);
-    }
-
-    private void UpdateState(bool playing, string status)
-    {
-        InternalIsPlaying = playing;
-        InternalStatusText = status;
-    }
-
-    private async void InitializeMedia(LocalVideoMedia media)
-    {
-        if (MediaPlayer == null || _libVlc == null)
-            return;
-
         var videoPath = _videoStorageService.GetVideoPath(media.VideoId);
-
         if (!File.Exists(videoPath))
         {
             InternalStatusText = "File not found";
@@ -225,67 +110,175 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
         try
         {
-            _hasAppliedInitialPlaybackSettings = false;
-            _awaitingSeekSettleForRateRestore = false;
-            _seekGeneration++;
+            var player = Player;
+            if (player == null)
+            {
+                await _mpvLibraryService.EnsureLoadedAsync();
+                if (_isDisposed)
+                    return;
+
+                player = await Task.Run(() => MpvPlayer.Create(_loggingService));
+                if (_isDisposed)
+                {
+                    _ = player.ReleaseAsync();
+                    return;
+                }
+
+                SetupMpvEvents(player);
+                Player = player;
+            }
+
             HasStartedPlayback = false;
+            _isAtEof = false;
+            _hasLoadedDurationAssets = false;
+            _loadedMediaVideoId = media.VideoId;
+            _loadedVideoPath = videoPath;
+
+            CancelStoryboardLoad();
+            CancelWaveformLoad();
             CancelThumbnailLoad();
             SetThumbnail(null);
 
-            using var vlcMedia = new Media(_libVlc, videoPath);
-            MediaPlayer.Media = vlcMedia;
+            var targetStart = InitialRestorePlan?.ResolveStartPosition(TimeSpan.Zero) ?? TimeSpan.Zero;
+            _initialTargetStart = targetStart;
+            var autoplay = InitialRestorePlan?.Autoplay == true;
 
-            InternalIsReady = true;
-            InternalStatusText = "Ready";
-
-            // Initial volume and playback rate sync
-            MediaPlayer.Volume = (int)Math.Round(Math.Clamp(InternalVolume, 0, MaxVolume));
-            MediaPlayer.SetRate((float)InternalPlaybackRate);
-
-            // Parse asynchronously so Duration is known without starting playback,
-            // making loop section markers and restored start position accurate immediately.
-            await vlcMedia.Parse(MediaParseOptions.ParseLocal);
-            if (_isDisposed)
-                return;
-
-            var duration = vlcMedia.Duration >= 0
-                ? TimeSpan.FromMilliseconds(vlcMedia.Duration)
-                : TimeSpan.Zero;
-
-            if (duration > TimeSpan.Zero)
-            {
-                InternalDuration = duration;
-                _ = LoadStoryboardAsync(media.VideoId, videoPath, duration);
-                _ = LoadWaveformAsync(media.VideoId, videoPath, duration);
-            }
-
-            var targetStart = InitialRestorePlan?.ResolveStartPosition(duration) ?? TimeSpan.Zero;
             IsRestoringState = true;
             try
             {
                 InternalCurrentTime = targetStart;
-                _pendingStartSeek = targetStart > TimeSpan.Zero ? targetStart : null;
-                MediaControlsViewModel.SuppressAutoTrackSelection = false;
+                InternalIsReady = true;
+                InternalStatusText = autoplay ? "Playing" : "Ready";
             }
             finally
             {
                 IsRestoringState = false;
             }
 
-            if (InitialRestorePlan?.Autoplay == true)
-            {
+            if (autoplay)
                 HasStartedPlayback = true;
-                MediaPlayer.Play();
-            }
             else
-            {
                 _ = LoadThumbnailAsync(media.VideoId, videoPath, targetStart);
-            }
+
+            player.LoadFile(
+                videoPath,
+                targetStart,
+                startPaused: !autoplay,
+                volume: InternalVolume,
+                speed: InternalPlaybackRate);
         }
         catch (Exception ex)
         {
-            _loggingService.Error($"Failed to load local video {videoPath}", ex);
+            _loggingService.Error($"Failed to initialize local video {videoPath}", ex);
+            if (!_isDisposed)
+            {
+                InternalStatusText = $"Player Error: {ex.Message}";
+                InternalIsReady = false;
+            }
         }
+    }
+
+    private void SetupMpvEvents(MpvPlayer player)
+    {
+        player.TimePositionChanged += time =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_isDisposed)
+                    return;
+
+                InternalCurrentTime = time;
+            });
+
+        player.DurationChanged += duration =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_isDisposed)
+                    return;
+
+                InternalDuration = duration;
+
+                if (!_hasLoadedDurationAssets && duration > TimeSpan.Zero && _loadedMediaVideoId is { } videoId && _loadedVideoPath is { } path)
+                {
+                    _hasLoadedDurationAssets = true;
+                    _ = LoadStoryboardAsync(videoId, path, duration);
+                    _ = LoadWaveformAsync(videoId, path, duration);
+
+                    var resolvedStart = InitialRestorePlan?.ResolveStartPosition(duration) ?? TimeSpan.Zero;
+                    if (resolvedStart == TimeSpan.Zero && _initialTargetStart > TimeSpan.Zero)
+                    {
+                        _initialTargetStart = TimeSpan.Zero;
+                        IsRestoringState = true;
+                        try
+                        {
+                            Player?.SeekExact(TimeSpan.Zero);
+                            InternalCurrentTime = TimeSpan.Zero;
+                        }
+                        finally
+                        {
+                            IsRestoringState = false;
+                        }
+
+                        if (!HasStartedPlayback)
+                            _ = LoadThumbnailAsync(videoId, path, TimeSpan.Zero);
+                    }
+                }
+            });
+
+        player.PausedChanged += paused =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_isDisposed)
+                    return;
+
+                if (!paused && !HasStartedPlayback)
+                    HasStartedPlayback = true;
+
+                if (_isAtEof && paused)
+                {
+                    UpdateState(false, "Ended");
+                    return;
+                }
+
+                UpdateState(!paused, paused ? "Paused" : "Playing");
+            });
+
+        player.EofReachedChanged += eof =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_isDisposed)
+                    return;
+
+                _isAtEof = eof;
+                if (eof)
+                    UpdateState(false, "Ended");
+            });
+
+        player.FileLoaded += () =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_isDisposed)
+                    return;
+
+                InternalIsReady = true;
+                MediaControlsViewModel.SuppressAutoTrackSelection = false;
+            });
+
+        player.PlaybackError += message =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_isDisposed)
+                    return;
+
+                _loggingService.Error($"libmpv playback error: {message}");
+                InternalStatusText = "Error loading file";
+                InternalIsReady = false;
+            });
+    }
+
+    private void UpdateState(bool playing, string status)
+    {
+        InternalIsPlaying = playing;
+        InternalStatusText = status;
     }
 
     private async Task LoadStoryboardAsync(Guid videoId, string videoPath, TimeSpan duration)
@@ -414,7 +407,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     public override void Play()
     {
-        if (MediaPlayer == null)
+        if (Player == null)
             return;
 
         if (!HasStartedPlayback)
@@ -423,10 +416,17 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             CancelThumbnailLoad();
         }
 
-        MediaPlayer.Play();
+        if (_isAtEof)
+        {
+            _isAtEof = false;
+            Player.SeekExact(TimeSpan.Zero);
+            InternalCurrentTime = TimeSpan.Zero;
+        }
+
+        Player.Play();
     }
 
-    public override void Pause() => MediaPlayer?.Pause();
+    public override void Pause() => Player?.Pause();
 
     public void TogglePlayPause()
     {
@@ -438,99 +438,41 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
     public override void SeekTo(TimeSpan time)
     {
-        var clamped = ClampToDuration(time);
-        ApplySeek(clamped);
+        var clamped = MpvOptions.ClampPosition(time, InternalDuration);
+        _isAtEof = false;
+        Player?.SeekExact(clamped);
+        InternalCurrentTime = clamped;
         PersistPositionNow(clamped);
     }
 
     public override void SeekPausedTo(TimeSpan time)
     {
-        var clamped = ClampToDuration(time);
-        if (MediaPlayer != null && MediaPlayer.IsPlaying)
-            MediaPlayer.Pause();
-
-        ApplySeek(clamped);
-    }
-
-    private TimeSpan ClampToDuration(TimeSpan time)
-    {
-        var clamped = time < TimeSpan.Zero ? TimeSpan.Zero : time;
-        if (InternalDuration > TimeSpan.Zero && clamped > InternalDuration)
-            clamped = InternalDuration;
-
-        return clamped;
-    }
-
-    private void ApplySeek(TimeSpan clamped)
-    {
-        if (MediaPlayer != null && MediaPlayer.IsSeekable)
+        var clamped = MpvOptions.ClampPosition(time, InternalDuration);
+        _isAtEof = false;
+        if (!HasStartedPlayback)
         {
-            _pendingStartSeek = null;
-            SeekPlayerAtUnityRate(clamped);
-            InternalCurrentTime = clamped;
+            HasStartedPlayback = true;
+            CancelThumbnailLoad();
         }
-        else
-        {
-            _pendingStartSeek = clamped;
-            InternalCurrentTime = clamped;
-        }
-    }
 
-    // LibVLC 3.x mis-scales post-keyframe preroll offsets by the active playback rate, causing
-    // multi-second forward jumps (>1x) or freezes (<1x). Seeking at 1.0x and restoring the rate
-    // on the first post-seek TimeChanged avoids the preroll clock error.
-    private void SeekPlayerAtUnityRate(TimeSpan target)
-    {
-        if (MediaPlayer == null)
-            return;
-
-        var targetMs = (long)target.TotalMilliseconds;
-        var restoreRate = Math.Abs(InternalPlaybackRate - 1.0) > 0.001;
-
-        _awaitingSeekSettleForRateRestore = false;
-        var seekGen = ++_seekGeneration;
-
-        if (restoreRate)
-            MediaPlayer.SetRate(1.0f);
-
-        MediaPlayer.Time = targetMs;
-
-        if (restoreRate)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_seekGeneration == seekGen)
-                    _awaitingSeekSettleForRateRestore = true;
-            });
-        }
-    }
-
-    private void RestorePlaybackRateIfPending()
-    {
-        if (!_awaitingSeekSettleForRateRestore)
-            return;
-
-        _awaitingSeekSettleForRateRestore = false;
-        MediaPlayer?.SetRate((float)InternalPlaybackRate);
+        Player?.SeekPausedExact(clamped);
+        InternalCurrentTime = clamped;
     }
 
     public override void SetPlaybackRate(double rate)
     {
-        var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        var clamped = MpvOptions.ClampPlaybackRate(rate);
         InternalPlaybackRate = clamped;
-        if (!_awaitingSeekSettleForRateRestore)
-            MediaPlayer?.SetRate((float)clamped);
+        Player?.SetSpeed(clamped);
     }
 
     public override void SetVolume(double volume)
     {
-        var clampedVolume = Math.Clamp(volume, 0, MaxVolume);
+        var clampedVolume = MpvOptions.ClampVolume(volume);
 
-        // Recorded even before the player exists; InitializeMedia applies it once media loads.
+        // Recorded even before the player exists; InitializeMediaAsync applies it once media loads.
         base.SetVolume(clampedVolume);
-
-        if (MediaPlayer != null)
-            MediaPlayer.Volume = (int)Math.Round(clampedVolume);
+        Player?.SetVolume(clampedVolume);
     }
 
     protected override void Dispose(bool disposing)
@@ -544,32 +486,12 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             CancelWaveformLoad();
             CancelThumbnailLoad();
             SetThumbnail(null);
-            var playerToDispose = MediaPlayer;
-            MediaPlayer = null;
+
+            var playerToDispose = Player;
+            Player = null;
 
             if (playerToDispose != null)
-            {
-                // Stop and dispose on a background thread — VLC's Stop() can block
-                // for hundreds of milliseconds while flushing decoder threads.
-                PlayerReleased = Task.Run(() =>
-                {
-                    try
-                    {
-                        if (playerToDispose.IsPlaying)
-                            playerToDispose.Stop();
-
-                        playerToDispose.Media?.Dispose();
-                        playerToDispose.Media = null;
-                        playerToDispose.Dispose();
-                    }
-                    catch (Exception ex)
-                    {
-                        _loggingService.Error("Failed to release the VLC media player", ex);
-                    }
-                });
-            }
-
-            // _libVlc is owned by IVlcInitializationService — do not dispose here.
+                PlayerReleased = playerToDispose.ReleaseAsync();
         }
 
         _isDisposed = true;
