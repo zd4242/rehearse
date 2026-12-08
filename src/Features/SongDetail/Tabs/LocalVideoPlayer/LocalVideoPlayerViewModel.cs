@@ -30,6 +30,8 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     private CancellationTokenSource? _thumbnailCts;
     private TimeSpan? _pendingStartSeek;
     private bool _hasAppliedInitialPlaybackSettings;
+    private bool _awaitingSeekSettleForRateRestore;
+    private int _seekGeneration;
 
     private bool _isDisposed;
 
@@ -147,6 +149,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
                 if (_pendingStartSeek != null)
                     return;
 
+                RestorePlaybackRateIfPending();
                 InternalCurrentTime = TimeSpan.FromMilliseconds(e.Time);
             });
 
@@ -198,7 +201,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             return;
 
         _pendingStartSeek = null;
-        MediaPlayer.Time = (long)pending.TotalMilliseconds;
+        SeekPlayerAtUnityRate(pending);
     }
 
     private void UpdateState(bool playing, string status)
@@ -223,6 +226,8 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         try
         {
             _hasAppliedInitialPlaybackSettings = false;
+            _awaitingSeekSettleForRateRestore = false;
+            _seekGeneration++;
             HasStartedPlayback = false;
             CancelThumbnailLoad();
             SetThumbnail(null);
@@ -461,7 +466,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         if (MediaPlayer != null && MediaPlayer.IsSeekable)
         {
             _pendingStartSeek = null;
-            MediaPlayer.Time = (long)clamped.TotalMilliseconds;
+            SeekPlayerAtUnityRate(clamped);
             InternalCurrentTime = clamped;
         }
         else
@@ -471,11 +476,50 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         }
     }
 
+    // LibVLC 3.x mis-scales post-keyframe preroll offsets by the active playback rate, causing
+    // multi-second forward jumps (>1x) or freezes (<1x). Seeking at 1.0x and restoring the rate
+    // on the first post-seek TimeChanged avoids the preroll clock error.
+    private void SeekPlayerAtUnityRate(TimeSpan target)
+    {
+        if (MediaPlayer == null)
+            return;
+
+        var targetMs = (long)target.TotalMilliseconds;
+        var restoreRate = Math.Abs(InternalPlaybackRate - 1.0) > 0.001;
+
+        _awaitingSeekSettleForRateRestore = false;
+        var seekGen = ++_seekGeneration;
+
+        if (restoreRate)
+            MediaPlayer.SetRate(1.0f);
+
+        MediaPlayer.Time = targetMs;
+
+        if (restoreRate)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_seekGeneration == seekGen)
+                    _awaitingSeekSettleForRateRestore = true;
+            });
+        }
+    }
+
+    private void RestorePlaybackRateIfPending()
+    {
+        if (!_awaitingSeekSettleForRateRestore)
+            return;
+
+        _awaitingSeekSettleForRateRestore = false;
+        MediaPlayer?.SetRate((float)InternalPlaybackRate);
+    }
+
     public override void SetPlaybackRate(double rate)
     {
         var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
         InternalPlaybackRate = clamped;
-        MediaPlayer?.SetRate((float)clamped);
+        if (!_awaitingSeekSettleForRateRestore)
+            MediaPlayer?.SetRate((float)clamped);
     }
 
     public override void SetVolume(double volume)

@@ -13,7 +13,8 @@ public class VlcInitializationService : IVlcInitializationService, IDisposable
         _initializationTask = Task.Run(() =>
         {
             LibVLCSharp.Shared.Core.Initialize();
-            _libVlc = new LibVLC();
+            // Lower than VLC's 1000ms default to minimize audio flush/silence on rate changes and seeks.
+            _libVlc = new LibVLC("--file-caching=100");
         });
     }
 
