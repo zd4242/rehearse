@@ -105,11 +105,7 @@ public partial class TimelinePreviewPopup : UserControl
         else if (state.PrimarySection is { } primary)
         {
             PrimarySectionDot.Fill = new SolidColorBrush(primary.SectionColor);
-            var sectionLabel = string.IsNullOrWhiteSpace(primary.Name) ? "Loop Section" : primary.Name;
-            if (primary.Group is { } parentGroup && !string.IsNullOrWhiteSpace(parentGroup.Name))
-                sectionLabel = $"{parentGroup.Name} › {sectionLabel}";
-
-            PrimarySectionName.Text = sectionLabel;
+            PrimarySectionName.Text = LoopSectionNaming.FormatTimelinePreviewLabel(primary);
             SectionBadge.IsVisible = true;
 
             var extraCount = state.OverlappingSections.Count(s => !ReferenceEquals(s, primary));

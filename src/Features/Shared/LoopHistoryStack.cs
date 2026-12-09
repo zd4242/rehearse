@@ -7,13 +7,15 @@ public sealed record LoopSectionMemento(
     Guid Id,
     string? Name,
     TimeSpan? StartTime,
-    TimeSpan? EndTime);
+    TimeSpan? EndTime,
+    bool IsAutoNamed = false);
 
 public sealed record LoopGroupMemento(
     Guid Id,
     string? Name,
     bool IsCollapsed,
-    IReadOnlyList<LoopSectionMemento> Sections);
+    IReadOnlyList<LoopSectionMemento> Sections,
+    bool IsAutoNamed = false);
 
 public sealed record LoopItemsSnapshot(
     IReadOnlyList<object> Items,
@@ -30,14 +32,14 @@ public sealed record LoopItemsSnapshot(
         {
             if (item is LoopSection s)
             {
-                captured.Add(new LoopSectionMemento(s.Id, s.Name, s.StartTime, s.EndTime));
+                captured.Add(new LoopSectionMemento(s.Id, s.Name, s.StartTime, s.EndTime, s.IsAutoNamed));
             }
             else if (item is LoopSectionGroup g)
             {
                 var groupSections = g.Sections
-                    .Select(gs => new LoopSectionMemento(gs.Id, gs.Name, gs.StartTime, gs.EndTime))
+                    .Select(gs => new LoopSectionMemento(gs.Id, gs.Name, gs.StartTime, gs.EndTime, gs.IsAutoNamed))
                     .ToList();
-                captured.Add(new LoopGroupMemento(g.Id, g.Name, g.IsCollapsed, groupSections));
+                captured.Add(new LoopGroupMemento(g.Id, g.Name, g.IsCollapsed, groupSections, g.IsAutoNamed));
             }
         }
 
@@ -68,6 +70,7 @@ public sealed record LoopItemsSnapshot(
                 {
                     Id = gm.Id,
                     Name = gm.Name,
+                    IsAutoNamed = gm.IsAutoNamed,
                     IsCollapsed = gm.IsCollapsed,
                     Sections = new ObservableCollection<LoopSection>()
                 };
@@ -97,6 +100,7 @@ public sealed record LoopItemsSnapshot(
     {
         Id = m.Id,
         Name = m.Name,
+        IsAutoNamed = m.IsAutoNamed,
         StartTime = m.StartTime,
         EndTime = m.EndTime
     };

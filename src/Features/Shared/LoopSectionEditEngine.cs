@@ -386,7 +386,8 @@ public static class LoopSectionEditEngine
 
             result.Add(new LoopSection
             {
-                Name = $"Section {number++}",
+                Name = LoopSectionNaming.FormatLooseSectionName(number++),
+                IsAutoNamed = true,
                 StartTime = cursor,
                 EndTime = next
             });
@@ -473,7 +474,12 @@ public static class LoopSectionEditEngine
         && splitTime - section.StartTime.Value >= minDuration
         && section.EndTime.Value - splitTime >= minDuration;
 
-    public static LoopSection? SplitSection(LoopSection section, TimeSpan splitTime, TimeSpan minDuration, string rightName)
+    public static LoopSection? SplitSection(
+        LoopSection section,
+        TimeSpan splitTime,
+        TimeSpan minDuration,
+        string rightName,
+        bool isAutoNamed = false)
     {
         if (!CanSplit(section, splitTime, minDuration))
             return null;
@@ -484,6 +490,7 @@ public static class LoopSectionEditEngine
         return new LoopSection
         {
             Name = rightName,
+            IsAutoNamed = isAutoNamed,
             StartTime = splitTime,
             EndTime = originalEnd
         };

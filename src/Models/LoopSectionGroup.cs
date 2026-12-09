@@ -12,6 +12,7 @@ public class LoopSectionGroup : ReactiveObject, ILoopItem, IInlineRenamable
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [Reactive] public string? Name { get; set; }
+    [Reactive] public bool IsAutoNamed { get; set; }
     [Reactive] public bool IsCollapsed { get; set; }
     [Reactive] public ObservableCollection<LoopSection> Sections { get; set; } = [];
 
@@ -54,6 +55,7 @@ public class LoopSectionGroup : ReactiveObject, ILoopItem, IInlineRenamable
     public LoopSectionGroup Clone() => new()
     {
         Name = Name,
+        IsAutoNamed = IsAutoNamed,
         IsCollapsed = IsCollapsed,
         Sections = new ObservableCollection<LoopSection>(Sections.Select(s => s.Clone()))
     };

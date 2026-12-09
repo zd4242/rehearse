@@ -108,6 +108,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<Unit, Unit> RenameSelectedLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> CommitRenameLoopSectionCommand { get; }
     public ReactiveCommand<LoopSection, Unit> CancelRenameLoopSectionCommand { get; }
+    public ReactiveCommand<LoopSection, Unit> ResetSectionToAutoNameCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteLoopSectionCommand { get; }
     public ReactiveCommand<Unit, Unit> DeleteSelectedSectionsCommand { get; }
     public ReactiveCommand<LoopSection, Unit> DeleteSectionsFromHereToEndCommand { get; }
@@ -138,6 +139,7 @@ public class MediaControlsViewModel : ViewModelBase
     public ReactiveCommand<LoopSectionGroup, Unit> BeginRenameGroupCommand { get; }
     public ReactiveCommand<LoopSectionGroup, Unit> CommitRenameGroupCommand { get; }
     public ReactiveCommand<LoopSectionGroup, Unit> CancelRenameGroupCommand { get; }
+    public ReactiveCommand<LoopSectionGroup, Unit> AutoNameGroupSectionsCommand { get; }
     public ReactiveCommand<LoopSectionGroup, Unit> ToggleGroupCollapsedCommand { get; }
     public ReactiveCommand<LoopSection, Unit> RemoveSectionFromGroupCommand { get; }
 
@@ -466,6 +468,7 @@ public class MediaControlsViewModel : ViewModelBase
             BeginRenameSelectedLoopSectionAsync, singleSectionSelected);
         CommitRenameLoopSectionCommand = ReactiveCommand.CreateFromTask<LoopSection>(CommitRenameAsync);
         CancelRenameLoopSectionCommand = ReactiveCommand.Create<LoopSection>(CancelRename);
+        ResetSectionToAutoNameCommand = ReactiveCommand.CreateFromTask<LoopSection>(ResetSectionToAutoNameAsync);
         DeleteLoopSectionCommand = ReactiveCommand.CreateFromTask<LoopSection>(DeleteLoopSectionAsync);
         DeleteSelectedSectionsCommand = ReactiveCommand.CreateFromTask(DeleteSelectedSectionsAsync);
         DeleteSectionsFromHereToEndCommand = ReactiveCommand.CreateFromTask<LoopSection>(DeleteSectionsFromHereToEndAsync);
@@ -492,6 +495,7 @@ public class MediaControlsViewModel : ViewModelBase
         BeginRenameGroupCommand = ReactiveCommand.Create<LoopSectionGroup>(BeginRenameGroup);
         CommitRenameGroupCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(CommitRenameGroupAsync);
         CancelRenameGroupCommand = ReactiveCommand.Create<LoopSectionGroup>(CancelRenameGroup);
+        AutoNameGroupSectionsCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(AutoNameGroupSectionsAsync);
         ToggleGroupCollapsedCommand = ReactiveCommand.CreateFromTask<LoopSectionGroup>(ToggleGroupCollapsedAsync);
         RemoveSectionFromGroupCommand = ReactiveCommand.CreateFromTask<LoopSection>(RemoveSectionFromGroupAsync);
 
@@ -961,12 +965,13 @@ public class MediaControlsViewModel : ViewModelBase
 
         var newSection = new LoopSection
         {
-            Name = $"Section {LoopingManager.AllLoopSections.Count + 1}",
+            IsAutoNamed = true,
             StartTime = start,
             EndTime = end
         };
 
         LoopingManager.Items.Add(newSection);
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         SetSelectedLoopSection(newSection);
         _selectionAnchorSection = newSection;
         await SaveChangesAsync();
@@ -1002,7 +1007,19 @@ public class MediaControlsViewModel : ViewModelBase
             return;
 
         RecordUndoSnapshot();
+        section.IsAutoNamed = false;
         section.Name = newName;
+        await SaveChangesAsync();
+    }
+
+    private async Task ResetSectionToAutoNameAsync(LoopSection section)
+    {
+        if (IsLocked || section.IsAutoNamed)
+            return;
+
+        RecordUndoSnapshot();
+        section.IsAutoNamed = true;
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         await SaveChangesAsync();
     }
 
@@ -1020,6 +1037,7 @@ public class MediaControlsViewModel : ViewModelBase
         RecordUndoSnapshot();
         RemoveSectionFromCurrentParent(section);
         LoopingManager.SelectedLoopSections.Remove(section);
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         await SaveChangesAsync();
     }
 
@@ -1037,6 +1055,7 @@ public class MediaControlsViewModel : ViewModelBase
             LoopingManager.SelectedLoopSections.Remove(section);
         }
 
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         await SaveChangesAsync();
     }
 
@@ -1061,6 +1080,7 @@ public class MediaControlsViewModel : ViewModelBase
             LoopingManager.SelectedLoopSections.Remove(section);
         }
 
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         await SaveChangesAsync();
     }
 
@@ -1074,6 +1094,8 @@ public class MediaControlsViewModel : ViewModelBase
             RemoveSectionFromCurrentParent(section);
             LoopingManager.SelectedLoopSections.Remove(section);
         }
+
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
     }
 
     private void RemoveSectionFromCurrentParent(LoopSection section)
@@ -1579,6 +1601,7 @@ public class MediaControlsViewModel : ViewModelBase
         foreach (var section in generated)
             LoopingManager.Items.Add(section);
 
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         SetRippleModeInternal(true);
         SetSelectedLoopSection(generated[0], isProgrammatic: true);
         _selectionAnchorSection = generated[0];
@@ -1609,8 +1632,14 @@ public class MediaControlsViewModel : ViewModelBase
             return;
 
         RecordUndoSnapshot();
-        var rightName = $"Section {LoopingManager.AllLoopSections.Count + 1}";
-        var right = LoopSectionEditEngine.SplitSection(section, splitTime, LoopSection.MinDuration, rightName);
+        var isAutoNamed = section.IsAutoNamed || LoopSectionNaming.IsLegacyAutoSectionName(section.Name);
+        if (isAutoNamed)
+            section.IsAutoNamed = true;
+
+        var rightName = isAutoNamed
+            ? string.Empty
+            : LoopSectionNaming.FormatGroupedSectionName(section.Name, 2);
+        var right = LoopSectionEditEngine.SplitSection(section, splitTime, LoopSection.MinDuration, rightName, isAutoNamed);
         if (right == null)
             return;
 
@@ -1625,6 +1654,7 @@ public class MediaControlsViewModel : ViewModelBase
             LoopingManager.Items.Insert(idx >= 0 ? idx + 1 : LoopingManager.Items.Count, right);
         }
 
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         SetSelectedLoopSection(right, isProgrammatic: true);
         _selectionAnchorSection = right;
         await SaveChangesAsync();
@@ -1670,12 +1700,13 @@ public class MediaControlsViewModel : ViewModelBase
 
         var punched = new LoopSection
         {
-            Name = $"Section {LoopingManager.AllLoopSections.Count + 1}",
+            IsAutoNamed = true,
             StartTime = start,
             EndTime = end
         };
 
         LoopingManager.Items.Add(punched);
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         SetSelectedLoopSection(punched, isProgrammatic: true);
         _selectionAnchorSection = punched;
         await SaveChangesAsync();
@@ -1704,6 +1735,7 @@ public class MediaControlsViewModel : ViewModelBase
             LoopingManager.SelectedLoopSections.Remove(ordered[i]);
         }
 
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         SetSelectedLoopSection(keeper, isProgrammatic: true);
         _selectionAnchorSection = keeper;
         await SaveChangesAsync();
@@ -1823,8 +1855,12 @@ public class MediaControlsViewModel : ViewModelBase
         if (destParentItems != null)
             destParentItems.Insert(Math.Clamp(destIndex, 0, destParentItems.Count), source);
         else if (destParentSections != null && source is LoopSection ls)
+        {
+            LoopSectionNaming.AdoptLegacyAutoNameIfApplicable(ls);
             destParentSections.Insert(Math.Clamp(destIndex, 0, destParentSections.Count), ls);
+        }
 
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         await SaveChangesAsync();
     }
 
@@ -2010,12 +2046,12 @@ public class MediaControlsViewModel : ViewModelBase
             return;
 
         RecordUndoSnapshot();
-        var existingGroupCount = LoopingManager.Items.OfType<LoopSectionGroup>().Count();
         var group = new LoopSectionGroup
         {
-            Name = $"Group {existingGroupCount + 1}",
+            IsAutoNamed = true,
         };
         LoopingManager.Items.Add(group);
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         BeginRenameGroup(group);
         await SaveChangesAsync();
     }
@@ -2046,10 +2082,9 @@ public class MediaControlsViewModel : ViewModelBase
                 insertIdx = idx;
         }
 
-        var groupCount = LoopingManager.Items.OfType<LoopSectionGroup>().Count();
         var newGroup = new LoopSectionGroup
         {
-            Name = $"Group {groupCount + 1}",
+            IsAutoNamed = true,
         };
 
         // Preserve relative order of selection across the existing flat layout.
@@ -2066,11 +2101,15 @@ public class MediaControlsViewModel : ViewModelBase
         }
 
         foreach (var s in ordered)
+        {
+            LoopSectionNaming.AdoptLegacyAutoNameIfApplicable(s);
             newGroup.Sections.Add(s);
+        }
 
         // Clamp insert index since removals may have shifted it.
         insertIdx = Math.Clamp(insertIdx, 0, LoopingManager.Items.Count);
         LoopingManager.Items.Insert(insertIdx, newGroup);
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
 
         // Immediately enter inline rename so the user can type the group's name without extra clicks.
         BeginRenameGroup(newGroup);
@@ -2098,6 +2137,7 @@ public class MediaControlsViewModel : ViewModelBase
         for (int i = 0; i < sections.Count; i++)
             LoopingManager.Items.Insert(idx + i, sections[i]);
 
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         await SaveChangesAsync();
     }
 
@@ -2158,6 +2198,7 @@ public class MediaControlsViewModel : ViewModelBase
         foreach (var s in group.Sections.ToList())
             LoopingManager.SelectedLoopSections.Remove(s);
         LoopingManager.Items.Remove(group);
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
 
         await SaveChangesAsync();
     }
@@ -2177,7 +2218,23 @@ public class MediaControlsViewModel : ViewModelBase
             return;
 
         RecordUndoSnapshot();
+        group.IsAutoNamed = false;
         group.Name = newName;
+        foreach (var child in group.Sections)
+            LoopSectionNaming.AdoptLegacyAutoNameIfApplicable(child);
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
+        await SaveChangesAsync();
+    }
+
+    private async Task AutoNameGroupSectionsAsync(LoopSectionGroup group)
+    {
+        if (IsLocked || group.Sections.Count == 0)
+            return;
+
+        RecordUndoSnapshot();
+        foreach (var child in group.Sections)
+            child.IsAutoNamed = true;
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
         await SaveChangesAsync();
     }
 
@@ -2206,6 +2263,7 @@ public class MediaControlsViewModel : ViewModelBase
         group.Sections.Remove(section);
         // Drop the section into the top-level just after its former group.
         LoopingManager.Items.Insert(groupIdx + 1, section);
+        LoopSectionNaming.RefreshAutoNames(LoopingManager.Items);
 
         await SaveChangesAsync();
     }

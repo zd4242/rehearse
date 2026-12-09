@@ -754,6 +754,10 @@
                                                 <MenuItem Header="Rename (F2)"
                                                           Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameLoopSectionCommand}"
                                                           CommandParameter="{Binding}"/>
+                                                <MenuItem Header="Reset to auto name"
+                                                          IsVisible="{Binding !IsAutoNamed}"
+                                                          Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).ResetSectionToAutoNameCommand}"
+                                                          CommandParameter="{Binding}"/>
                                                 <MenuItem Header="Split at playhead (S)"
                                                           Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).SplitOrPunchAtPlayheadCommand}"/>
                                                 <MenuItem Header="Group selected sections (Ctrl+G)"
@@ -903,6 +907,9 @@
                                                 <ContextMenu>
                                                     <MenuItem Header="Rename"
                                                               Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).BeginRenameGroupCommand}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Auto-name sections"
+                                                              Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).AutoNameGroupSectionsCommand}"
                                                               CommandParameter="{Binding}"/>
                                                     <MenuItem Header="Ungroup"
                                                               Command="{Binding $parent[UserControl].((controls:MediaControlsViewModel)DataContext).UngroupCommand}"

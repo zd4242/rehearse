@@ -10,9 +10,9 @@ public class LoopHistoryStackTests
     public void UndoAndRedoPreserveSectionIdsGroupsSelectionAndRippleFlag()
     {
         var items = new ObservableCollection<ILoopItem>();
-        var s1 = new LoopSection { Name = "Intro", StartTime = TimeSpan.Zero, EndTime = TimeSpan.FromSeconds(10) };
-        var s2 = new LoopSection { Name = "Verse", StartTime = TimeSpan.FromSeconds(10), EndTime = TimeSpan.FromSeconds(20) };
-        var group = new LoopSectionGroup { Name = "Part A", Sections = [s1, s2] };
+        var s1 = new LoopSection { Name = "Intro", IsAutoNamed = false, StartTime = TimeSpan.Zero, EndTime = TimeSpan.FromSeconds(10) };
+        var s2 = new LoopSection { Name = "Part A 2", IsAutoNamed = true, StartTime = TimeSpan.FromSeconds(10), EndTime = TimeSpan.FromSeconds(20) };
+        var group = new LoopSectionGroup { Name = "Part A", IsAutoNamed = true, Sections = [s1, s2] };
         items.Add(group);
 
         var history = new LoopHistoryStack();
@@ -33,7 +33,10 @@ public class LoopHistoryStackTests
         var restoredGroup = Assert.IsType<LoopSectionGroup>(Assert.Single(items));
         Assert.Equal(group.Id, restoredGroup.Id);
         Assert.Equal("Part A", restoredGroup.Name);
+        Assert.True(restoredGroup.IsAutoNamed);
         Assert.Equal(2, restoredGroup.Sections.Count);
+        Assert.False(restoredGroup.Sections[0].IsAutoNamed);
+        Assert.True(restoredGroup.Sections[1].IsAutoNamed);
         Assert.Equal(TimeSpan.FromSeconds(20), restoredGroup.Sections[1].EndTime);
         Assert.Single(restoredSel);
         Assert.Equal(s2.Id, restoredSel[0].Id);

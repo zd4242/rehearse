@@ -16,6 +16,7 @@ public class LoopSection : ReactiveObject, ILoopItem, IInlineRenamable
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [Reactive] public string? Name { get; set; }
+    [Reactive] public bool IsAutoNamed { get; set; }
     [Reactive] public TimeSpan? StartTime { get; set; }
     [Reactive] public TimeSpan? EndTime { get; set; }
 
@@ -62,6 +63,7 @@ public class LoopSection : ReactiveObject, ILoopItem, IInlineRenamable
     public LoopSection Clone() => new()
     {
         Name = Name,
+        IsAutoNamed = IsAutoNamed,
         StartTime = StartTime,
         EndTime = EndTime
     };
