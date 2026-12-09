@@ -1,6 +1,7 @@
 using Avalonia.Input;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
+using Avalonia.Rendering;
 using Avalonia.Threading;
 using Rehearse.Platform.Mpv;
 
@@ -10,7 +11,7 @@ namespace Rehearse.Features.SongDetail.Tabs.LocalVideoPlayer;
 /// Avalonia OpenGL video surface backed by libmpv's render API (ANGLE/EGL on Windows).
 /// Renders directly inside Avalonia's visual tree with no Win32 HWND airspace limitations.
 /// </summary>
-public sealed class MpvVideoView : OpenGlControlBase
+public sealed class MpvVideoView : OpenGlControlBase, ICustomHitTest
 {
     public static readonly StyledProperty<MpvPlayer?> PlayerProperty =
         AvaloniaProperty.Register<MpvVideoView, MpvPlayer?>(nameof(Player));
@@ -61,6 +62,8 @@ public sealed class MpvVideoView : OpenGlControlBase
             e.Handled = true;
         }
     }
+
+    public bool HitTest(Point point) => new Rect(Bounds.Size).Contains(point);
 
     protected override void OnOpenGlInit(GlInterface gl)
     {
