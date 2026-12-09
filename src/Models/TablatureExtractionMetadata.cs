@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Rehearse.Models;
 
 /// <summary>
@@ -41,12 +43,27 @@ public sealed record TablaturePageSyncInfo(
     Guid ImageId,
     List<TablatureLineSyncInfo> Lines);
 
+public sealed record TablaturePlayheadKeyframe(
+    double RelativeTime,
+    double NormalizedX);
+
 public sealed record TablatureLineSyncInfo(
     double StartSeconds,
     double EndSeconds,
     double NormalizedTopY,
     double NormalizedBottomY,
-    List<TablatureTimeRange>? AlternateOccurrences = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    List<TablatureTimeRange>? AlternateOccurrences = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    double? ActiveStartSeconds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    double? ActiveEndSeconds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    double? NormalizedLeftX = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    double? NormalizedRightX = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    List<TablaturePlayheadKeyframe>? PlayheadKeyframes = null);
 
 public sealed record TablatureTimeRange(
     double StartSeconds,

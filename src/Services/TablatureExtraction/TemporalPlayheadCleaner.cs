@@ -1,3 +1,4 @@
+using Rehearse.Models;
 using Rehearse.Services.TablatureExtraction.Models;
 
 namespace Rehearse.Services.TablatureExtraction;
@@ -13,6 +14,9 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
     private const int _inkDiffFromBgThreshold = 20;
     private const int _horizontalTrimPaddingPx = 8;
     private const int _verticalTrimPaddingPx = 6;
+    private const double _playheadColumnDiffThreshold = 18.0;
+    private const double _playheadSimplifyEpsilon = 0.01;
+    private const int _maxPlayheadKeyframes = 20;
 
     public IReadOnlyList<CleanedTabLine> CleanSegments(IReadOnlyList<ExtractedLineSegment> segments)
     {
@@ -49,6 +53,25 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
         IReadOnlyList<int> staffRows = bands.Count > 0 ? bands[0].LineRows : [];
         ImageRect? staffBounds = bands.Count > 0 ? bands[0].Bounds : null;
 
+        var activeStart = seg.ActiveStartSeconds;
+        var activeEnd = seg.ActiveEndSeconds;
+        IReadOnlyList<TablaturePlayheadKeyframe>? playheadKeyframes = null;
+
+        if (seg.FrameTimestampsSeconds is { } timestamps
+            && timestamps.Count == seg.Frames.Count
+            && seg.Frames.Count >= 2)
+        {
+            playheadKeyframes = ExtractPlayheadKeyframes(
+                seg.Frames,
+                timestamps,
+                cleanedImage,
+                staffBounds,
+                seg.StartSeconds,
+                seg.EndSeconds,
+                ref activeStart,
+                ref activeEnd);
+        }
+
         return new CleanedTabLine(
             Index: index,
             SlotIndex: seg.SlotIndex,
@@ -60,8 +83,10 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
             BackgroundColor: bgColor,
             StaffRows: staffRows,
             MeasureHeaderSample: seg.MeasureHeaderSample,
-            ActiveStartSeconds: seg.ActiveStartSeconds,
-            StaffBounds: staffBounds);
+            ActiveStartSeconds: activeStart,
+            StaffBounds: staffBounds,
+            ActiveEndSeconds: activeEnd,
+            PlayheadKeyframes: playheadKeyframes);
     }
 
     public BgrImage ComputePlayheadFreeComposite(IReadOnlyList<BgrImage> frames, RgbColor bgColor)
@@ -238,12 +263,23 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
                     .Clamp(trimRect.Width, trimRect.Height)
                 : null;
 
+            IReadOnlyList<TablaturePlayheadKeyframe>? remappedKeyframes = null;
+            if (line.PlayheadKeyframes is { Count: > 0 } keyframes && trimRect.Width > 0)
+            {
+                remappedKeyframes = keyframes
+                    .Select(k => new TablaturePlayheadKeyframe(
+                        k.RelativeTime,
+                        Math.Round(Math.Clamp((k.NormalizedX * refW - trimRect.X) / trimRect.Width, 0.0, 1.0), 4)))
+                    .ToList();
+            }
+
             trimmed.Add(line with
             {
                 CleanedImage = line.CleanedImage.Crop(trimRect),
                 RawImage = line.RawImage.Crop(trimRect),
                 StaffRows = shiftedStaffRows,
-                StaffBounds = shiftedStaffBounds
+                StaffBounds = shiftedStaffBounds,
+                PlayheadKeyframes = remappedKeyframes
             });
         }
 
@@ -288,5 +324,285 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
         }
 
         return (minX, maxX, minY, maxY);
+    }
+
+    public static IReadOnlyList<TablaturePlayheadKeyframe>? ExtractPlayheadKeyframes(
+        IReadOnlyList<BgrImage> frames,
+        IReadOnlyList<double> timestamps,
+        BgrImage cleanedImage,
+        ImageRect? staffBounds,
+        double segmentStartSeconds,
+        double segmentEndSeconds,
+        ref double activeStartSeconds,
+        ref double activeEndSeconds)
+    {
+        var width = cleanedImage.Width;
+        var height = cleanedImage.Height;
+        if (width < 16 || height < 8 || frames.Count < 2 || timestamps.Count != frames.Count)
+            return null;
+
+        var yStart = staffBounds is { Height: >= 4 } sb ? Math.Clamp(sb.Y, 0, height - 1) : (int)(height * 0.15);
+        var yEnd = staffBounds is { Height: >= 4 } sb2 ? Math.Clamp(sb2.Bottom, yStart + 1, height) : (int)(height * 0.85);
+        var rowStep = Math.Max(1, (yEnd - yStart) / 32);
+
+        var orderedIndices = Enumerable.Range(0, frames.Count)
+            .OrderBy(i => timestamps[i])
+            .ToList();
+
+        var rawObservations = new List<(double Time, double NormX)>(frames.Count);
+        var colDiff = new double[width];
+        var cleanPx = cleanedImage.Pixels;
+        var stride = cleanedImage.Stride;
+
+        foreach (var idx in orderedIndices)
+        {
+            var frame = frames[idx];
+            if (frame.Width != width || frame.Height != height)
+                continue;
+
+            var px = frame.Pixels;
+            Array.Clear(colDiff);
+
+            for (var x = 0; x < width; x++)
+            {
+                var offsetX = x * 3;
+                double sum = 0;
+                var samples = 0;
+
+                for (var y = yStart; y < yEnd; y += rowStep)
+                {
+                    var p = y * stride + offsetX;
+                    var diff = Math.Max(
+                        Math.Abs(px[p] - cleanPx[p]),
+                        Math.Max(Math.Abs(px[p + 1] - cleanPx[p + 1]), Math.Abs(px[p + 2] - cleanPx[p + 2])));
+                    sum += diff;
+                    samples++;
+                }
+
+                colDiff[x] = samples > 0 ? sum / samples : 0;
+            }
+
+            if (TryFindPlayheadPeakCentroid(colDiff, out var centroidX))
+                rawObservations.Add((timestamps[idx], Math.Clamp(centroidX / width, 0.0, 1.0)));
+        }
+
+        if (rawObservations.Count < 2)
+            return null;
+
+        // Extract the longest left-to-right monotonic playhead pass, tolerating slight 2% jitter.
+        var monotonic = SelectLongestMonotonicRun(rawObservations, backwardTolerance: 0.02);
+        if (monotonic.Count < 2)
+            return null;
+
+        var xSpan = monotonic[^1].NormX - monotonic[0].NormX;
+        var timeSpan = monotonic[^1].Time - monotonic[0].Time;
+        if (xSpan < 0.15 || timeSpan <= 0.15)
+            return null;
+
+        var refinedStart = Math.Clamp(monotonic[0].Time, segmentStartSeconds, segmentEndSeconds);
+        var refinedEnd = Math.Clamp(monotonic[^1].Time, refinedStart + 0.05, Math.Max(segmentEndSeconds, refinedStart + 0.05));
+        activeStartSeconds = refinedStart;
+        activeEndSeconds = refinedEnd;
+
+        var normalized = new List<TablaturePlayheadKeyframe>(monotonic.Count);
+        var denom = Math.Max(0.001, refinedEnd - refinedStart);
+        var runningMaxX = 0.0;
+
+        foreach (var (time, normX) in monotonic)
+        {
+            var relT = Math.Clamp((time - refinedStart) / denom, 0.0, 1.0);
+            var clampedX = Math.Clamp(Math.Max(runningMaxX, normX), 0.0, 1.0);
+            runningMaxX = clampedX;
+            normalized.Add(new TablaturePlayheadKeyframe(Math.Round(relT, 4), Math.Round(clampedX, 4)));
+        }
+
+        return SimplifyKeyframes(normalized, _playheadSimplifyEpsilon, _maxPlayheadKeyframes);
+    }
+
+    private static bool TryFindPlayheadPeakCentroid(double[] colDiff, out double centroidX)
+    {
+        centroidX = 0;
+        var width = colDiff.Length;
+        var maxAllowedRun = Math.Max(4, (int)(width * 0.35));
+
+        var bestStart = -1;
+        var bestEnd = -1;
+        var bestScore = 0.0;
+
+        var x = 0;
+        while (x < width)
+        {
+            if (colDiff[x] < _playheadColumnDiffThreshold)
+            {
+                x++;
+                continue;
+            }
+
+            var runStart = x;
+            var gap = 0;
+            while (x < width)
+            {
+                if (colDiff[x] >= _playheadColumnDiffThreshold)
+                {
+                    gap = 0;
+                    x++;
+                }
+                else if (gap < 2)
+                {
+                    gap++;
+                    x++;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            var runEnd = x - gap;
+            var runWidth = runEnd - runStart;
+            if (runWidth < 1 || runWidth > maxAllowedRun)
+                continue;
+
+            double energy = 0;
+            for (var i = runStart; i < runEnd; i++)
+                energy += colDiff[i];
+
+            if (energy > bestScore)
+            {
+                bestScore = energy;
+                bestStart = runStart;
+                bestEnd = runEnd;
+            }
+        }
+
+        if (bestStart < 0 || bestScore <= 0)
+            return false;
+
+        double weightedSum = 0;
+        double weightTotal = 0;
+        for (var i = bestStart; i < bestEnd; i++)
+        {
+            var w = Math.Max(0, colDiff[i] - (_playheadColumnDiffThreshold * 0.5));
+            weightedSum += (i + 0.5) * w;
+            weightTotal += w;
+        }
+
+        if (weightTotal <= 0)
+            return false;
+
+        centroidX = weightedSum / weightTotal;
+        return true;
+    }
+
+    private static List<(double Time, double NormX)> SelectLongestMonotonicRun(
+        List<(double Time, double NormX)> points,
+        double backwardTolerance)
+    {
+        var n = points.Count;
+        var dp = new int[n];
+        var prev = new int[n];
+        var bestEnd = 0;
+
+        for (var i = 0; i < n; i++)
+        {
+            dp[i] = 1;
+            prev[i] = -1;
+
+            for (var j = 0; j < i; j++)
+            {
+                if (points[i].Time <= points[j].Time)
+                    continue;
+
+                if (points[i].NormX + backwardTolerance < points[j].NormX)
+                    continue;
+
+                if (dp[j] + 1 > dp[i])
+                {
+                    dp[i] = dp[j] + 1;
+                    prev[i] = j;
+                }
+            }
+
+            if (dp[i] > dp[bestEnd])
+                bestEnd = i;
+        }
+
+        var result = new List<(double Time, double NormX)>(dp[bestEnd]);
+        for (var cur = bestEnd; cur >= 0; cur = prev[cur])
+            result.Add(points[cur]);
+
+        result.Reverse();
+        return result;
+    }
+
+    private static List<TablaturePlayheadKeyframe> SimplifyKeyframes(
+        List<TablaturePlayheadKeyframe> points,
+        double epsilon,
+        int maxPoints)
+    {
+        if (points.Count <= 2)
+            return points;
+
+        var keep = new bool[points.Count];
+        keep[0] = true;
+        keep[^1] = true;
+        SimplifyRecursive(points, 0, points.Count - 1, epsilon, keep);
+
+        var simplified = new List<TablaturePlayheadKeyframe>();
+        for (var i = 0; i < points.Count; i++)
+        {
+            if (keep[i])
+                simplified.Add(points[i]);
+        }
+
+        if (simplified.Count <= maxPoints)
+            return simplified;
+
+        var decimated = new List<TablaturePlayheadKeyframe>(maxPoints);
+        for (var i = 0; i < maxPoints; i++)
+        {
+            var srcIdx = (int)Math.Round((double)i * (simplified.Count - 1) / (maxPoints - 1));
+            decimated.Add(simplified[srcIdx]);
+        }
+
+        return decimated;
+    }
+
+    private static void SimplifyRecursive(
+        List<TablaturePlayheadKeyframe> points,
+        int start,
+        int end,
+        double epsilon,
+        bool[] keep)
+    {
+        if (end <= start + 1)
+            return;
+
+        var a = points[start];
+        var b = points[end];
+        var dt = b.RelativeTime - a.RelativeTime;
+        var maxDist = 0.0;
+        var bestIdx = -1;
+
+        for (var i = start + 1; i < end; i++)
+        {
+            var expectedX = dt > 1e-6
+                ? a.NormalizedX + (b.NormalizedX - a.NormalizedX) * ((points[i].RelativeTime - a.RelativeTime) / dt)
+                : a.NormalizedX;
+
+            var dist = Math.Abs(points[i].NormalizedX - expectedX);
+            if (dist > maxDist)
+            {
+                maxDist = dist;
+                bestIdx = i;
+            }
+        }
+
+        if (bestIdx >= 0 && maxDist > epsilon)
+        {
+            keep[bestIdx] = true;
+            SimplifyRecursive(points, start, bestIdx, epsilon, keep);
+            SimplifyRecursive(points, bestIdx, end, epsilon, keep);
+        }
     }
 }

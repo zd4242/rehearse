@@ -16,6 +16,7 @@ namespace Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 public class TablatureCarouselControl : Control
 {
     public record ReorderEventArgs(int OldIndex, int NewIndex);
+    public record PagePointEventArgs(int PageIndex, double NormalizedX, double NormalizedY, Point ViewportPoint);
 
     // --- Styled Properties ---
     public static readonly StyledProperty<IEnumerable<TablatureImage>?> ItemsSourceProperty =
@@ -33,6 +34,21 @@ public class TablatureCarouselControl : Control
 
     public static readonly StyledProperty<IBrush?> PageBorderBrushProperty =
         AvaloniaProperty.Register<TablatureCarouselControl, IBrush?>(nameof(PageBorderBrush));
+
+    public static readonly StyledProperty<TablaturePlaybackOverlay?> PlaybackOverlayProperty =
+        AvaloniaProperty.Register<TablatureCarouselControl, TablaturePlaybackOverlay?>(nameof(PlaybackOverlay));
+
+    public static readonly StyledProperty<bool> ShowActiveLineHighlightProperty =
+        AvaloniaProperty.Register<TablatureCarouselControl, bool>(nameof(ShowActiveLineHighlight), true);
+
+    public static readonly StyledProperty<bool> ShowPlayheadProperty =
+        AvaloniaProperty.Register<TablatureCarouselControl, bool>(nameof(ShowPlayhead), true);
+
+    public static readonly StyledProperty<bool> IsFollowingPlaybackProperty =
+        AvaloniaProperty.Register<TablatureCarouselControl, bool>(nameof(IsFollowingPlayback));
+
+    public static readonly StyledProperty<IBrush?> PlayheadAccentBrushProperty =
+        AvaloniaProperty.Register<TablatureCarouselControl, IBrush?>(nameof(PlayheadAccentBrush));
 
     /// <summary>
     /// How much of the control's height the centred page may fill. The rest is what the
@@ -89,8 +105,40 @@ public class TablatureCarouselControl : Control
         set => SetValue(ZoomProperty, value);
     }
 
+    public TablaturePlaybackOverlay? PlaybackOverlay
+    {
+        get => GetValue(PlaybackOverlayProperty);
+        set => SetValue(PlaybackOverlayProperty, value);
+    }
+
+    public bool ShowActiveLineHighlight
+    {
+        get => GetValue(ShowActiveLineHighlightProperty);
+        set => SetValue(ShowActiveLineHighlightProperty, value);
+    }
+
+    public bool ShowPlayhead
+    {
+        get => GetValue(ShowPlayheadProperty);
+        set => SetValue(ShowPlayheadProperty, value);
+    }
+
+    public bool IsFollowingPlayback
+    {
+        get => GetValue(IsFollowingPlaybackProperty);
+        set => SetValue(IsFollowingPlaybackProperty, value);
+    }
+
+    public IBrush? PlayheadAccentBrush
+    {
+        get => GetValue(PlayheadAccentBrushProperty);
+        set => SetValue(PlayheadAccentBrushProperty, value);
+    }
+
     // --- Events ---
     public event EventHandler<ReorderEventArgs>? ReorderRequested;
+    public event EventHandler? UserScrolledManually;
+    public event EventHandler<PagePointEventArgs>? PageDoubleClicked;
 
     // --- Layout constants ---
     private const double _horizontalPadding = 16;
@@ -104,6 +152,7 @@ public class TablatureCarouselControl : Control
 
     // --- Motion constants ---
     private const double _easeTimeConstantMs = 70;
+    private const double _followEaseTimeConstantMs = 140;
     private const double _firstFrameMs = 16;
     private const double _maxFrameStepMs = 64; // Clamp after a stall so the ease steps, not jumps
     private const double _settlePixels = 0.5;
@@ -135,6 +184,7 @@ public class TablatureCarouselControl : Control
     private double _targetOffset;
     private double _displayPanX;
     private double _targetPanX;
+    private double _activeEaseTimeConstantMs = _easeTimeConstantMs;
     private bool _frameRequested;
     private bool _hasLastFrame;
     private TimeSpan _lastFrameTime;
@@ -172,7 +222,9 @@ public class TablatureCarouselControl : Control
     {
         AffectsRender<TablatureCarouselControl>(
             ItemsSourceProperty, IsReorderEnabledProperty,
-            PageBackgroundProperty, PageBorderBrushProperty, PageHeightRatioProperty);
+            PageBackgroundProperty, PageBorderBrushProperty, PageHeightRatioProperty,
+            PlaybackOverlayProperty, ShowActiveLineHighlightProperty, ShowPlayheadProperty,
+            PlayheadAccentBrushProperty);
 
         FocusableProperty.OverrideDefaultValue<TablatureCarouselControl>(false);
         ClipToBoundsProperty.OverrideDefaultValue<TablatureCarouselControl>(true);
@@ -202,6 +254,16 @@ public class TablatureCarouselControl : Control
             return;
         }
 
+        if (change.Property == PlaybackOverlayProperty || change.Property == ShowPlayheadProperty)
+        {
+            if (ShouldAnimatePlayhead)
+                RequestFrame();
+            else
+                InvalidateVisual();
+
+            return;
+        }
+
         if (change.Property == SelectedIndexProperty && !_suppressSelectionSync)
         {
             EnsureLayout();
@@ -215,7 +277,7 @@ public class TablatureCarouselControl : Control
 
         // A glide interrupted by detaching picks up again now there is a render loop to drive it.
         EnsureLayout();
-        if (!IsSettled)
+        if (!IsSettled || ShouldAnimatePlayhead)
             RequestFrame();
     }
 
@@ -487,14 +549,79 @@ public class TablatureCarouselControl : Control
     private Vector CurrentAutoScrollVelocity =>
         TablatureAutoScroll.ComputeVelocityPxPerSecond(_autoScrollOrigin, _autoScrollPointer, _maxPanX > 0);
 
-    private bool ShouldContinueFrames =>
-        _isAutoScrolling ? CurrentAutoScrollVelocity != default : !IsSettled;
+    private bool ShouldAnimatePlayhead =>
+        ShowPlayhead && PlaybackOverlay is { IsPlaying: true } && Bounds.Height > 0;
 
-    private void AnimateTo(double offset)
+    private bool ShouldContinueFrames =>
+        _isAutoScrolling
+            ? CurrentAutoScrollVelocity != default
+            : !IsSettled || ShouldAnimatePlayhead;
+
+    private void AnimateTo(double offset, double? easeTimeConstantMs = null)
     {
         _isCoasting = false;
+        _activeEaseTimeConstantMs = easeTimeConstantMs ?? _easeTimeConstantMs;
         _targetOffset = ClampToRange(offset);
         RequestFrame();
+    }
+
+    /// <summary>
+    /// Smoothly scrolls the strip if the active tablature line leaves the upper-third lookahead
+    /// safe zone (or immediately aligns it when <paramref name="forceAlign"/> is true).
+    /// </summary>
+    public void ScrollToLineIfNeeded(
+        int pageIndex,
+        double normalizedTopY,
+        double normalizedBottomY,
+        bool forceAlign,
+        bool isJump = false)
+    {
+        if (pageIndex < 0 || pageIndex >= _items.Count || Bounds.Height <= 0 || _isDragging || _isAutoScrolling || IsReordering)
+            return;
+
+        EnsureLayout();
+        if (pageIndex >= _pageSizes.Count)
+            return;
+
+        var pageTop = PageTop(pageIndex);
+        var pageHeight = _pageSizes[pageIndex].Height;
+        var lineTopY = pageTop + Math.Clamp(normalizedTopY, 0.0, 1.0) * pageHeight;
+        var lineBottomY = pageTop + Math.Clamp(normalizedBottomY, 0.0, 1.0) * pageHeight;
+
+        var targetContentY = TablatureFollowScrollMath.ComputeTargetContentY(
+            Bounds.Height,
+            ContentYFor(_targetOffset),
+            lineTopY,
+            lineBottomY,
+            forceAlign);
+
+        if (targetContentY is not { } desiredY)
+            return;
+
+        var targetOffset = ClampToRange(OffsetForContentY(desiredY));
+        PublishSelection(targetOffset);
+        AnimateTo(targetOffset, isJump ? _easeTimeConstantMs : _followEaseTimeConstantMs);
+    }
+
+    public bool TryHitTestPagePoint(Point viewportPoint, out int pageIndex, out double normalizedX, out double normalizedY)
+    {
+        pageIndex = -1;
+        normalizedX = 0;
+        normalizedY = 0;
+
+        for (var i = _itemHits.Count - 1; i >= 0; i--)
+        {
+            var (rect, idx) = _itemHits[i];
+            if (!rect.Contains(viewportPoint) || rect.Width <= 0 || rect.Height <= 0)
+                continue;
+
+            pageIndex = idx;
+            normalizedX = Math.Clamp((viewportPoint.X - rect.Left) / rect.Width, 0.0, 1.0);
+            normalizedY = Math.Clamp((viewportPoint.Y - rect.Top) / rect.Height, 0.0, 1.0);
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -566,7 +693,7 @@ public class TablatureCarouselControl : Control
         if (!IsSettled)
         {
             // Exponential ease: frame-rate independent, and settles without overshooting.
-            var progress = 1 - Math.Exp(-elapsedMs / _easeTimeConstantMs);
+            var progress = 1 - Math.Exp(-elapsedMs / _activeEaseTimeConstantMs);
             _displayOffset += (_targetOffset - _displayOffset) * progress;
             _displayPanX += (_targetPanX - _displayPanX) * progress;
         }
@@ -675,6 +802,14 @@ public class TablatureCarouselControl : Control
 
         EnsureLayout();
 
+        var pressPos = e.GetPosition(this);
+        if (e.ClickCount == 2 && !IsReorderEnabled && TryHitTestPagePoint(pressPos, out var dblPageIdx, out var dblNormX, out var dblNormY))
+        {
+            PageDoubleClicked?.Invoke(this, new PagePointEventArgs(dblPageIdx, dblNormX, dblNormY, pressPos));
+            e.Handled = true;
+            return;
+        }
+
         _caughtCoast = IsVisiblyCoasting;
         if (_isCoasting)
         {
@@ -725,6 +860,8 @@ public class TablatureCarouselControl : Control
 
             if (IsReorderEnabled)
                 BeginReorder();
+            else if (IsFollowingPlayback)
+                UserScrolledManually?.Invoke(this, EventArgs.Empty);
         }
 
         if (IsReordering)
@@ -821,6 +958,9 @@ public class TablatureCarouselControl : Control
         if (clickedIndex < 0)
             return;
 
+        if (IsFollowingPlayback && clickedIndex != SelectedIndex)
+            UserScrolledManually?.Invoke(this, EventArgs.Empty);
+
         var targetOffset = RestingOffsetFor(clickedIndex);
         PublishSelection(targetOffset);
         AnimateTo(targetOffset);
@@ -853,6 +993,9 @@ public class TablatureCarouselControl : Control
 
     private void BeginAutoScroll(Point origin, IPointer pointer)
     {
+        if (IsFollowingPlayback)
+            UserScrolledManually?.Invoke(this, EventArgs.Empty);
+
         _targetOffset = _displayOffset;
         _targetPanX = _displayPanX;
         _isCoasting = false;
@@ -988,9 +1131,65 @@ public class TablatureCarouselControl : Control
             ctx.DrawRectangle(PageBackground, borderPen, pageRect.Inflate(_pageBorderThickness / 2),
                 _pageCornerRadius, _pageCornerRadius);
             ctx.DrawImage(image, pageRect);
+
+            if (!isCarried && PlaybackOverlay is { } overlay && overlay.PageIndex == index)
+                DrawPlaybackOverlay(ctx, pageRect, overlay);
         }
 
         _itemHits.Add((pageRect, index));
+    }
+
+    private void DrawPlaybackOverlay(DrawingContext ctx, Rect pageRect, TablaturePlaybackOverlay overlay)
+    {
+        if (!ShowActiveLineHighlight && !ShowPlayhead)
+            return;
+
+        var lineTop = pageRect.Top + overlay.NormalizedTopY * pageRect.Height;
+        var lineBottom = pageRect.Top + overlay.NormalizedBottomY * pageRect.Height;
+        var lineHeight = Math.Max(2, lineBottom - lineTop);
+
+        var accentColor = PlayheadAccentBrush is ISolidColorBrush solid
+            ? solid.Color
+            : Color.Parse("#D49248");
+
+        if (ShowActiveLineHighlight)
+        {
+            var bandRect = new Rect(pageRect.Left, lineTop, pageRect.Width, lineHeight);
+            var fillBrush = new SolidColorBrush(Color.FromArgb(28, accentColor.R, accentColor.G, accentColor.B));
+            var borderPen = new Pen(new SolidColorBrush(Color.FromArgb(72, accentColor.R, accentColor.G, accentColor.B)), 1);
+            var barBrush = new SolidColorBrush(Color.FromArgb(230, accentColor.R, accentColor.G, accentColor.B));
+
+            ctx.DrawRectangle(fillBrush, null, bandRect);
+            ctx.DrawLine(borderPen, new Point(pageRect.Left, lineTop), new Point(pageRect.Right, lineTop));
+            ctx.DrawLine(borderPen, new Point(pageRect.Left, lineBottom), new Point(pageRect.Right, lineBottom));
+            ctx.DrawRectangle(barBrush, null, new Rect(pageRect.Left, lineTop, 3.5, lineHeight), 1.5, 1.5);
+        }
+
+        if (ShowPlayhead)
+        {
+            var liveSeconds = overlay.AnchorVideoSeconds;
+            if (overlay.IsPlaying && overlay.AnchorStopwatchTicks > 0)
+            {
+                var elapsedSec = (double)(Stopwatch.GetTimestamp() - overlay.AnchorStopwatchTicks) / Stopwatch.Frequency;
+                liveSeconds += Math.Max(0, elapsedSec) * overlay.PlaybackRate;
+            }
+
+            var span = Math.Max(0.05, overlay.EffectiveEndSeconds - overlay.EffectiveStartSeconds);
+            var relativeTime = Math.Clamp((liveSeconds - overlay.EffectiveStartSeconds) / span, 0.0, 1.0);
+            var normX = TablatureSyncTimeline.EvaluatePlayheadNormalizedX(relativeTime, overlay.PlayheadKeyframes);
+
+            var lineLeft = pageRect.Left + overlay.NormalizedLeftX * pageRect.Width;
+            var lineRight = pageRect.Left + overlay.NormalizedRightX * pageRect.Width;
+            var cursorX = lineLeft + normX * Math.Max(1, lineRight - lineLeft);
+
+            var haloBrush = new SolidColorBrush(Color.FromArgb(46, accentColor.R, accentColor.G, accentColor.B));
+            var cursorPen = new Pen(new SolidColorBrush(Color.FromArgb(240, accentColor.R, accentColor.G, accentColor.B)), 2.2);
+            var capBrush = new SolidColorBrush(Color.FromArgb(245, accentColor.R, accentColor.G, accentColor.B));
+
+            ctx.DrawRectangle(haloBrush, null, new Rect(cursorX - 5, lineTop, 10, lineHeight));
+            ctx.DrawLine(cursorPen, new Point(cursorX, lineTop), new Point(cursorX, lineBottom));
+            ctx.DrawRectangle(capBrush, null, new Rect(cursorX - 3.5, lineTop - 2, 7, 4), 2, 2);
+        }
     }
 
     private static Size FitUniform(Size source, Size box)

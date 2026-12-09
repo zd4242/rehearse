@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Reactive;
@@ -13,6 +14,7 @@ using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
+using Rehearse.Features.Shared.Contracts;
 using Rehearse.Features.Shared.Modals.Confirmation;
 using Rehearse.Models;
 using Rehearse.Models.Media;
@@ -29,6 +31,16 @@ public class TablatureDisplayViewModel : ViewModelBase
     [Reactive] public bool IsManagingImages { get; set; }
     [Reactive] public double Zoom { get; set; } = TablatureZoom.Min;
     [Reactive] public bool HasSourceVideos { get; set; }
+    [Reactive] public bool HasSyncMetadata { get; private set; }
+    [Reactive] public bool HasSyncedVideo { get; private set; }
+    [Reactive] public string? SyncedVideoTitle { get; private set; }
+    [Reactive] public bool IsFollowEnabled { get; set; }
+    [Reactive] public bool IsFollowPausedByUser { get; private set; }
+    [Reactive] public bool ShowActiveLineHighlight { get; set; } = true;
+    [Reactive] public bool ShowPlayhead { get; set; } = true;
+    [Reactive] public bool IsDockedInSplit { get; set; }
+    [Reactive] public bool CanToggleSplitView { get; set; }
+    [Reactive] public TablaturePlaybackOverlay? PlaybackOverlay { get; private set; }
 
     [ObservableAsProperty] public bool HasImages { get; }
     [ObservableAsProperty] public int TotalImageCount { get; }
@@ -36,6 +48,10 @@ public class TablatureDisplayViewModel : ViewModelBase
     [ObservableAsProperty] public bool CanGoToNext { get; }
     [ObservableAsProperty] public bool CanGoToPrevious { get; }
     [ObservableAsProperty] public string? ZoomText { get; }
+    [ObservableAsProperty] public bool IsSyncControlsVisible { get; }
+    [ObservableAsProperty] public bool IsFollowActivelyTracking { get; }
+    [ObservableAsProperty] public string? FollowButtonTooltip { get; }
+    [ObservableAsProperty] public string? SplitViewTooltip { get; }
 
     // Commands
     public ICommand HandleImagePasteCommand { get; }
@@ -52,9 +68,32 @@ public class TablatureDisplayViewModel : ViewModelBase
     public ICommand ZoomOutCommand { get; }
     public ICommand ResetZoomCommand { get; }
     public ICommand ExtractFromVideoCommand { get; }
+    public ICommand ToggleFollowCommand { get; }
+    public ICommand ResumeFollowCommand { get; }
+    public ICommand ToggleLineHighlightCommand { get; }
+    public ICommand TogglePlayheadCommand { get; }
+    public ICommand ToggleSplitViewCommand { get; }
 
     private readonly Subject<Unit> _extractFromVideoRequested = new();
     public IObservable<Unit> ExtractFromVideoRequested => _extractFromVideoRequested.AsObservable();
+
+    private readonly Subject<Unit> _toggleSplitRequested = new();
+    public IObservable<Unit> ToggleSplitRequested => _toggleSplitRequested.AsObservable();
+
+    private readonly Subject<double> _seekVideoRequested = new();
+    public IObservable<double> SeekVideoRequested => _seekVideoRequested.AsObservable();
+
+    private readonly Subject<TablatureFollowScrollRequest> _followScrollRequested = new();
+    public IObservable<TablatureFollowScrollRequest> FollowScrollRequested => _followScrollRequested.AsObservable();
+
+    private readonly SerialDisposable _syncedVideoSubs = new();
+    private TablatureSyncTimeline _syncTimeline = TablatureSyncTimeline.Empty;
+    private double _latestVideoSeconds;
+    private bool _latestIsPlaying;
+    private double _latestPlaybackRate = 1.0;
+    private double? _lastProcessedVideoSeconds;
+    private (int PageIndex, int LineIndex)? _lastScrolledLine;
+    private const double _seekJumpThresholdSeconds = 1.5;
 
     // Services
     private readonly INotificationService _notificationService;
@@ -165,6 +204,72 @@ public class TablatureDisplayViewModel : ViewModelBase
             () => _extractFromVideoRequested.OnNext(Unit.Default),
             this.WhenAnyValue(x => x.HasSourceVideos));
 
+        _syncedVideoSubs.DisposeWith(Disposables);
+
+        IsFollowEnabled = settingsService.Current.TablatureFollowVideoByDefault;
+        ShowActiveLineHighlight = settingsService.Current.ShowTablatureLineHighlight;
+        ShowPlayhead = settingsService.Current.ShowTablaturePlayhead;
+
+        this.WhenAnyValue(x => x.HasSyncMetadata, x => x.HasSyncedVideo, x => x.IsManagingImages,
+                (hasMeta, hasVideo, managing) => hasMeta && hasVideo && !managing)
+            .ToPropertyEx(this, x => x.IsSyncControlsVisible)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.IsFollowEnabled, x => x.IsFollowPausedByUser, x => x.HasSyncMetadata, x => x.HasSyncedVideo,
+                (follow, paused, hasMeta, hasVideo) => follow && !paused && hasMeta && hasVideo)
+            .ToPropertyEx(this, x => x.IsFollowActivelyTracking)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.SyncedVideoTitle, x => x.IsFollowPausedByUser,
+                (videoTitle, paused) =>
+                {
+                    if (paused)
+                        return "Resume following video (F)";
+
+                    return string.IsNullOrWhiteSpace(videoTitle)
+                        ? "Follow video playback (F)"
+                        : $"Follow \"{videoTitle}\" playback (F)";
+                })
+            .ToPropertyEx(this, x => x.FollowButtonTooltip)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.IsDockedInSplit)
+            .Select(docked => docked ? "Close split view (Ctrl+\\)" : "Show beside video (Ctrl+\\)")
+            .ToPropertyEx(this, x => x.SplitViewTooltip)
+            .DisposeWith(Disposables);
+
+        var canSync = this.WhenAnyValue(x => x.HasSyncMetadata, x => x.HasSyncedVideo, (meta, video) => meta && video);
+
+        ToggleFollowCommand = ReactiveCommand.Create(() =>
+        {
+            if (IsFollowEnabled && IsFollowPausedByUser)
+            {
+                ResumeFollow();
+                return;
+            }
+
+            IsFollowEnabled = !IsFollowEnabled;
+            IsFollowPausedByUser = false;
+            _lastScrolledLine = null;
+            UpdatePlaybackSync(forceAlign: IsFollowEnabled, isJump: true);
+        }, canSync);
+
+        ResumeFollowCommand = ReactiveCommand.Create(ResumeFollow, canSync);
+
+        ToggleLineHighlightCommand = ReactiveCommand.Create(() =>
+        {
+            ShowActiveLineHighlight = !ShowActiveLineHighlight;
+        }, canSync);
+
+        TogglePlayheadCommand = ReactiveCommand.Create(() =>
+        {
+            ShowPlayhead = !ShowPlayhead;
+        }, canSync);
+
+        ToggleSplitViewCommand = ReactiveCommand.Create(
+            () => _toggleSplitRequested.OnNext(Unit.Default),
+            this.WhenAnyValue(x => x.CanToggleSplitView));
+
         this.WhenAnyValue(x => x.SelectedIndex)
             .Skip(1)
             .DistinctUntilChanged()
@@ -172,6 +277,12 @@ public class TablatureDisplayViewModel : ViewModelBase
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.Zoom)
+            .Skip(1)
+            .DistinctUntilChanged()
+            .Subscribe(_ => PersistTablatureState())
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.IsFollowEnabled, x => x.ShowActiveLineHighlight, x => x.ShowPlayhead)
             .Skip(1)
             .DistinctUntilChanged()
             .Subscribe(_ => PersistTablatureState())
@@ -221,6 +332,171 @@ public class TablatureDisplayViewModel : ViewModelBase
 
         if (Images.Count > firstAddedIndex)
             SelectedIndex = firstAddedIndex;
+
+        RefreshSyncMetadata();
+    }
+
+    public void SetSyncedVideoPlayer(IMediaPlayerAdapter? adapter, string? videoTitle)
+    {
+        _syncedVideoSubs.Disposable = null;
+        HasSyncedVideo = adapter != null;
+        SyncedVideoTitle = videoTitle;
+        _lastProcessedVideoSeconds = null;
+        _lastScrolledLine = null;
+
+        if (adapter == null)
+        {
+            _latestIsPlaying = false;
+            PlaybackOverlay = null;
+            IsFollowPausedByUser = false;
+            return;
+        }
+
+        var subs = new CompositeDisposable();
+        _syncedVideoSubs.Disposable = subs;
+
+        adapter.IsPlaying
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(playing =>
+            {
+                _latestIsPlaying = playing;
+                UpdatePlaybackSync(forceAlign: false, isJump: false);
+            })
+            .DisposeWith(subs);
+
+        adapter.PlaybackRate
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(rate =>
+            {
+                _latestPlaybackRate = rate > 0 ? rate : 1.0;
+                UpdatePlaybackSync(forceAlign: false, isJump: false);
+            })
+            .DisposeWith(subs);
+
+        adapter.CurrentTime
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(time =>
+            {
+                var seconds = time.TotalSeconds;
+                var isJump = _lastProcessedVideoSeconds is { } prev
+                             && Math.Abs(seconds - prev) > _seekJumpThresholdSeconds;
+
+                _latestVideoSeconds = seconds;
+                _lastProcessedVideoSeconds = seconds;
+
+                if (isJump && IsFollowEnabled && IsFollowPausedByUser)
+                    IsFollowPausedByUser = false;
+
+                UpdatePlaybackSync(forceAlign: isJump, isJump: isJump);
+            })
+            .DisposeWith(subs);
+    }
+
+    public void RefreshSyncMetadata()
+    {
+        var displayedIds = Images.Select(i => i.Id).ToList();
+        _syncTimeline = TablatureSyncTimeline.Build(displayedIds, _media?.ExtractionMetadata);
+        HasSyncMetadata = !_syncTimeline.IsEmpty;
+        _lastScrolledLine = null;
+
+        if (!HasSyncMetadata)
+        {
+            PlaybackOverlay = null;
+            IsFollowPausedByUser = false;
+            return;
+        }
+
+        UpdatePlaybackSync(forceAlign: false, isJump: false);
+    }
+
+    public void NotifyManualScroll()
+    {
+        if (IsFollowEnabled && HasSyncMetadata && HasSyncedVideo)
+            IsFollowPausedByUser = true;
+    }
+
+    public void ResumeFollow()
+    {
+        if (!HasSyncMetadata || !HasSyncedVideo)
+            return;
+
+        IsFollowEnabled = true;
+        IsFollowPausedByUser = false;
+        _lastScrolledLine = null;
+        UpdatePlaybackSync(forceAlign: true, isJump: true);
+    }
+
+    public TablatureLineHit? GetLineHitAt(int pageIndex, double normalizedY) =>
+        _syncTimeline.HitTestLine(pageIndex, normalizedY);
+
+    public void SeekToLine(int pageIndex, double normalizedY)
+    {
+        if (!HasSyncMetadata || !HasSyncedVideo)
+            return;
+
+        var hit = _syncTimeline.HitTestLine(pageIndex, normalizedY);
+        if (hit == null)
+            return;
+
+        SeekToTimestamp(hit.PrimarySeekSeconds);
+    }
+
+    public void SeekToTimestamp(double seconds)
+    {
+        if (!HasSyncedVideo)
+            return;
+
+        if (IsFollowEnabled && IsFollowPausedByUser)
+            IsFollowPausedByUser = false;
+
+        _seekVideoRequested.OnNext(Math.Max(0, seconds));
+    }
+
+    private void UpdatePlaybackSync(bool forceAlign, bool isJump)
+    {
+        if (!HasSyncMetadata || !HasSyncedVideo)
+        {
+            PlaybackOverlay = null;
+            return;
+        }
+
+        var match = _syncTimeline.ResolveAt(_latestVideoSeconds);
+        if (match == null)
+        {
+            PlaybackOverlay = null;
+            return;
+        }
+
+        var seg = match.Active;
+        PlaybackOverlay = new TablaturePlaybackOverlay(
+            PageIndex: seg.PageIndex,
+            LineIndex: seg.LineIndex,
+            NormalizedTopY: seg.NormalizedTopY,
+            NormalizedBottomY: seg.NormalizedBottomY,
+            NormalizedLeftX: seg.NormalizedLeftX,
+            NormalizedRightX: seg.NormalizedRightX,
+            EffectiveStartSeconds: seg.EffectiveStartSeconds,
+            EffectiveEndSeconds: seg.EffectiveEndSeconds,
+            AnchorVideoSeconds: match.IsInPreGap ? seg.EffectiveStartSeconds : _latestVideoSeconds,
+            AnchorStopwatchTicks: Stopwatch.GetTimestamp(),
+            IsPlaying: _latestIsPlaying && !match.IsInPreGap,
+            PlaybackRate: _latestPlaybackRate,
+            PlayheadKeyframes: seg.PlayheadKeyframes);
+
+        if (!IsFollowEnabled || IsFollowPausedByUser)
+            return;
+
+        var lineKey = (seg.PageIndex, seg.LineIndex);
+        if (forceAlign || _lastScrolledLine != lineKey)
+        {
+            _lastScrolledLine = lineKey;
+            _followScrollRequested.OnNext(new TablatureFollowScrollRequest(
+                seg.PageIndex,
+                seg.NormalizedTopY,
+                seg.NormalizedBottomY,
+                forceAlign,
+                isJump));
+        }
     }
 
     public void CaptureState(TablatureMediaState target)
@@ -230,6 +506,9 @@ public class TablatureDisplayViewModel : ViewModelBase
 
         target.SelectedImageId = CurrentImage?.Id;
         target.Zoom = Math.Round(Zoom, 3);
+        target.FollowVideo = IsFollowEnabled;
+        target.ShowLineHighlight = ShowActiveLineHighlight;
+        target.ShowPlayhead = ShowPlayhead;
     }
 
     private void PersistTablatureState()
@@ -241,12 +520,18 @@ public class TablatureDisplayViewModel : ViewModelBase
         var mediaId = _media.Id;
         var selectedImageId = CurrentImage?.Id;
         var zoom = Math.Round(Zoom, 3);
+        var follow = IsFollowEnabled;
+        var showHighlight = ShowActiveLineHighlight;
+        var showPlayhead = ShowPlayhead;
 
         _songStateService.UpdateSongState(songId, state =>
         {
             var tabState = state.GetOrCreateTablatureState(mediaId);
             tabState.SelectedImageId = selectedImageId;
             tabState.Zoom = zoom;
+            tabState.FollowVideo = follow;
+            tabState.ShowLineHighlight = showHighlight;
+            tabState.ShowPlayhead = showPlayhead;
         });
     }
 
@@ -299,6 +584,9 @@ public class TablatureDisplayViewModel : ViewModelBase
 
         var restoredIndex = 0;
         var restoredZoom = TablatureZoom.Min;
+        var restoredFollow = _settingsService.Current.TablatureFollowVideoByDefault;
+        var restoredHighlight = _settingsService.Current.ShowTablatureLineHighlight;
+        var restoredPlayhead = _settingsService.Current.ShowTablaturePlayhead;
 
         if (_pendingSavedState != null)
         {
@@ -317,12 +605,26 @@ public class TablatureDisplayViewModel : ViewModelBase
             if (_pendingSavedState.Zoom is { } savedZoom)
                 restoredZoom = TablatureZoom.Clamp(savedZoom);
 
+            if (_pendingSavedState.FollowVideo is { } savedFollow)
+                restoredFollow = savedFollow;
+
+            if (_pendingSavedState.ShowLineHighlight is { } savedHighlight)
+                restoredHighlight = savedHighlight;
+
+            if (_pendingSavedState.ShowPlayhead is { } savedPlayhead)
+                restoredPlayhead = savedPlayhead;
+
             _pendingSavedState = null;
         }
 
         SelectedIndex = restoredIndex;
         Zoom = restoredZoom;
+        IsFollowEnabled = restoredFollow;
+        ShowActiveLineHighlight = restoredHighlight;
+        ShowPlayhead = restoredPlayhead;
+        IsFollowPausedByUser = false;
         _isStateRestored = true;
+        RefreshSyncMetadata();
     }
 
     public void ChangeImage(int direction)
@@ -330,6 +632,9 @@ public class TablatureDisplayViewModel : ViewModelBase
         var newIndex = SelectedIndex + direction;
         if (newIndex < 0 || newIndex >= Images.Count)
             return;
+
+        if (IsFollowActivelyTracking)
+            NotifyManualScroll();
 
         SelectedIndex = newIndex;
     }
@@ -344,6 +649,7 @@ public class TablatureDisplayViewModel : ViewModelBase
 
         Images.Move(oldIndex, newIndex);
         SelectedIndex = newIndex;
+        RefreshSyncMetadata();
 
         if (_media == null)
             return;
@@ -398,6 +704,20 @@ public class TablatureDisplayViewModel : ViewModelBase
             hotkeyService.RegisterKeys(
                 [new KeyGesture(Key.D0, KeyModifiers.Control), new KeyGesture(Key.NumPad0, KeyModifiers.Control)],
                 ResetZoomCommand,
+                scope: this
+            ).DisposeWith(d);
+
+            // F -> toggle follow video (or resume if paused by manual scroll)
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.F),
+                ToggleFollowCommand,
+                scope: this
+            ).DisposeWith(d);
+
+            // P -> toggle reconstructed playhead cursor
+            hotkeyService.RegisterKey(
+                new KeyGesture(Key.P),
+                TogglePlayheadCommand,
                 scope: this
             ).DisposeWith(d);
         });
@@ -499,6 +819,8 @@ public class TablatureDisplayViewModel : ViewModelBase
         _media.ImageIds.Remove(image.Id);
         if (_media.ExtractionMetadata != null)
             _media.ExtractionMetadata = _media.ExtractionMetadata.WithoutPage(image.Id);
+
+        RefreshSyncMetadata();
 
         // The file goes only once the song no longer references it; if the save fails it stays,
         // so nothing on disk is lost while the song still points at it.
@@ -626,6 +948,9 @@ public class TablatureDisplayViewModel : ViewModelBase
             }
 
             _extractFromVideoRequested.Dispose();
+            _toggleSplitRequested.Dispose();
+            _seekVideoRequested.Dispose();
+            _followScrollRequested.Dispose();
         }
 
         _isDisposed = true;

@@ -412,6 +412,8 @@ public class SongDetailViewModel : ViewModelBase
 
                 if (selected.IsVideo)
                     ActiveVideoTab = selected;
+                else if (selected.IsTablature)
+                    AutoBindActiveVideoForTablature(selected);
 
                 // A tab can't be shown in both panes, so selecting the docked tab brings it back.
                 if (selected == SecondaryTab)
@@ -441,6 +443,7 @@ public class SongDetailViewModel : ViewModelBase
                 foreach (var tab in VideoTabViewModels)
                     tab.IsActiveVideo = tab == active;
 
+                SyncAllTablatureVideoBindings();
                 PersistSelectedTabState();
             })
             .DisposeWith(Disposables);
@@ -540,6 +543,16 @@ public class SongDetailViewModel : ViewModelBase
         {
             VideoTabViewModels.Add(tab);
             SyncTablatureSourceVideoAvailability();
+            SyncAllTablatureVideoBindings();
+
+            tab.WhenAnyValue(t => t.ViewModel)
+                .Skip(1)
+                .Subscribe(_ => SyncAllTablatureVideoBindings())
+                .DisposeWith(tab.Disposables);
+        }
+        else if (tab.IsTablature)
+        {
+            SyncTablatureVideoBinding(tab);
         }
     }
 
@@ -551,7 +564,10 @@ public class SongDetailViewModel : ViewModelBase
         MediaTabViewModels.Remove(tab);
         SongTabViewModelsForContent.Remove(tab);
         if (VideoTabViewModels.Remove(tab))
+        {
             SyncTablatureSourceVideoAvailability();
+            SyncAllTablatureVideoBindings();
+        }
         if (ActiveVideoTab == tab)
             ActiveVideoTab = null;
         if (_lastDockedTab == tab)
@@ -579,7 +595,11 @@ public class SongDetailViewModel : ViewModelBase
     private void SetSecondaryTab(SongTabViewModel? tab)
     {
         if (SecondaryTab != null)
+        {
             SecondaryTab.IsDocked = false;
+            if (SecondaryTab.ViewModel is TablatureDisplayViewModel prevTabVm)
+                prevTabVm.IsDockedInSplit = false;
+        }
 
         SecondaryTab = tab;
 
@@ -590,6 +610,8 @@ public class SongDetailViewModel : ViewModelBase
         }
 
         tab.IsDocked = true;
+        if (tab.ViewModel is TablatureDisplayViewModel dockedTabVm)
+            dockedTabVm.IsDockedInSplit = true;
         _lastDockedTab = tab;
     }
 
@@ -914,6 +936,11 @@ public class SongDetailViewModel : ViewModelBase
                 if (restoredActiveVideo != null)
                     ActiveVideoTab = restoredActiveVideo;
             }
+
+            if (SelectedTab.IsTablature)
+                AutoBindActiveVideoForTablature(SelectedTab);
+
+            SyncAllTablatureVideoBindings();
         }
         finally
         {
@@ -1113,6 +1140,14 @@ public class SongDetailViewModel : ViewModelBase
                 initialDestination: tablatureMedia))
             .DisposeWith(tab.Disposables);
 
+        tablatureVm.ToggleSplitRequested
+            .Subscribe(_ => ToggleSplitForTablature(tab))
+            .DisposeWith(tab.Disposables);
+
+        tablatureVm.SeekVideoRequested
+            .Subscribe(seconds => SeekSyncedVideoForTablature(tab, seconds))
+            .DisposeWith(tab.Disposables);
+
         return tablatureVm;
     }
 
@@ -1122,8 +1157,100 @@ public class SongDetailViewModel : ViewModelBase
         foreach (var tab in SongTabViewModels)
         {
             if (tab.ViewModel is TablatureDisplayViewModel tablatureVm)
+            {
                 tablatureVm.HasSourceVideos = hasVideos;
+                tablatureVm.CanToggleSplitView = hasVideos;
+            }
         }
+    }
+
+    private void SyncAllTablatureVideoBindings()
+    {
+        foreach (var tab in SongTabViewModels)
+        {
+            if (tab.IsTablature)
+                SyncTablatureVideoBinding(tab);
+        }
+    }
+
+    private void SyncTablatureVideoBinding(SongTabViewModel tablatureTab)
+    {
+        if (tablatureTab.Media is not TablatureMedia tablatureMedia
+            || tablatureTab.ViewModel is not TablatureDisplayViewModel tablatureVm)
+        {
+            return;
+        }
+
+        tablatureVm.CanToggleSplitView = VideoTabViewModels.Count > 0;
+        tablatureVm.IsDockedInSplit = tablatureTab == SecondaryTab;
+
+        var resolvedVideo = TablatureSourceVideoResolver.ResolveVideoTab(
+            tablatureMedia.ExtractionMetadata,
+            VideoTabViewModels,
+            ActiveVideoTab);
+
+        tablatureVm.SetSyncedVideoPlayer(resolvedVideo?.ViewModel as IMediaPlayerAdapter, resolvedVideo?.Title);
+    }
+
+    private void AutoBindActiveVideoForTablature(SongTabViewModel tablatureTab)
+    {
+        if (tablatureTab.Media is not TablatureMedia tablatureMedia)
+            return;
+
+        var resolvedVideo = TablatureSourceVideoResolver.ResolveVideoTab(
+            tablatureMedia.ExtractionMetadata,
+            VideoTabViewModels,
+            ActiveVideoTab);
+
+        if (resolvedVideo == null)
+            return;
+
+        if (ActiveVideoTab == null || (ActiveVideoTab != resolvedVideo && !IsActiveVideoPlaying))
+            ActiveVideoTab = resolvedVideo;
+    }
+
+    private void ToggleSplitForTablature(SongTabViewModel tablatureTab)
+    {
+        if (SecondaryTab == tablatureTab)
+        {
+            SetSecondaryTab(null);
+            PersistDockedTab();
+            return;
+        }
+
+        if (tablatureTab.Media is TablatureMedia tablatureMedia)
+        {
+            var resolvedVideo = TablatureSourceVideoResolver.ResolveVideoTab(
+                tablatureMedia.ExtractionMetadata,
+                VideoTabViewModels,
+                ActiveVideoTab);
+
+            if (resolvedVideo != null)
+            {
+                ActiveVideoTab = resolvedVideo;
+                if (SelectedTab == tablatureTab)
+                    SelectedTab = resolvedVideo;
+            }
+        }
+
+        DockTab(tablatureTab);
+    }
+
+    private void SeekSyncedVideoForTablature(SongTabViewModel tablatureTab, double seconds)
+    {
+        if (tablatureTab.Media is not TablatureMedia tablatureMedia)
+            return;
+
+        var resolvedVideo = TablatureSourceVideoResolver.ResolveVideoTab(
+            tablatureMedia.ExtractionMetadata,
+            VideoTabViewModels,
+            ActiveVideoTab);
+
+        if (resolvedVideo?.ViewModel is not IMediaPlayerAdapter adapter)
+            return;
+
+        ActiveVideoTab = resolvedVideo;
+        adapter.SeekTo(TimeSpan.FromSeconds(Math.Max(0, seconds)));
     }
 
     private void ShowTablatureExtractionModalForTab(SongTabViewModel tab)
@@ -1210,7 +1337,10 @@ public class SongDetailViewModel : ViewModelBase
 
         var existingTab = SongTabViewModels.FirstOrDefault(t => t.Media == result.TargetMedia);
         if (existingTab?.ViewModel is TablatureDisplayViewModel tablatureVm)
+        {
             await tablatureVm.AppendPagesAsync(savedIds);
+            SyncTablatureVideoBinding(existingTab);
+        }
     }
 
     private static VideoMediaState? CaptureAndPauseVideoPlayer(SongTabViewModel tab)

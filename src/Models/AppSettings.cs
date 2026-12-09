@@ -44,4 +44,9 @@ public class AppSettings
     public double SidebarWidth { get; set; } = 340;
     public double SplitPaneWidth { get; set; } = 520;
     public bool IsTransportBarOpen { get; set; } = true;
+
+    // Tablature Sync
+    public bool TablatureFollowVideoByDefault { get; set; } = true;
+    public bool ShowTablatureLineHighlight { get; set; } = true;
+    public bool ShowTablaturePlayhead { get; set; } = true;
 }

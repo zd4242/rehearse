@@ -76,7 +76,16 @@ public class TablatureExtractionMetadataSerializationTests
                                                 EndSeconds: 24.0,
                                                 NormalizedTopY: 0.05,
                                                 NormalizedBottomY: 0.24,
-                                                AlternateOccurrences: [new TablatureTimeRange(210.0, 232.0)])
+                                                AlternateOccurrences: [new TablatureTimeRange(210.0, 232.0)],
+                                                ActiveStartSeconds: 13.0,
+                                                ActiveEndSeconds: 23.5,
+                                                NormalizedLeftX: 0.03,
+                                                NormalizedRightX: 0.97,
+                                                PlayheadKeyframes:
+                                                [
+                                                    new TablaturePlayheadKeyframe(0.0, 0.05),
+                                                    new TablaturePlayheadKeyframe(1.0, 0.95)
+                                                ])
                                         ])
                                 ])
                         }
@@ -100,6 +109,14 @@ public class TablatureExtractionMetadataSerializationTests
         Assert.Equal(12.5, line.StartSeconds);
         Assert.Equal(24.0, line.EndSeconds);
         Assert.Equal(210.0, Assert.Single(line.AlternateOccurrences!).StartSeconds);
+        Assert.Equal(13.0, line.ActiveStartSeconds);
+        Assert.Equal(23.5, line.ActiveEndSeconds);
+        Assert.Equal(0.03, line.NormalizedLeftX);
+        Assert.Equal(0.97, line.NormalizedRightX);
+        Assert.NotNull(line.PlayheadKeyframes);
+        Assert.Equal(2, line.PlayheadKeyframes!.Count);
+        Assert.Equal(0.05, line.PlayheadKeyframes[0].NormalizedX);
+        Assert.Equal(0.95, line.PlayheadKeyframes[1].NormalizedX);
     }
 
     [Fact]

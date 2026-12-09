@@ -1,3 +1,4 @@
+using Rehearse.Models;
 using Rehearse.Services.Contracts;
 using Rehearse.Services.TablatureExtraction.Models;
 
@@ -302,6 +303,7 @@ public sealed class TablatureHorizontalOverlapMerger(ILoggingService? loggingSer
         var ribbonPixels = new byte[ribbonWidth * height * 3];
         var ribbonStride = ribbonWidth * 3;
         var columnRanges = new List<(int StartX, int EndX, double StartSeconds, double EndSeconds)>(runLines.Count);
+        var ribbonPlayheadPoints = new List<(double TimeSeconds, double RibbonX)>();
 
         var writeX = 0;
         foreach (var (line, srcX0, srcX1) in slices)
@@ -311,7 +313,28 @@ public sealed class TablatureHorizontalOverlapMerger(ILoggingService? loggingSer
                 continue;
 
             CopyHorizontalSlice(line.CleanedImage, srcX0, copyWidth, ribbonPixels, ribbonStride, writeX);
-            columnRanges.Add((writeX, writeX + copyWidth, line.StartSeconds, line.EndSeconds));
+            var activeStart = line.ActiveStartSeconds > 0 ? line.ActiveStartSeconds : line.StartSeconds;
+            var activeEnd = line.ActiveEndSeconds ?? line.EndSeconds;
+            if (activeEnd < activeStart)
+                activeEnd = activeStart;
+
+            columnRanges.Add((writeX, writeX + copyWidth, activeStart, activeEnd));
+
+            if (line.PlayheadKeyframes is { Count: > 0 } keyframes && line.CleanedImage.Width > 0)
+            {
+                var lineSpan = Math.Max(0.001, activeEnd - activeStart);
+                foreach (var kf in keyframes)
+                {
+                    var srcX = kf.NormalizedX * line.CleanedImage.Width;
+                    if (srcX < srcX0 || srcX > srcX1)
+                        continue;
+
+                    var ribbonX = writeX + (srcX - srcX0);
+                    var timeSec = activeStart + kf.RelativeTime * lineSpan;
+                    ribbonPlayheadPoints.Add((timeSec, ribbonX));
+                }
+            }
+
             writeX += copyWidth;
         }
 
@@ -359,15 +382,18 @@ public sealed class TablatureHorizontalOverlapMerger(ILoggingService? loggingSer
 
             var lineImg = ExtractAndPadToWidth(ribbonImage, cursorX, sliceWidth, targetLineWidth, template.BackgroundColor);
             var (startSec, endSec) = ResolveTimeRange(columnRanges, cursorX, sliceEndX, template.StartSeconds, template.EndSeconds);
+            var sliceKeyframes = ExtractSliceKeyframes(ribbonPlayheadPoints, cursorX, sliceEndX, targetLineWidth, startSec, endSec);
 
             wrapped.Add(template with
             {
                 StartSeconds = startSec,
                 EndSeconds = endSec,
                 ActiveStartSeconds = startSec,
+                ActiveEndSeconds = endSec,
                 CleanedImage = lineImg,
                 RawImage = lineImg,
-                StaffBounds = new ImageRect(0, template.StaffBounds?.Y ?? 0, sliceWidth, template.StaffBounds?.Height ?? height)
+                StaffBounds = new ImageRect(0, template.StaffBounds?.Y ?? 0, sliceWidth, template.StaffBounds?.Height ?? height),
+                PlayheadKeyframes = sliceKeyframes
             });
 
             if (nextCursorX <= cursorX)
@@ -512,17 +538,52 @@ public sealed class TablatureHorizontalOverlapMerger(ILoggingService? loggingSer
             if (r.EndX <= sliceStartX || r.StartX >= sliceEndX)
                 continue;
 
-            if (r.StartSeconds < minStart)
-                minStart = r.StartSeconds;
+            var rangeWidth = Math.Max(1, r.EndX - r.StartX);
+            var overlapStart = Math.Max(r.StartX, sliceStartX);
+            var overlapEnd = Math.Min(r.EndX, sliceEndX);
 
-            if (r.EndSeconds > maxEnd)
-                maxEnd = r.EndSeconds;
+            var fracStart = (double)(overlapStart - r.StartX) / rangeWidth;
+            var fracEnd = (double)(overlapEnd - r.StartX) / rangeWidth;
+            var interpStart = r.StartSeconds + (r.EndSeconds - r.StartSeconds) * fracStart;
+            var interpEnd = r.StartSeconds + (r.EndSeconds - r.StartSeconds) * fracEnd;
+
+            if (interpStart < minStart)
+                minStart = interpStart;
+
+            if (interpEnd > maxEnd)
+                maxEnd = interpEnd;
         }
 
         if (minStart == double.MaxValue)
             return (fallbackStart, fallbackEnd);
 
-        return (minStart, maxEnd);
+        return (minStart, Math.Max(minStart, maxEnd));
+    }
+
+    private static IReadOnlyList<TablaturePlayheadKeyframe>? ExtractSliceKeyframes(
+        List<(double TimeSeconds, double RibbonX)> ribbonPoints,
+        int sliceStartX,
+        int sliceEndX,
+        int targetLineWidth,
+        double sliceStartSeconds,
+        double sliceEndSeconds)
+    {
+        if (ribbonPoints.Count < 2 || targetLineWidth <= 0)
+            return null;
+
+        var sliceDuration = sliceEndSeconds - sliceStartSeconds;
+        if (sliceDuration <= 0.05)
+            return null;
+
+        var matched = ribbonPoints
+            .Where(p => p.RibbonX >= sliceStartX && p.RibbonX <= sliceEndX)
+            .OrderBy(p => p.TimeSeconds)
+            .Select(p => new TablaturePlayheadKeyframe(
+                Math.Round(Math.Clamp((p.TimeSeconds - sliceStartSeconds) / sliceDuration, 0.0, 1.0), 4),
+                Math.Round(Math.Clamp((p.RibbonX - sliceStartX) / targetLineWidth, 0.0, 1.0), 4)))
+            .ToList();
+
+        return matched.Count >= 2 ? matched : null;
     }
 
     private static OverlapSignature BuildStaffMaskedSignature(CleanedTabLine line, IReadOnlyList<int> sharedStaffRows)

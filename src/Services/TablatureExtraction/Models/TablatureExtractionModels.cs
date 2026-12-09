@@ -180,7 +180,8 @@ public sealed record ExtractedLineSegment(
     double ActiveStartSeconds,
     double ActiveEndSeconds,
     IReadOnlyList<BgrImage> Frames,
-    BgrImage? MeasureHeaderSample = null);
+    BgrImage? MeasureHeaderSample = null,
+    IReadOnlyList<double>? FrameTimestampsSeconds = null);
 
 public sealed record CleanedTabLine(
     int Index,
@@ -194,7 +195,9 @@ public sealed record CleanedTabLine(
     IReadOnlyList<int> StaffRows,
     BgrImage? MeasureHeaderSample = null,
     double ActiveStartSeconds = 0,
-    ImageRect? StaffBounds = null);
+    ImageRect? StaffBounds = null,
+    double? ActiveEndSeconds = null,
+    IReadOnlyList<Rehearse.Models.TablaturePlayheadKeyframe>? PlayheadKeyframes = null);
 
 public sealed record DeduplicatedTabLine(
     CleanedTabLine Line,

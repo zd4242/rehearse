@@ -30,6 +30,8 @@ public sealed class MpvPlayer : IDisposable
     private nint _handle;
     private nint _renderContext;
     private PendingLoad? _pendingLoad;
+    private bool _isAudioOnlyBackgroundLoad;
+    private bool _isPaused = true;
     private TaskCompletionSource? _renderContextDetachedTcs;
     private Task? _releaseTask;
     private bool _isDisposed;
@@ -98,22 +100,23 @@ public sealed class MpvPlayer : IDisposable
     public void LoadFile(string filePath, TimeSpan startPosition, bool startPaused, double volume, double speed)
     {
         nint handle;
+        bool loadAudioOnly;
         lock (_stateLock)
         {
             if (_isDisposed || _handle == nint.Zero)
                 return;
 
-            // vo=libmpv rejects video initialization if loadfile runs before mpv_render_context_create.
-            if (_renderContext == nint.Zero)
-            {
-                _pendingLoad = new PendingLoad(filePath, startPosition, startPaused, volume, speed);
-                return;
-            }
-
+            // vo=libmpv rejects video initialization if loadfile runs before mpv_render_context_create,
+            // so load audio-only (vid=no) until the OpenGL surface attaches. Audio, duration, seeking,
+            // and loops work immediately in the background (e.g. from the tablature tab).
+            loadAudioOnly = _renderContext == nint.Zero;
+            _isAudioOnlyBackgroundLoad = loadAudioOnly;
+            _isPaused = startPaused;
             _pendingLoad = null;
             handle = _handle;
         }
 
+        MpvNative.mpv_set_property_string(handle, "vid", loadAudioOnly ? "no" : "auto");
         LoadFileCore(handle, filePath, startPosition, startPaused, volume, speed);
     }
 
@@ -212,6 +215,8 @@ public sealed class MpvPlayer : IDisposable
     {
         nint handleForPendingLoad = nint.Zero;
         PendingLoad? pendingLoad = null;
+        nint handleForVideoEnable = nint.Zero;
+        bool refreshPausedFrame = false;
 
         lock (_stateLock)
         {
@@ -267,6 +272,12 @@ public sealed class MpvPlayer : IDisposable
                     _pendingLoad = null;
                     handleForPendingLoad = _handle;
                 }
+                else if (_isAudioOnlyBackgroundLoad)
+                {
+                    _isAudioOnlyBackgroundLoad = false;
+                    handleForVideoEnable = _handle;
+                    refreshPausedFrame = _isPaused;
+                }
             }
             finally
             {
@@ -279,7 +290,16 @@ public sealed class MpvPlayer : IDisposable
         }
 
         if (pendingLoad is { } load && handleForPendingLoad != nint.Zero)
+        {
+            MpvNative.mpv_set_property_string(handleForPendingLoad, "vid", "auto");
             LoadFileCore(handleForPendingLoad, load.FilePath, load.StartPosition, load.StartPaused, load.Volume, load.Speed);
+        }
+        else if (handleForVideoEnable != nint.Zero)
+        {
+            MpvNative.mpv_set_property_string(handleForVideoEnable, "vid", "auto");
+            if (refreshPausedFrame)
+                MpvNative.SendCommandAsync(handleForVideoEnable, ["seek", "0", "relative+exact"]);
+        }
 
         return true;
     }
@@ -429,6 +449,7 @@ public sealed class MpvPlayer : IDisposable
                 return;
             }
 
+            _isPaused = paused;
             handle = _handle;
         }
 
@@ -526,6 +547,11 @@ public sealed class MpvPlayer : IDisposable
             case _obsPause when prop.Format == MpvFormat.Flag:
             {
                 var paused = Marshal.ReadInt32(prop.Data) != 0;
+                lock (_stateLock)
+                {
+                    _isPaused = paused;
+                }
+
                 PausedChanged?.Invoke(paused);
                 break;
             }

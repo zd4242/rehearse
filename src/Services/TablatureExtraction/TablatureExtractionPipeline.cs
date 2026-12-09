@@ -196,7 +196,9 @@ public sealed class TablatureExtractionPipeline(
 
             var omitted = group
                 .Where(l => !includedLineIndices.Contains(l.Line.Index))
-                .Select(l => new TablatureTimeRange(l.Line.StartSeconds, l.Line.EndSeconds))
+                .Select(l => new TablatureTimeRange(
+                    l.Line.ActiveStartSeconds > 0 ? l.Line.ActiveStartSeconds : l.Line.StartSeconds,
+                    l.Line.ActiveEndSeconds ?? l.Line.EndSeconds))
                 .ToList();
 
             if (omitted.Count > 0)

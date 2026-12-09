@@ -150,6 +150,7 @@ public sealed class StaticSwappingLineExtractor(
         public double? LastMotionSeconds { get; set; }
         public FrameSignature ReferenceSignature { get; }
         public List<BgrImage> Frames { get; } = [];
+        public List<double> FrameTimestamps { get; } = [];
         public BgrImage? PreviousFrame { get; set; }
         public int TotalObservedFrames { get; set; }
 
@@ -159,6 +160,7 @@ public sealed class StaticSwappingLineExtractor(
             EndSeconds = timestamp;
             ReferenceSignature = signature;
             Frames.Add(firstFrame);
+            FrameTimestamps.Add(timestamp);
             PreviousFrame = firstFrame;
             TotalObservedFrames = 1;
         }
@@ -179,13 +181,17 @@ public sealed class StaticSwappingLineExtractor(
             if (Frames.Count < maxFrames)
             {
                 Frames.Add(frame);
+                FrameTimestamps.Add(timestamp);
             }
             else
             {
                 // Keep evenly distributed coverage across the segment's lifetime without exceeding RAM bounds.
                 var replaceIndex = (TotalObservedFrames - 1) % maxFrames;
                 if (replaceIndex > 0)
+                {
                     Frames[replaceIndex] = frame;
+                    FrameTimestamps[replaceIndex] = timestamp;
+                }
             }
         }
 
@@ -197,7 +203,8 @@ public sealed class StaticSwappingLineExtractor(
                 EndSeconds: EndSeconds,
                 ActiveStartSeconds: FirstMotionSeconds ?? StartSeconds,
                 ActiveEndSeconds: LastMotionSeconds ?? EndSeconds,
-                Frames: Frames);
+                Frames: Frames,
+                FrameTimestampsSeconds: FrameTimestamps);
         }
 
         private static bool HasPlayheadMotion(BgrImage prev, BgrImage curr)

@@ -148,15 +148,24 @@ public class TablatureMediaState
 {
     public Guid? SelectedImageId { get; set; }
     public double? Zoom { get; set; }
+    public bool? FollowVideo { get; set; }
+    public bool? ShowLineHighlight { get; set; }
+    public bool? ShowPlayhead { get; set; }
 
     [JsonIgnore]
     public bool IsEmpty =>
         SelectedImageId == null
-        && Zoom == null;
+        && Zoom == null
+        && FollowVideo == null
+        && ShowLineHighlight == null
+        && ShowPlayhead == null;
 
     public TablatureMediaState Clone() => new()
     {
         SelectedImageId = SelectedImageId,
-        Zoom = Zoom
+        Zoom = Zoom,
+        FollowVideo = FollowVideo,
+        ShowLineHighlight = ShowLineHighlight,
+        ShowPlayhead = ShowPlayhead
     };
 }

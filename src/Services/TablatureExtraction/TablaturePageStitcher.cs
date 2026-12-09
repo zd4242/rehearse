@@ -148,12 +148,47 @@ public sealed class TablaturePageStitcher
                 alternates = foundAlternates;
             }
 
+            var leftPx = opts.PagePaddingPx;
+            var rightPx = opts.PagePaddingPx + targetLineWidth;
+            if (line.StaffBounds is { Width: > 0 } sb && img.Width > 0)
+            {
+                var scaleX = (double)targetLineWidth / img.Width;
+                leftPx = opts.PagePaddingPx + (int)Math.Round(sb.X * scaleX);
+                rightPx = opts.PagePaddingPx + (int)Math.Round(sb.Right * scaleX);
+            }
+
+            var normLeftX = Math.Round(Math.Clamp((double)leftPx / pageWidth, 0.0, 1.0), 4);
+            var normRightX = Math.Round(Math.Clamp((double)rightPx / pageWidth, normLeftX + 0.01, 1.0), 4);
+
+            List<TablaturePlayheadKeyframe>? pageKeyframes = null;
+            if (line.PlayheadKeyframes is { Count: >= 2 } kfs)
+            {
+                // Remap keyframes from full CleanedImage X to the active content span [normLeftX..normRightX] if narrower.
+                if (line.StaffBounds is { Width: > 0 } sbKf && img.Width > 0 && sbKf.Width < img.Width)
+                {
+                    pageKeyframes = kfs
+                        .Select(k => new TablaturePlayheadKeyframe(
+                            k.RelativeTime,
+                            Math.Round(Math.Clamp((k.NormalizedX * img.Width - sbKf.X) / sbKf.Width, 0.0, 1.0), 4)))
+                        .ToList();
+                }
+                else
+                {
+                    pageKeyframes = [.. kfs];
+                }
+            }
+
             syncInfos.Add(new TablatureLineSyncInfo(
                 StartSeconds: line.StartSeconds,
                 EndSeconds: line.EndSeconds,
                 NormalizedTopY: Math.Round((double)currentY / pageHeight, 4),
                 NormalizedBottomY: Math.Round((double)(currentY + scaledHeight) / pageHeight, 4),
-                AlternateOccurrences: alternates));
+                AlternateOccurrences: alternates,
+                ActiveStartSeconds: line.ActiveStartSeconds > 0 ? Math.Round(line.ActiveStartSeconds, 3) : null,
+                ActiveEndSeconds: line.ActiveEndSeconds is { } ae ? Math.Round(ae, 3) : null,
+                NormalizedLeftX: normLeftX,
+                NormalizedRightX: normRightX,
+                PlayheadKeyframes: pageKeyframes));
 
             currentY += scaledHeight + opts.LineSpacingPx;
         }
