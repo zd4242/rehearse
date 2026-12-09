@@ -417,8 +417,16 @@
                                                                   IsVisible="{Binding IsDocked}"
                                                                   Command="{Binding $parent[UserControl].((songDetail:SongDetailViewModel)DataContext).CloseSplitCommand}"/>
                                                         <MenuItem Header="Download Video"
-                                                                  IsVisible="{Binding IsYouTube}"
+                                                                  IsVisible="{Binding CanDownloadYouTube}"
                                                                   Command="{Binding DownloadCommand}"/>
+                                                        <MenuItem Header="{Binding SwitchVideoSourceLabel}"
+                                                                  IsVisible="{Binding CanSwitchVideoSource}"
+                                                                  Command="{Binding $parent[UserControl].((songDetail:SongDetailViewModel)DataContext).ToggleVideoSourceCommand}"
+                                                                  CommandParameter="{Binding}"/>
+                                                        <MenuItem Header="Open on YouTube"
+                                                                  IsVisible="{Binding HasYouTubeUrl}"
+                                                                  Command="{Binding $parent[UserControl].((songDetail:SongDetailViewModel)DataContext).OpenYouTubeUrlCommand}"
+                                                                  CommandParameter="{Binding}"/>
                                                         <MenuItem Header="Extract Tablature..."
                                                                   IsVisible="{Binding IsVideo}"
                                                                   Command="{Binding $parent[UserControl].((songDetail:SongDetailViewModel)DataContext).ExtractTablatureFromTabCommand}"
@@ -532,7 +540,9 @@
                                     <Separator.IsVisible>
                                         <MultiBinding Converter="{x:Static BoolConverters.Or}">
                                             <Binding Path="HasDockableTabs"/>
-                                            <Binding Path="IsSelectedTabYouTube"/>
+                                            <Binding Path="CanDownloadSelectedYouTube"/>
+                                            <Binding Path="CanSwitchSelectedVideoSource"/>
+                                            <Binding Path="SelectedTabHasYouTubeUrl"/>
                                             <Binding Path="IsSelectedTabVideo"/>
                                         </MultiBinding>
                                     </Separator.IsVisible>
@@ -560,10 +570,26 @@
                                 </MenuItem>
 
                                 <MenuItem Header="Download Video"
-                                          IsVisible="{Binding IsSelectedTabYouTube}"
+                                          IsVisible="{Binding CanDownloadSelectedYouTube}"
                                           Command="{Binding DownloadSelectedYouTubeCommand}">
                                     <MenuItem.Icon>
                                         <PathIcon Data="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+
+                                <MenuItem Header="{Binding SelectedSwitchVideoSourceLabel}"
+                                          IsVisible="{Binding CanSwitchSelectedVideoSource}"
+                                          Command="{Binding ToggleSelectedVideoSourceCommand}">
+                                    <MenuItem.Icon>
+                                        <PathIcon Data="M21,9L17,5V8H10V10H17V13M7,11L3,15L7,19V16H14V14H7V11Z"/>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+
+                                <MenuItem Header="Open on YouTube"
+                                          IsVisible="{Binding SelectedTabHasYouTubeUrl}"
+                                          Command="{Binding OpenSelectedYouTubeUrlCommand}">
+                                    <MenuItem.Icon>
+                                        <PathIcon Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z"/>
                                     </MenuItem.Icon>
                                 </MenuItem>
 

@@ -20,7 +20,7 @@ using WebViewControl;
 
 namespace Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 
-public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouTubeVideoMedia>
+public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<VideoMediaBase>
 {
     private readonly ILoggingService _loggingService;
     private readonly IVideoStoryboardService _storyboardService;
@@ -82,8 +82,8 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
         SaveUrlCommand = ReactiveCommand.CreateFromTask(SaveUrlAsync);
 
-        var canRequestDownload = this.WhenAnyValue(x => x.VideoUrl)
-                                     .Select(url => !string.IsNullOrWhiteSpace(GetYoutubeVideoId(url)));
+        var canRequestDownload = this.WhenAnyValue(x => x.Media, x => x.VideoUrl,
+                (media, url) => media is YouTubeVideoMedia && !string.IsNullOrWhiteSpace(GetYoutubeVideoId(url)));
 
         RequestDownloadCommand = ReactiveCommand.Create(() =>
         {
@@ -160,12 +160,17 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
             .Subscribe(tuple => InitializePlayerInstance(tuple.Item1!, tuple.Item2!))
             .DisposeWith(Disposables);
 
-        // Bind to VideoMedia's video URL
+        // Bind to VideoMedia's video URL (supports both YouTubeVideoMedia and LocalVideoMedia in YT mode)
         this.WhenAnyValue(x => x.Media)
-              .Select(tab => tab == null ? Observable.Return<string?>(null) : tab.WhenAnyValue(t => t.YouTubeUrl))
-              .Switch()
-              .BindTo(this, vm => vm.VideoUrl)
-              .DisposeWith(Disposables);
+            .Select(media => media switch
+            {
+                YouTubeVideoMedia yt => yt.WhenAnyValue(t => t.YouTubeUrl),
+                LocalVideoMedia local => local.WhenAnyValue(t => t.SourceYouTubeUrl),
+                _ => Observable.Return<string?>(null)
+            })
+            .Switch()
+            .BindTo(this, vm => vm.VideoUrl)
+            .DisposeWith(Disposables);
 
         // When VideoUrl changes, parse it and update state
         this.WhenAnyValue(x => x.VideoUrl)
@@ -447,11 +452,17 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<YouT
 
     private async Task SaveUrlAsync()
     {
-        if (Media != null && !string.IsNullOrWhiteSpace(InputUrl))
-        {
-            Media.YouTubeUrl = InputUrl;
-            await SaveSongAsync();
-        }
+        if (Media == null || string.IsNullOrWhiteSpace(InputUrl))
+            return;
+
+        if (Media is YouTubeVideoMedia ytMedia)
+            ytMedia.YouTubeUrl = InputUrl;
+        else if (Media is LocalVideoMedia localMedia)
+            localMedia.SourceYouTubeUrl = InputUrl;
+        else
+            return;
+
+        await SaveSongAsync();
     }
 
     private async Task LoadStoryboardAsync(string videoId, TimeSpan duration)

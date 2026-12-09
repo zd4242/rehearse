@@ -23,6 +23,7 @@ using Rehearse.Features.SongDetail.Tabs.TablatureDisplay;
 using Rehearse.Features.SongDetail.Tabs.YouTubeVideoPlayer;
 using Rehearse.Models;
 using Rehearse.Models.Media;
+using Rehearse.Platform;
 using Rehearse.Services.Contracts;
 
 namespace Rehearse.Features.SongDetail;
@@ -79,7 +80,10 @@ public class SongDetailViewModel : ViewModelBase
     [ObservableAsProperty] public bool IsTransportBarCollapsedHandleVisible { get; }
     [ObservableAsProperty] public bool IsActiveVideoPlaying { get; }
     [ObservableAsProperty] public bool IsTransportBarPlayingIndicatorVisible { get; }
-    [ObservableAsProperty] public bool IsSelectedTabYouTube { get; }
+    [ObservableAsProperty] public bool CanDownloadSelectedYouTube { get; }
+    [ObservableAsProperty] public bool CanSwitchSelectedVideoSource { get; }
+    [ObservableAsProperty] public string SelectedSwitchVideoSourceLabel { get; } = string.Empty;
+    [ObservableAsProperty] public bool SelectedTabHasYouTubeUrl { get; }
     [ObservableAsProperty] public bool IsSelectedTabVideo { get; }
 
     // Tablature tab shown in the split pane beside the selected tab.
@@ -100,6 +104,10 @@ public class SongDetailViewModel : ViewModelBase
     public ICommand ToggleSplitCommand { get; }
     public ICommand EditSongCommand { get; }
     public ICommand DownloadSelectedYouTubeCommand { get; }
+    public ICommand ToggleVideoSourceCommand { get; }
+    public ICommand ToggleSelectedVideoSourceCommand { get; }
+    public ICommand OpenYouTubeUrlCommand { get; }
+    public ICommand OpenSelectedYouTubeUrlCommand { get; }
     public ICommand ExtractTablatureFromTabCommand { get; }
     public ICommand ExtractTablatureFromSelectedVideoCommand { get; }
 
@@ -244,8 +252,10 @@ public class SongDetailViewModel : ViewModelBase
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.ActiveVideoTab)
-            .Select(tab => tab?.MediaControls != null
-                ? tab.MediaControls.WhenAnyValue(m => m.IsPlaying)
+            .Select(tab => tab != null
+                ? tab.WhenAnyValue(t => t.MediaControls)
+                    .Select(mc => mc != null ? mc.WhenAnyValue(m => m.IsPlaying) : Observable.Return(false))
+                    .Switch()
                 : Observable.Return(false))
             .Switch()
             .ToPropertyEx(this, x => x.IsActiveVideoPlaying)
@@ -264,12 +274,32 @@ public class SongDetailViewModel : ViewModelBase
         }, canToggleTransportBar);
 
         this.WhenAnyValue(x => x.SelectedTab)
-            .Select(tab => tab?.IsYouTube == true)
-            .ToPropertyEx(this, x => x.IsSelectedTabYouTube)
+            .Select(tab => tab != null ? tab.WhenAnyValue(t => t.CanDownloadYouTube) : Observable.Return(false))
+            .Switch()
+            .ToPropertyEx(this, x => x.CanDownloadSelectedYouTube)
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.SelectedTab)
-            .Select(tab => tab?.IsVideo == true)
+            .Select(tab => tab != null ? tab.WhenAnyValue(t => t.CanSwitchVideoSource) : Observable.Return(false))
+            .Switch()
+            .ToPropertyEx(this, x => x.CanSwitchSelectedVideoSource)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.SelectedTab)
+            .Select(tab => tab != null ? tab.WhenAnyValue(t => t.SwitchVideoSourceLabel) : Observable.Return(string.Empty))
+            .Switch()
+            .ToPropertyEx(this, x => x.SelectedSwitchVideoSourceLabel)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.SelectedTab)
+            .Select(tab => tab != null ? tab.WhenAnyValue(t => t.HasYouTubeUrl) : Observable.Return(false))
+            .Switch()
+            .ToPropertyEx(this, x => x.SelectedTabHasYouTubeUrl)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.SelectedTab)
+            .Select(tab => tab != null ? tab.WhenAnyValue(t => t.IsVideo) : Observable.Return(false))
+            .Switch()
             .ToPropertyEx(this, x => x.IsSelectedTabVideo)
             .DisposeWith(Disposables);
 
@@ -277,6 +307,22 @@ public class SongDetailViewModel : ViewModelBase
         {
             if (SelectedTab?.DownloadCommand is { } command && command.CanExecute(null))
                 command.Execute(null);
+        });
+
+        ToggleVideoSourceCommand = ReactiveCommand.CreateFromTask<SongTabViewModel>(ToggleVideoSourceAsync);
+
+        ToggleSelectedVideoSourceCommand = ReactiveCommand.CreateFromTask(async () =>
+        {
+            if (SelectedTab != null)
+                await ToggleVideoSourceAsync(SelectedTab);
+        });
+
+        OpenYouTubeUrlCommand = ReactiveCommand.Create<SongTabViewModel>(OpenYouTubeUrl);
+
+        OpenSelectedYouTubeUrlCommand = ReactiveCommand.Create(() =>
+        {
+            if (SelectedTab != null)
+                OpenYouTubeUrl(SelectedTab);
         });
 
         ExtractTablatureFromTabCommand = ReactiveCommand.Create<SongTabViewModel>(ShowTablatureExtractionModalForTab);
@@ -442,7 +488,9 @@ public class SongDetailViewModel : ViewModelBase
             // Publishing the pane the user last interacted with lets the service pick the
             // registration they expect (e.g. arrows turn tablature pages vs. seek the video).
             this.WhenAnyValue(x => x.SelectedTab, x => x.SecondaryTab, x => x.IsSecondaryPaneActive,
-                    (selected, secondary, secondaryActive) => secondaryActive ? secondary?.ViewModel : selected?.ViewModel)
+                    (selected, secondary, secondaryActive) => secondaryActive ? secondary : selected)
+                .Select(tab => tab != null ? tab.WhenAnyValue(t => t.ViewModel) : Observable.Return<ViewModelBase?>(null))
+                .Switch()
                 .Subscribe(scope => hotkeyService.ActiveScope = scope)
                 .DisposeWith(d);
 
@@ -968,17 +1016,20 @@ public class SongDetailViewModel : ViewModelBase
         var tabVm = new SongTabViewModel
         {
             Media = songMedia,
-            Title = songMedia.Title,
-            CloseCommand = ReactiveCommand.Create(() => ConfirmAndCloseTab(songMedia))
+            Title = songMedia.Title
         };
+        tabVm.CloseCommand = ReactiveCommand.Create(() =>
+        {
+            if (tabVm.Media != null)
+                ConfirmAndCloseTab(tabVm.Media);
+        });
         tabVm.CommitRenameCommand = ReactiveCommand.CreateFromTask<SongTabViewModel>(CommitTabRenameAsync);
         tabVm.CancelRenameCommand = ReactiveCommand.Create<SongTabViewModel>(CancelTabRename);
 
         tabVm.ViewModel = songMedia switch
         {
-            YouTubeVideoMedia videoMedia => CreateYouTubeVideoPlayerViewModel(videoMedia, tabVm),
+            VideoMediaBase videoMedia => CreateAndWireVideoPlayer(videoMedia, tabVm),
             TablatureMedia tablatureMedia => CreateTablatureDisplayViewModel(tablatureMedia, savedTablatureState, tabVm),
-            LocalVideoMedia localVideoMedia => CreateLocalVideoPlayerViewModel(localVideoMedia),
             _ => null
         };
 
@@ -988,29 +1039,63 @@ public class SongDetailViewModel : ViewModelBase
             return null;
         }
 
-        if (tabVm.MediaControls is { } mediaControls)
-        {
-            mediaControls.ToggleLoopSectionsPanelCommand
-                .Select(_ => SidebarPanel.Loops)
-                .InvokeCommand(SelectSidebarPanelCommand)
-                .DisposeWith(tabVm.Disposables);
-        }
-
         return tabVm;
     }
 
-    private YouTubeVideoPlayerViewModel CreateYouTubeVideoPlayerViewModel(YouTubeVideoMedia videoMedia, SongTabViewModel tab)
+    private ViewModelBase CreateAndWireVideoPlayer(VideoMediaBase videoMedia, SongTabViewModel tab)
     {
-        var ytVideoVm = _youTubeVideoPlayerVmFactory();
-        ytVideoVm.Song = _currentSong;
-        ytVideoVm.Media = videoMedia;
+        var playerDisposables = new CompositeDisposable();
+        tab.PlayerDisposables.Disposable = playerDisposables;
 
-        ytVideoVm.DownloadRequested
-            .Where(_ => videoMedia.YouTubeUrl != null)
-            .Subscribe(_ => ShowVideoDownloadModal(videoMedia.YouTubeUrl!))
-            .DisposeWith(tab.Disposables);
+        ViewModelBase playerVm;
+        if (videoMedia is YouTubeVideoMedia ytMedia)
+        {
+            var ytVideoVm = _youTubeVideoPlayerVmFactory();
+            ytVideoVm.Song = _currentSong;
+            ytVideoVm.Media = ytMedia;
 
-        return ytVideoVm;
+            ytVideoVm.DownloadRequested
+                .Where(_ => !string.IsNullOrWhiteSpace(ytMedia.YouTubeUrl))
+                .Subscribe(_ => ShowVideoDownloadModal(ytMedia, tab, ytMedia.YouTubeUrl!))
+                .DisposeWith(playerDisposables);
+
+            playerVm = ytVideoVm;
+        }
+        else if (videoMedia is LocalVideoMedia localMedia && localMedia.UseYouTubePlayer && localMedia.HasYouTubeSource)
+        {
+            var ytVideoVm = _youTubeVideoPlayerVmFactory();
+            ytVideoVm.Song = _currentSong;
+            ytVideoVm.Media = localMedia;
+            playerVm = ytVideoVm;
+        }
+        else if (videoMedia is LocalVideoMedia localVideoMedia)
+        {
+            var localVm = _localVideoPlayerVmFactory();
+            localVm.Song = _currentSong;
+            localVm.Media = localVideoMedia;
+
+            localVm.SwitchToYouTubeRequested
+                .Select(_ => Observable.FromAsync(() => ToggleVideoSourceAsync(tab)))
+                .Concat()
+                .Subscribe()
+                .DisposeWith(playerDisposables);
+
+            playerVm = localVm;
+        }
+        else
+        {
+            throw new NotSupportedException($"Unsupported video media type: {videoMedia.GetType().Name}");
+        }
+
+        if (playerVm is IVideoPlayerViewModel videoPlayerVm)
+        {
+            videoPlayerVm.MediaControlsViewModel.ToggleLoopSectionsPanelCommand
+                .Select(_ => SidebarPanel.Loops)
+                .InvokeCommand(SelectSidebarPanelCommand)
+                .DisposeWith(playerDisposables);
+        }
+
+        return playerVm;
     }
 
     private TablatureDisplayViewModel CreateTablatureDisplayViewModel(
@@ -1128,12 +1213,54 @@ public class SongDetailViewModel : ViewModelBase
             await tablatureVm.AppendPagesAsync(savedIds);
     }
 
-    private LocalVideoPlayerViewModel CreateLocalVideoPlayerViewModel(LocalVideoMedia localVideoMedia)
+    private static VideoMediaState? CaptureAndPauseVideoPlayer(SongTabViewModel tab)
     {
-        var localVm = _localVideoPlayerVmFactory();
-        localVm.Song = _currentSong;
-        localVm.Media = localVideoMedia;
-        return localVm;
+        if (tab.ViewModel is not IVideoPlayerViewModel videoVm)
+            return null;
+
+        if (videoVm is IMediaPlayerAdapter adapter)
+            adapter.Pause();
+
+        var state = new VideoMediaState();
+        videoVm.CaptureState(state);
+        return state.IsEmpty ? null : state;
+    }
+
+    private async Task ToggleVideoSourceAsync(SongTabViewModel tab)
+    {
+        if (_currentSong == null || tab.Media is not LocalVideoMedia { HasYouTubeSource: true } localMedia)
+            return;
+
+        var capturedState = CaptureAndPauseVideoPlayer(tab);
+        localMedia.UseYouTubePlayer = !localMedia.UseYouTubePlayer;
+
+        var oldVm = tab.ViewModel;
+        tab.PlayerDisposables.Disposable = null;
+        oldVm?.Dispose();
+
+        var newVm = CreateAndWireVideoPlayer(localMedia, tab);
+        if (newVm is IVideoPlayerViewModel newVideoVm)
+            newVideoVm.ConfigureInitialState(capturedState, isInitiallySelectedTab: false);
+
+        tab.ViewModel = newVm;
+        await SaveCurrentSongAsync();
+    }
+
+    private void OpenYouTubeUrl(SongTabViewModel tab)
+    {
+        var url = tab.YouTubeUrl;
+        if (string.IsNullOrWhiteSpace(url))
+            return;
+
+        try
+        {
+            if (!ShellIntegration.OpenUrl(url))
+                _notificationService.ShowWarning("This tab does not have a valid YouTube URL.");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError("Failed to open YouTube URL in your browser.", ex);
+        }
     }
 
     private EditSongModalViewModel CreateEditSongViewModel(Song song)
@@ -1321,7 +1448,7 @@ public class SongDetailViewModel : ViewModelBase
         return Task.WhenAll(releaseTasks.Select(p => p.PlayerReleased));
     }
 
-    private void ShowVideoDownloadModal(string videoUrl)
+    private void ShowVideoDownloadModal(YouTubeVideoMedia sourceMedia, SongTabViewModel sourceTab, string videoUrl)
     {
         // Cancelling abandons an in-flight download too, which also stops it from later closing
         // whatever modal happens to be open by then.
@@ -1347,13 +1474,18 @@ public class SongDetailViewModel : ViewModelBase
             (video, audio, isDownloading, isLoading) => video != null && audio != null && !isDownloading && !isLoading);
 
         downloadModalVm.ConfirmCommand = ReactiveCommand.CreateFromTask(
-            () => DownloadVideoAsync(videoUrl, downloadModalVm, cancellation.Token),
+            () => DownloadVideoAsync(sourceMedia, sourceTab, videoUrl, downloadModalVm, cancellation.Token),
             canConfirm);
 
         _modalService.ShowModal(downloadModalVm);
     }
 
-    private async Task DownloadVideoAsync(string videoUrl, YouTubeDownloadModalViewModel downloadModalVm, CancellationToken cancellationToken)
+    private async Task DownloadVideoAsync(
+        YouTubeVideoMedia sourceMedia,
+        SongTabViewModel sourceTab,
+        string videoUrl,
+        YouTubeDownloadModalViewModel downloadModalVm,
+        CancellationToken cancellationToken)
     {
         if (downloadModalVm.SelectedVideoStream?.Stream is not { } videoStream
             || downloadModalVm.SelectedAudioStream?.Stream is not { } audioStream)
@@ -1383,20 +1515,49 @@ public class SongDetailViewModel : ViewModelBase
         _modalService.CloseModal();
         _notificationService.ShowSuccess("Video successfully downloaded!");
 
-        await AddMediaTabAsync(new LocalVideoMedia
+        var localMedia = VideoMediaConverter.ConvertYouTubeToLocal(
+            sourceMedia,
+            newVideoId,
+            videoUrl,
+            videoTitle: downloadModalVm.VideoTitle,
+            videoQualityLabel: videoStream.VideoQuality.Label,
+            videoWidth: videoStream.VideoResolution.Width,
+            videoHeight: videoStream.VideoResolution.Height,
+            frameRate: videoStream.VideoQuality.Framerate,
+            videoCodec: videoStream.VideoCodec,
+            audioCodec: audioStream.AudioCodec,
+            audioBitrateKbps: (int)Math.Round(audioStream.Bitrate.KiloBitsPerSecond));
+
+        if (_currentSong == null || !SongTabViewModels.Contains(sourceTab))
         {
-            Title = "Video (Local)",
-            VideoTitle = downloadModalVm.VideoTitle,
-            VideoId = newVideoId,
-            SourceYouTubeUrl = videoUrl,
-            VideoQualityLabel = videoStream.VideoQuality.Label,
-            VideoWidth = videoStream.VideoResolution.Width,
-            VideoHeight = videoStream.VideoResolution.Height,
-            FrameRate = videoStream.VideoQuality.Framerate,
-            VideoCodec = videoStream.VideoCodec,
-            AudioCodec = audioStream.AudioCodec,
-            AudioBitrateKbps = (int)Math.Round(audioStream.Bitrate.KiloBitsPerSecond)
-        });
+            await AddMediaTabAsync(localMedia);
+            return;
+        }
+
+        var capturedState = CaptureAndPauseVideoPlayer(sourceTab);
+
+        var mediaIndex = _currentSong.Media.IndexOf(sourceMedia);
+        if (mediaIndex >= 0)
+            _currentSong.Media[mediaIndex] = localMedia;
+        else
+            _currentSong.Media.Add(localMedia);
+
+        var oldVm = sourceTab.ViewModel;
+        sourceTab.PlayerDisposables.Disposable = null;
+        oldVm?.Dispose();
+
+        sourceTab.Media = localMedia;
+        sourceTab.Title = localMedia.Title;
+
+        var newVm = CreateAndWireVideoPlayer(localMedia, sourceTab);
+        if (newVm is IVideoPlayerViewModel newVideoVm)
+            newVideoVm.ConfigureInitialState(capturedState, isInitiallySelectedTab: false);
+
+        sourceTab.ViewModel = newVm;
+        SelectedTab = sourceTab;
+        ActiveVideoTab = sourceTab;
+
+        await SaveCurrentSongAsync();
     }
 
     private void DisposeSongTabViewModels()

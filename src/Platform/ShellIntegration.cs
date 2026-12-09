@@ -102,4 +102,26 @@ internal static class ShellIntegration
             UseShellExecute = true
         });
     }
+
+    /// <summary>
+    /// Opens an http or https URL in the system's default web browser.
+    /// </summary>
+    public static bool OpenUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return false;
+
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            return false;
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = uri.AbsoluteUri,
+            UseShellExecute = true
+        });
+        return true;
+    }
 }

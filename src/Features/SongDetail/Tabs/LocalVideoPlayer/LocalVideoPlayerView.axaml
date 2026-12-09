@@ -124,5 +124,35 @@
                 </Button>
             </Panel>
         </Border>
+
+        <!-- Local file missing / player error fallback -->
+        <Border IsVisible="{Binding HasLoadError}"
+                Background="{DynamicResource ErrorBackground}"
+                CornerRadius="8"
+                VerticalAlignment="Stretch"
+                HorizontalAlignment="Stretch">
+            <StackPanel VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Spacing="10"
+                        MaxWidth="460"
+                        Margin="24">
+                <TextBlock Text="Unable to load local video"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource ErrorBrush}"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding LoadErrorMessage}"
+                           Classes="modalSubtitle"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"/>
+                <Button Content="Switch to YouTube Player"
+                        Classes="accent"
+                        IsVisible="{Binding CanFallbackToYouTube}"
+                        Command="{Binding RequestSwitchToYouTubeCommand}"
+                        HorizontalAlignment="Center"
+                        Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
     </Panel>
 </UserControl>

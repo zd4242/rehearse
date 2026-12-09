@@ -2,6 +2,7 @@ using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using System.Threading;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -33,15 +34,22 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     private bool _isAtEof;
     private bool _isDisposed;
 
+    private readonly Subject<Unit> _switchToYouTubeRequestedSubject = new();
+    public IObservable<Unit> SwitchToYouTubeRequested => _switchToYouTubeRequestedSubject.AsObservable();
+
     [Reactive] public MpvPlayer? Player { get; private set; }
     [Reactive] public Bitmap? Thumbnail { get; private set; }
     [Reactive] public bool HasStartedPlayback { get; private set; }
+    [Reactive] public string? LoadErrorMessage { get; private set; }
 
     [ObservableAsProperty] public bool CanShowPlayer { get; }
     [ObservableAsProperty] public bool ShowVideoView { get; }
     [ObservableAsProperty] public bool ShowPausedOverlay { get; }
+    [ObservableAsProperty] public bool HasLoadError { get; }
+    [ObservableAsProperty] public bool CanFallbackToYouTube { get; }
 
     public ReactiveCommand<Unit, Unit> PlayFromOverlayCommand { get; }
+    public ReactiveCommand<Unit, Unit> RequestSwitchToYouTubeCommand { get; }
 
     /// <summary>
     /// Completes once libmpv has stopped and released the video file. Disposal hands the player off
@@ -72,6 +80,26 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         PlayFromOverlayCommand = ReactiveCommand.Create(
                 TogglePlayPause,
                 this.WhenAnyValue(x => x.InternalIsReady))
+            .DisposeWith(Disposables);
+
+        var hasYouTubeSource = this.WhenAnyValue(x => x.Media)
+            .Select(m => m != null
+                ? m.WhenAnyValue(x => x.SourceYouTubeUrl).Select(url => !string.IsNullOrWhiteSpace(url))
+                : Observable.Return(false))
+            .Switch();
+
+        hasYouTubeSource
+            .ToPropertyEx(this, x => x.CanFallbackToYouTube)
+            .DisposeWith(Disposables);
+
+        RequestSwitchToYouTubeCommand = ReactiveCommand.Create(
+                () => _switchToYouTubeRequestedSubject.OnNext(Unit.Default),
+                hasYouTubeSource)
+            .DisposeWith(Disposables);
+
+        this.WhenAnyValue(x => x.LoadErrorMessage)
+            .Select(msg => !string.IsNullOrWhiteSpace(msg))
+            .ToPropertyEx(this, x => x.HasLoadError)
             .DisposeWith(Disposables);
 
         this.WhenAnyValue(x => x.Media, x => x.HasConfiguredState)
@@ -105,8 +133,12 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
         if (!File.Exists(videoPath))
         {
             InternalStatusText = "File not found";
+            LoadErrorMessage = "The local video file could not be found on disk.";
+            InternalIsReady = false;
             return;
         }
+
+        LoadErrorMessage = null;
 
         try
         {
@@ -173,6 +205,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
             if (!_isDisposed)
             {
                 InternalStatusText = $"Player Error: {ex.Message}";
+                LoadErrorMessage = $"Failed to load the local video player: {ex.Message}";
                 InternalIsReady = false;
             }
         }
@@ -492,6 +525,8 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
 
             if (playerToDispose != null)
                 PlayerReleased = playerToDispose.ReleaseAsync();
+
+            _switchToYouTubeRequestedSubject.Dispose();
         }
 
         _isDisposed = true;

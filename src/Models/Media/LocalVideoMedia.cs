@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ReactiveUI.Fody.Helpers;
 
 namespace Rehearse.Models.Media;
@@ -8,7 +9,15 @@ public class LocalVideoMedia : VideoMediaBase
 
     [Reactive] public string? VideoTitle { get; set; }
 
-    public string? SourceYouTubeUrl { get; set; }
+    [Reactive] public string? SourceYouTubeUrl { get; set; }
+
+    [Reactive]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseYouTubePlayer { get; set; }
+
+    [JsonIgnore]
+    public bool HasYouTubeSource => !string.IsNullOrWhiteSpace(SourceYouTubeUrl);
+
     public string? VideoQualityLabel { get; set; }
     public int? VideoWidth { get; set; }
     public int? VideoHeight { get; set; }
