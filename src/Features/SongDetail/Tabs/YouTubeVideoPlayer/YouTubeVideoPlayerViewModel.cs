@@ -116,7 +116,7 @@ public partial class YouTubeVideoPlayerViewModel : VideoPlayerViewModelBase<Vide
     public override void SetPlaybackRate(double rate)
     {
         _lastPlaybackRateSetMs = Environment.TickCount64;
-        var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.NominalMaxPlaybackRate);
         InternalPlaybackRate = clamped;
         YoutubePlayerController?.SetPlaybackRate(clamped);
     }

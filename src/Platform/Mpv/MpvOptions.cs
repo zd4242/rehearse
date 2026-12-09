@@ -43,7 +43,7 @@ public static class MpvOptions
         ["loadfile", filePath, "replace"];
 
     public static double ClampPlaybackRate(double rate) =>
-        Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.BoostedMaxPlaybackRate);
 
     public static double ClampVolume(double volume) =>
         Math.Clamp(volume, 0, PlaybackDefaults.BoostedMaxVolume);

@@ -437,6 +437,7 @@ public class LocalVideoPlayerViewModel : VideoPlayerViewModelBase<LocalVideoMedi
     public override bool SupportsLiveScrubSeek => true;
     public override bool UsesLinearVolumeSlider => true;
     public override double MaxVolume => PlaybackDefaults.BoostedMaxVolume;
+    public override double MaxPlaybackRate => PlaybackDefaults.BoostedMaxPlaybackRate;
 
     public override void Play()
     {

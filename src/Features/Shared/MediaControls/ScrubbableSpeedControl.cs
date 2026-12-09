@@ -17,6 +17,11 @@ public sealed class ScrubbableSpeedControl : Control
     public static readonly StyledProperty<bool> SupportsFineAdjustmentProperty =
         AvaloniaProperty.Register<ScrubbableSpeedControl, bool>(nameof(SupportsFineAdjustment));
 
+    public static readonly StyledProperty<double> MaxPlaybackRateProperty =
+        AvaloniaProperty.Register<ScrubbableSpeedControl, double>(
+            nameof(MaxPlaybackRate),
+            defaultValue: PlaybackDefaults.NominalMaxPlaybackRate);
+
     public double PlaybackRate
     {
         get => GetValue(PlaybackRateProperty);
@@ -27,6 +32,12 @@ public sealed class ScrubbableSpeedControl : Control
     {
         get => GetValue(SupportsFineAdjustmentProperty);
         set => SetValue(SupportsFineAdjustmentProperty, value);
+    }
+
+    public double MaxPlaybackRate
+    {
+        get => GetValue(MaxPlaybackRateProperty);
+        set => SetValue(MaxPlaybackRateProperty, value);
     }
 
     public event EventHandler<double>? RateChanged;
@@ -45,7 +56,7 @@ public sealed class ScrubbableSpeedControl : Control
 
     static ScrubbableSpeedControl()
     {
-        AffectsRender<ScrubbableSpeedControl>(PlaybackRateProperty);
+        AffectsRender<ScrubbableSpeedControl>(PlaybackRateProperty, MaxPlaybackRateProperty);
     }
 
     public ScrubbableSpeedControl()
@@ -74,6 +85,8 @@ public sealed class ScrubbableSpeedControl : Control
         if (bounds.Width <= 0 || bounds.Height <= 0)
             return;
 
+        var isActive = _isDragging || IsPointerOver;
+
         // Subtle background feedback on hover or active drag (hit-test surface is always filled)
         var bg = _isDragging
             ? CapsuleBarRenderer.ActiveBg
@@ -82,14 +95,25 @@ public sealed class ScrubbableSpeedControl : Control
                 : Brushes.Transparent;
         context.FillRectangle(bg, bounds);
 
+        var maxRate = MaxPlaybackRate;
+        var hasBoostZone = maxRate > PlaybackDefaults.NominalMaxPlaybackRate;
+        var nominalRatio = hasBoostZone ? PlaybackDefaults.NominalPlaybackRateBarRatio : 1.0;
+
         // Subtle bottom progress track showing current rate across [MinPlaybackRate, MaxPlaybackRate]
-        var fillRatio = SpeedScrubMath.NormalizeRate(_displayedRate);
-        CapsuleBarRenderer.DrawBottomBar(context, bounds, fillRatio, _isDragging || IsPointerOver);
+        var fillRatio = SpeedScrubMath.NormalizeRate(_displayedRate, maxRate: maxRate);
+        if (hasBoostZone && fillRatio > nominalRatio)
+            CapsuleBarRenderer.DrawBoostGlow(context, bounds, fillRatio, nominalRatio, _isDragging, IsPointerOver);
+
+        CapsuleBarRenderer.DrawBoostBottomBar(context, bounds, fillRatio, nominalRatio, hasBoostZone, isActive);
 
         // Reference tick at 1.00x
         var barY = bounds.Height - CapsuleBarRenderer.BarHeight;
-        var defaultX = bounds.Width * SpeedScrubMath.NormalizeRate(SpeedScrubMath.DefaultRate);
+        var defaultX = bounds.Width * SpeedScrubMath.NormalizeRate(SpeedScrubMath.DefaultRate, maxRate: maxRate);
         context.FillRectangle(_defaultTickBrush, new Rect(defaultX - 0.5, barY - 1, 1, CapsuleBarRenderer.BarHeight + 1));
+
+        // Reference tick at normal max (2.00x) when boosted speeds are available
+        if (hasBoostZone)
+            CapsuleBarRenderer.DrawNominalTick(context, bounds, nominalRatio, isActive);
 
         // Centered speed readout
         var label = string.Format(CultureInfo.CurrentCulture, "{0:N2}x", _displayedRate);
@@ -129,7 +153,7 @@ public sealed class ScrubbableSpeedControl : Control
         _isDragging = false;
         _pressPoint = e.GetPosition(this);
         _lastDragX = _pressPoint.X;
-        _accumulatedRate = Math.Clamp(PlaybackRate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        _accumulatedRate = Math.Clamp(PlaybackRate, PlaybackDefaults.MinPlaybackRate, MaxPlaybackRate);
         _lastEmittedRate = _accumulatedRate;
         e.Pointer.Capture(this);
         e.Handled = true;
@@ -159,8 +183,9 @@ public sealed class ScrubbableSpeedControl : Control
             return;
 
         var isFine = SupportsFineAdjustment && e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        _accumulatedRate = SpeedScrubMath.AdvanceAccumulator(_accumulatedRate, dx, isFine);
-        var snapped = SpeedScrubMath.SnapRate(_accumulatedRate, isFine);
+        var maxRate = MaxPlaybackRate;
+        _accumulatedRate = SpeedScrubMath.AdvanceAccumulator(_accumulatedRate, dx, isFine, maxRate: maxRate);
+        var snapped = SpeedScrubMath.SnapRate(_accumulatedRate, isFine, maxRate: maxRate);
 
         if (Math.Abs(snapped - _lastEmittedRate) >= 1e-6)
         {

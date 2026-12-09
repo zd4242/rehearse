@@ -84,7 +84,7 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
         {
             var initialStartSeconds = Math.Max(0, _initialOptions.StartSeconds);
             var initialStartStr = initialStartSeconds.ToString(CultureInfo.InvariantCulture);
-            var initialRateStr = Math.Clamp(_initialOptions.PlaybackRate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate)
+            var initialRateStr = Math.Clamp(_initialOptions.PlaybackRate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.NominalMaxPlaybackRate)
                 .ToString(CultureInfo.InvariantCulture);
             var initialVolumeStr = Math.Clamp(_initialOptions.Volume, 0, 100)
                 .ToString(CultureInfo.InvariantCulture);
@@ -658,7 +658,7 @@ public class YoutubePlayerController : ReactiveObject, IDisposable
 
     public void SetPlaybackRate(double rate)
     {
-        rate = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        rate = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.NominalMaxPlaybackRate);
         PlaybackRate = rate;
         ExecutePlayerCommand("setPlaybackRate", rate.ToString(CultureInfo.InvariantCulture));
     }

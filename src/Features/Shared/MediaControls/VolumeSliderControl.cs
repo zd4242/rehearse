@@ -44,40 +44,16 @@ public sealed class VolumeSliderControl : Control
 
     private const double _indicatorWidth = 1.5;
     private const double _trackInsetX = 6.0;
-    private const double _restTickHeight = 4.0;
     private const double _nominalDetentRadius = 0.02;
 
-    private static readonly IBrush _fillRestBrush = CreateBottomGlowBrush(20, boost: false);
-    private static readonly IBrush _fillHoverBrush = CreateBottomGlowBrush(44, boost: false);
-    private static readonly IBrush _fillDragBrush = CreateBottomGlowBrush(72, boost: false);
-    private static readonly IBrush _boostFillRestBrush = CreateBottomGlowBrush(26, boost: true);
-    private static readonly IBrush _boostFillHoverBrush = CreateBottomGlowBrush(56, boost: true);
-    private static readonly IBrush _boostFillDragBrush = CreateBottomGlowBrush(86, boost: true);
-    private static readonly IBrush _boostBarBrush = new SolidColorBrush(Color.FromArgb(175, 224, 96, 54));
-    private static readonly IBrush _boostBarActiveBrush = new SolidColorBrush(Color.FromArgb(235, 238, 114, 68));
-    private static readonly IBrush _nominalTickBrush = new SolidColorBrush(Color.FromArgb(95, 255, 255, 255));
+    private static readonly IBrush _fillRestBrush = CapsuleBarRenderer.CreateBottomGlowBrush(20, boost: false);
+    private static readonly IBrush _fillHoverBrush = CapsuleBarRenderer.CreateBottomGlowBrush(44, boost: false);
+    private static readonly IBrush _fillDragBrush = CapsuleBarRenderer.CreateBottomGlowBrush(72, boost: false);
     private static readonly IBrush _indicatorRestBrush = new SolidColorBrush(Color.FromArgb(140, 214, 152, 76));
     private static readonly IBrush _indicatorActiveBrush = new SolidColorBrush(Color.FromArgb(190, 240, 236, 232));
 
     private bool _isDragging;
     private bool _clickClampedToNominal;
-
-    private static LinearGradientBrush CreateBottomGlowBrush(byte bottomAlpha, bool boost)
-    {
-        var r = boost ? (byte)224 : (byte)196;
-        var g = boost ? (byte)96 : (byte)132;
-        var b = boost ? (byte)54 : (byte)58;
-        return new()
-        {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops =
-            [
-                new GradientStop(Color.FromArgb(0, r, g, b), 0.15),
-                new GradientStop(Color.FromArgb(bottomAlpha, r, g, b), 1.0)
-            ]
-        };
-    }
 
     static VolumeSliderControl()
     {
@@ -128,16 +104,7 @@ public sealed class VolumeSliderControl : Control
             context.FillRectangle(fillBrush, new Rect(trackLeft, 0, fillWidth, bodyHeight));
 
             if (hasBoostZone && fillRatio > nominalRatio)
-            {
-                var boostStartX = trackLeft + trackWidth * nominalRatio;
-                var boostWidth = trackWidth * (fillRatio - nominalRatio);
-                var boostBrush = _isDragging
-                    ? _boostFillDragBrush
-                    : IsPointerOver
-                        ? _boostFillHoverBrush
-                        : _boostFillRestBrush;
-                context.FillRectangle(boostBrush, new Rect(boostStartX, 0, boostWidth, bodyHeight));
-            }
+                CapsuleBarRenderer.DrawBoostGlow(context, trackBounds, fillRatio, nominalRatio, _isDragging, IsPointerOver);
 
             if (fillRatio < 1.0)
             {
@@ -151,29 +118,16 @@ public sealed class VolumeSliderControl : Control
                 }
                 else
                 {
-                    var tickY = Math.Max(0, bodyHeight - _restTickHeight);
-                    context.FillRectangle(_indicatorRestBrush, new Rect(indicatorX, tickY, _indicatorWidth, _restTickHeight));
+                    var tickY = Math.Max(0, bodyHeight - CapsuleBarRenderer.RestTickHeight);
+                    context.FillRectangle(_indicatorRestBrush, new Rect(indicatorX, tickY, _indicatorWidth, CapsuleBarRenderer.RestTickHeight));
                 }
             }
         }
 
-        if (hasBoostZone && trackWidth > 0)
-        {
-            var nominalTickX = trackLeft + trackWidth * nominalRatio;
-            var nominalTickHeight = isActive ? Math.Min(bodyHeight, 7.0) : _restTickHeight;
-            var nominalTickY = Math.Max(0, bodyHeight - nominalTickHeight);
-            context.FillRectangle(_nominalTickBrush, new Rect(nominalTickX - 0.5, nominalTickY, 1.0, nominalTickHeight));
-        }
+        if (hasBoostZone)
+            CapsuleBarRenderer.DrawNominalTick(context, trackBounds, nominalRatio, isActive);
 
-        CapsuleBarRenderer.DrawBottomBar(context, trackBounds, Math.Min(fillRatio, nominalRatio), isActive);
-        if (hasBoostZone && fillRatio > nominalRatio && trackWidth > 0)
-        {
-            var barY = trackBounds.Bottom - CapsuleBarRenderer.BarHeight;
-            var boostStartX = trackLeft + trackWidth * nominalRatio;
-            var boostWidth = trackWidth * (fillRatio - nominalRatio);
-            var boostBarBrush = isActive ? _boostBarActiveBrush : _boostBarBrush;
-            context.FillRectangle(boostBarBrush, new Rect(boostStartX, barY, boostWidth, CapsuleBarRenderer.BarHeight));
-        }
+        CapsuleBarRenderer.DrawBoostBottomBar(context, trackBounds, fillRatio, nominalRatio, hasBoostZone, isActive);
 
         var label = string.Format(CultureInfo.CurrentCulture, "{0:0}%", Volume);
         var textBrush = Volume <= 0 ? CapsuleBarRenderer.MutedTextBrush : CapsuleBarRenderer.TextBrush;

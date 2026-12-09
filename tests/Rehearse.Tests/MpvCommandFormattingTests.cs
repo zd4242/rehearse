@@ -55,8 +55,9 @@ public class MpvCommandFormattingTests
     public void ClampingHelpers_EnforcePlaybackDefaultsBounds()
     {
         Assert.Equal(PlaybackDefaults.MinPlaybackRate, MpvOptions.ClampPlaybackRate(0.01));
-        Assert.Equal(PlaybackDefaults.MaxPlaybackRate, MpvOptions.ClampPlaybackRate(5.0));
+        Assert.Equal(PlaybackDefaults.BoostedMaxPlaybackRate, MpvOptions.ClampPlaybackRate(5.0));
         Assert.Equal(1.25, MpvOptions.ClampPlaybackRate(1.25));
+        Assert.Equal(3.25, MpvOptions.ClampPlaybackRate(3.25));
 
         Assert.Equal(0, MpvOptions.ClampVolume(-10));
         Assert.Equal(PlaybackDefaults.BoostedMaxVolume, MpvOptions.ClampVolume(300));

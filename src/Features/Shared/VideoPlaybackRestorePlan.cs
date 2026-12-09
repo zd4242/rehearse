@@ -25,7 +25,8 @@ public sealed record VideoPlaybackRestorePlan(
         IReadOnlyList<LoopSection> availableSections,
         double defaultVolume,
         bool isInitiallySelectedTab,
-        double maxVolume = PlaybackDefaults.NominalMaxVolume)
+        double maxVolume = PlaybackDefaults.NominalMaxVolume,
+        double maxPlaybackRate = PlaybackDefaults.NominalMaxPlaybackRate)
     {
         var selectedSections = ResolveSelectedSections(savedState, availableSections);
 
@@ -40,7 +41,7 @@ public sealed record VideoPlaybackRestorePlan(
 
         var rawRate = savedState?.PlaybackRate ?? settings.DefaultPlaybackSpeed;
         var playbackRate = Math.Round(
-            Math.Clamp(rawRate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate),
+            Math.Clamp(rawRate, PlaybackDefaults.MinPlaybackRate, maxPlaybackRate),
             2,
             MidpointRounding.AwayFromZero);
 

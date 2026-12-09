@@ -11,5 +11,7 @@ public static class PlaybackDefaults
     public const double NominalVolumeSliderPosition = 75.0;
 
     public const double MinPlaybackRate = 0.1;
-    public const double MaxPlaybackRate = 2.0;
+    public const double NominalMaxPlaybackRate = 2.0;
+    public const double BoostedMaxPlaybackRate = 4.0;
+    public const double NominalPlaybackRateBarRatio = 0.75;
 }

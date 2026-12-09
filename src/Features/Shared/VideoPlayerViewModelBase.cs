@@ -64,6 +64,7 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
     public virtual bool SupportsLiveScrubSeek => false;
     public virtual bool UsesLinearVolumeSlider => false;
     public virtual double MaxVolume => PlaybackDefaults.NominalMaxVolume;
+    public virtual double MaxPlaybackRate => PlaybackDefaults.NominalMaxPlaybackRate;
 
     // Compensates for the window-level LayoutTransformControl so native video controls
     // (WebView, VideoView) are sized to their correct physical bounds at any zoom level.
@@ -93,7 +94,8 @@ public abstract class VideoPlayerViewModelBase<TMedia> : ViewModelBase, IMediaPl
             availableSections,
             DefaultVolume,
             isInitiallySelectedTab,
-            MaxVolume);
+            MaxVolume,
+            MaxPlaybackRate);
 
         InitialRestorePlan = plan;
         IsRestoringState = true;

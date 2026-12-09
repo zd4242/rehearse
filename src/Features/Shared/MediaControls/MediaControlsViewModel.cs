@@ -75,6 +75,7 @@ public class MediaControlsViewModel : ViewModelBase
     [ObservableAsProperty] public bool AreControlsEnabled { get; }
     public bool SupportsFinePlaybackRate => _player.SupportsFinePlaybackRate;
     public double MaxVolume => _player.MaxVolume;
+    public double MaxPlaybackRate => _player.MaxPlaybackRate;
     public string SpeedControlTooltip => SupportsFinePlaybackRate
         ? "Playback Speed — drag horizontally to adjust (Shift for fine), double-click to reset to 1.00x, or scroll"
         : "Playback Speed — drag horizontally to adjust, double-click to reset to 1.00x, or scroll";
@@ -2003,12 +2004,13 @@ public class MediaControlsViewModel : ViewModelBase
 
     public void AdjustPlaybackRate(double delta)
     {
-        SetPlaybackRate(PlaybackRate + delta);
+        var next = SpeedScrubMath.StepRate(PlaybackRate, delta, PlaybackDefaults.MinPlaybackRate, _player.MaxPlaybackRate);
+        SetPlaybackRate(next);
     }
 
     public void SetPlaybackRate(double rate)
     {
-        var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, PlaybackDefaults.MaxPlaybackRate);
+        var clamped = Math.Clamp(rate, PlaybackDefaults.MinPlaybackRate, _player.MaxPlaybackRate);
         _player.SetPlaybackRate(Math.Round(clamped, 2, MidpointRounding.AwayFromZero));
     }
 

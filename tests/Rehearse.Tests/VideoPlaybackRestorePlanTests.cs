@@ -166,4 +166,28 @@ public class VideoPlaybackRestorePlanTests
         Assert.Equal(100, nominalPlan.Volume);
         Assert.Equal(165, boostedPlan.Volume);
     }
+
+    [Fact]
+    public void ResolveRespectsCustomMaxPlaybackRate()
+    {
+        var saved = new VideoMediaState { PlaybackRate = 3.25 };
+
+        var nominalPlan = VideoPlaybackRestorePlan.Resolve(
+            saved,
+            new AppSettings(),
+            [],
+            defaultVolume: 100,
+            isInitiallySelectedTab: true);
+
+        var boostedPlan = VideoPlaybackRestorePlan.Resolve(
+            saved,
+            new AppSettings(),
+            [],
+            defaultVolume: 100,
+            isInitiallySelectedTab: true,
+            maxPlaybackRate: PlaybackDefaults.BoostedMaxPlaybackRate);
+
+        Assert.Equal(PlaybackDefaults.NominalMaxPlaybackRate, nominalPlan.PlaybackRate);
+        Assert.Equal(3.25, boostedPlan.PlaybackRate);
+    }
 }

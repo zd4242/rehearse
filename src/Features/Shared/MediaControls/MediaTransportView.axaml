@@ -122,6 +122,7 @@
                                                              x:Name="SpeedScrubControl"
                                                              PlaybackRate="{Binding PlaybackRate}"
                                                              SupportsFineAdjustment="{Binding SupportsFinePlaybackRate}"
+                                                             MaxPlaybackRate="{Binding MaxPlaybackRate}"
                                                              ToolTip.Tip="{Binding SpeedControlTooltip}"/>
 
                             <Button Grid.Column="2"
