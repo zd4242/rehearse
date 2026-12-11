@@ -20,12 +20,13 @@ public sealed class TablaturePageStitcher
             return [];
 
         var opts = options ?? new PageStitchOptions();
+        var normalizedLines = TemporalPlayheadCleaner.TrimConsistently(includedLines);
         var linesPerPage = Math.Clamp(opts.LinesPerPage, 1, 20);
-        var pageGroups = PartitionIntoPages(includedLines, linesPerPage, opts.ManualPageBreakBeforeIndices);
+        var pageGroups = PartitionIntoPages(normalizedLines, linesPerPage, opts.ManualPageBreakBeforeIndices);
 
         // Normalize all pages to the same width and height (matching the tallest page, like printed
         // sheet music) so shorter final pages align flush and render at the exact same scale in the carousel.
-        var targetLineWidth = includedLines.Max(l => l.CleanedImage.Width);
+        var targetLineWidth = normalizedLines.Max(l => l.CleanedImage.Width);
         var uniformPageHeight = pageGroups.Max(group => ComputeNaturalPageHeight(group, targetLineWidth, opts));
         var pages = new List<StitchedTablaturePage>(pageGroups.Count);
 

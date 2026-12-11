@@ -133,6 +133,9 @@ public sealed class TablatureExtractionPipeline(
             if (merged.Count != trimmed.Count)
                 loggingService?.Information($"[TabExtract] Merged overlapping scroll: {trimmed.Count} -> {merged.Count} lines");
 
+            if (!ReferenceEquals(merged, trimmed))
+                merged = TemporalPlayheadCleaner.TrimConsistently(merged);
+
             return deduplicator.Deduplicate(merged);
         }, cancellationToken).ConfigureAwait(false);
 

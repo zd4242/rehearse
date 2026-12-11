@@ -210,7 +210,7 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
     /// <summary>
     /// Crops every line to the shared ink bounds so margins and staff alignment match across lines.
     /// </summary>
-    public static List<CleanedTabLine> TrimConsistently(List<CleanedTabLine> lines)
+    public static IReadOnlyList<CleanedTabLine> TrimConsistently(IReadOnlyList<CleanedTabLine> lines)
     {
         if (lines.Count == 0)
             return lines;

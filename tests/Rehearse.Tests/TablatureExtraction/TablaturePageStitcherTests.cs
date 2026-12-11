@@ -70,6 +70,72 @@ public class TablaturePageStitcherTests
         Assert.True(luma > 200, $"Expected inverted light-mode background luma > 200, got {luma:F1}");
     }
 
+    [Fact]
+    public void StitchPages_SharedTrailingMarginAcrossIncludedLines_TrimsDeadWhitespaceAndPreservesSyncBounds()
+    {
+        var bg = new RgbColor(250, 250, 250);
+        var line1 = CreatePaddedTabLine(index: 0, canvasWidth: 720, contentWidth: 500, height: 100, bg);
+        var line2 = CreatePaddedTabLine(index: 1, canvasWidth: 720, contentWidth: 560, height: 100, bg);
+
+        var options = new PageStitchOptions(LinesPerPage: 1, PagePaddingPx: 20);
+        var pages = _stitcher.StitchPages([line1, line2], options);
+
+        Assert.Equal(2, pages.Count);
+        Assert.Equal(pages[1].Width, pages[0].Width);
+        // Widest content is 560px (+8px horizontal trim padding on each side = ~576px, + 40px page padding = ~616px),
+        // well below the untrimmed 720 + 40 = 760px width.
+        Assert.True(pages[0].Width < 640, $"Expected shared trailing whitespace to be trimmed, got width {pages[0].Width}");
+        Assert.True(pages[0].Width >= 560 + 2 * options.PagePaddingPx);
+
+        var firstSync = pages[0].LineSyncInfos[0];
+        var secondSync = pages[1].LineSyncInfos[0];
+        Assert.NotNull(firstSync.NormalizedRightX);
+        Assert.NotNull(secondSync.NormalizedRightX);
+        Assert.True(firstSync.NormalizedRightX.Value < secondSync.NormalizedRightX.Value);
+        Assert.InRange(secondSync.NormalizedRightX.Value, 0.90, 1.0);
+    }
+
+    private static CleanedTabLine CreatePaddedTabLine(
+        int index,
+        int canvasWidth,
+        int contentWidth,
+        int height,
+        RgbColor bg)
+    {
+        var pixels = new byte[canvasWidth * height * 3];
+        for (var i = 0; i < pixels.Length; i += 3)
+        {
+            pixels[i] = bg.B;
+            pixels[i + 1] = bg.G;
+            pixels[i + 2] = bg.R;
+        }
+
+        // Draw a dark border/bar across [0, contentWidth) inside y=[20..80].
+        for (var y = 20; y <= 80; y += 12)
+        {
+            var row = y * canvasWidth * 3;
+            for (var x = 0; x < contentWidth; x++)
+            {
+                pixels[row + x * 3] = 20;
+                pixels[row + x * 3 + 1] = 20;
+                pixels[row + x * 3 + 2] = 20;
+            }
+        }
+
+        var img = new BgrImage(canvasWidth, height, pixels);
+        return new CleanedTabLine(
+            Index: index,
+            SlotIndex: 0,
+            StartSeconds: index * 8.0,
+            EndSeconds: (index + 1) * 8.0,
+            CleanedImage: img,
+            RawImage: img,
+            IsDarkMode: false,
+            BackgroundColor: bg,
+            StaffRows: [20, 32, 44, 56, 68, 80],
+            StaffBounds: new ImageRect(0, 20, contentWidth, 61));
+    }
+
     private IReadOnlyList<CleanedTabLine> CreateCleanedLines(int count, bool darkMode)
     {
         var crop = new ImageRect(40, 368, 720, 114);
