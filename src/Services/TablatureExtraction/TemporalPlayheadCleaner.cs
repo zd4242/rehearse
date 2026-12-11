@@ -221,31 +221,26 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
         if (lines.Any(l => l.CleanedImage.Width != refW || l.CleanedImage.Height != refH))
             return lines;
 
-        var minX = refW;
-        var maxX = -1;
-        var minY = refH;
-        var maxY = -1;
-
-        foreach (var line in lines)
-        {
-            var (lx, rx, ty, by) = FindInkBounds(line.CleanedImage, line.BackgroundColor);
-            if (rx < lx || by < ty)
-                continue;
-
-            minX = Math.Min(minX, lx);
-            maxX = Math.Max(maxX, rx);
-            minY = Math.Min(minY, ty);
-            maxY = Math.Max(maxY, by);
-        }
-
+        var (minX, maxX, minY, maxY) = FindSharedInkBounds(lines, leftLimit: 0, rightLimit: refW);
         if (maxX <= minX || maxY <= minY)
             return lines;
 
-        var trimRect = new ImageRect(
-            minX - _horizontalTrimPaddingPx,
-            minY - _verticalTrimPaddingPx,
-            (maxX - minX + 1) + 2 * _horizontalTrimPaddingPx,
-            (maxY - minY + 1) + 2 * _verticalTrimPaddingPx).Clamp(refW, refH);
+        var (leftLimit, rightLimit) = FindStaticOuterBorderLimits(lines, minX, maxX, refW, refH);
+        if (leftLimit > 0 || rightLimit < refW)
+        {
+            if (rightLimit <= leftLimit)
+                return lines;
+
+            (minX, maxX, minY, maxY) = FindSharedInkBounds(lines, leftLimit, rightLimit);
+            if (maxX <= minX || maxY <= minY)
+                return lines;
+        }
+
+        var trimLeft = Math.Max(leftLimit, minX - _horizontalTrimPaddingPx);
+        var trimRight = Math.Min(rightLimit, maxX + 1 + _horizontalTrimPaddingPx);
+        var trimTop = Math.Max(0, minY - _verticalTrimPaddingPx);
+        var trimBottom = Math.Min(refH, maxY + 1 + _verticalTrimPaddingPx);
+        var trimRect = new ImageRect(trimLeft, trimTop, trimRight - trimLeft, trimBottom - trimTop).Clamp(refW, refH);
 
         if (trimRect.X == 0 && trimRect.Y == 0 && trimRect.Width == refW && trimRect.Height == refH)
             return lines;
@@ -286,20 +281,171 @@ public sealed class TemporalPlayheadCleaner(StaffCombRegionDetector regionDetect
         return trimmed;
     }
 
-    private static (int MinX, int MaxX, int MinY, int MaxY) FindInkBounds(BgrImage image, RgbColor bg)
+    private static (int MinX, int MaxX, int MinY, int MaxY) FindSharedInkBounds(
+        IReadOnlyList<CleanedTabLine> lines,
+        int leftLimit,
+        int rightLimit)
     {
-        var minX = image.Width;
+        var minX = rightLimit;
+        var maxX = -1;
+        var minY = lines[0].CleanedImage.Height;
+        var maxY = -1;
+
+        foreach (var line in lines)
+        {
+            var (lx, rx, ty, by) = FindInkBounds(line.CleanedImage, line.BackgroundColor, leftLimit, rightLimit);
+            if (rx < lx || by < ty)
+                continue;
+
+            minX = Math.Min(minX, lx);
+            maxX = Math.Max(maxX, rx);
+            minY = Math.Min(minY, ty);
+            maxY = Math.Max(maxY, by);
+        }
+
+        return (minX, maxX, minY, maxY);
+    }
+
+    /// <summary>
+    /// Detects static full-height vertical window/crop borders near the outer left or right edges
+    /// (extending outside the staff band across most lines) so they are trimmed out before overlap merging.
+    /// </summary>
+    private static (int LeftLimit, int RightLimit) FindStaticOuterBorderLimits(
+        IReadOnlyList<CleanedTabLine> lines,
+        int minX,
+        int maxX,
+        int width,
+        int height)
+    {
+        var staffTops = new List<int>(lines.Count);
+        var staffBottoms = new List<int>(lines.Count);
+        foreach (var line in lines)
+        {
+            if (line.StaffRows.Count >= 2)
+            {
+                staffTops.Add(line.StaffRows[0]);
+                staffBottoms.Add(line.StaffRows[^1]);
+            }
+        }
+
+        if (staffTops.Count == 0)
+            return (0, width);
+
+        staffTops.Sort();
+        staffBottoms.Sort();
+        var staffTop = staffTops[staffTops.Count / 2];
+        var staffBottom = staffBottoms[staffBottoms.Count / 2];
+
+        var hasTopMargin = staffTop >= 4;
+        var hasBottomMargin = height - 1 - staffBottom >= 4;
+        if (!hasTopMargin && !hasBottomMargin)
+            return (0, width);
+
+        var spanWidth = maxX - minX + 1;
+        var maxBorderBandPx = Math.Clamp(spanWidth / 12, 12, 64);
+        var requiredLines = Math.Max(1, (lines.Count + 1) / 2);
+
+        var leftLimit = 0;
+        var leftBandEnd = Math.Min(maxX, minX + maxBorderBandPx);
+        for (var x = minX; x <= leftBandEnd; x++)
+        {
+            if (IsStaticFullHeightBorderColumn(lines, x, height, staffTop, staffBottom, hasTopMargin, hasBottomMargin, requiredLines))
+                leftLimit = x + 1;
+        }
+
+        var rightLimit = width;
+        var rightBandStart = Math.Max(minX, maxX - maxBorderBandPx);
+        for (var x = maxX; x >= rightBandStart; x--)
+        {
+            if (IsStaticFullHeightBorderColumn(lines, x, height, staffTop, staffBottom, hasTopMargin, hasBottomMargin, requiredLines))
+                rightLimit = x;
+        }
+
+        return (leftLimit, rightLimit);
+    }
+
+    private static bool IsStaticFullHeightBorderColumn(
+        IReadOnlyList<CleanedTabLine> lines,
+        int x,
+        int height,
+        int staffTop,
+        int staffBottom,
+        bool hasTopMargin,
+        bool hasBottomMargin,
+        int requiredLines)
+    {
+        var matchingLines = 0;
+        var topEnd = staffTop - 1;
+        var bottomStart = staffBottom + 2;
+        var bottomCount = height - bottomStart;
+
+        foreach (var line in lines)
+        {
+            var img = line.CleanedImage;
+            var px = img.Pixels;
+            var stride = img.Stride;
+            var bg = line.BackgroundColor;
+            var offsetX = x * 3;
+
+            var totalHits = 0;
+            var topHits = 0;
+            var bottomHits = 0;
+
+            for (var y = 0; y < height; y++)
+            {
+                var i = y * stride + offsetX;
+                var diff = Math.Max(
+                    Math.Abs(px[i] - bg.B),
+                    Math.Max(Math.Abs(px[i + 1] - bg.G), Math.Abs(px[i + 2] - bg.R)));
+
+                if (diff < _inkDiffFromBgThreshold)
+                    continue;
+
+                totalHits++;
+                if (hasTopMargin && y < topEnd)
+                    topHits++;
+
+                if (hasBottomMargin && y >= bottomStart)
+                    bottomHits++;
+            }
+
+            if ((double)totalHits / height < 0.80)
+                continue;
+
+            if (hasTopMargin && (double)topHits / topEnd < 0.65)
+                continue;
+
+            if (hasBottomMargin && (double)bottomHits / bottomCount < 0.65)
+                continue;
+
+            matchingLines++;
+            if (matchingLines >= requiredLines)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static (int MinX, int MaxX, int MinY, int MaxY) FindInkBounds(
+        BgrImage image,
+        RgbColor bg,
+        int leftLimit,
+        int rightLimit)
+    {
+        var minX = rightLimit;
         var maxX = -1;
         var minY = image.Height;
         var maxY = -1;
 
         var px = image.Pixels;
         var stride = image.Stride;
+        var xStart = Math.Clamp(leftLimit, 0, image.Width);
+        var xEnd = Math.Clamp(rightLimit, xStart, image.Width);
 
         for (var y = 0; y < image.Height; y++)
         {
             var row = y * stride;
-            for (var x = 0; x < image.Width; x++)
+            for (var x = xStart; x < xEnd; x++)
             {
                 var i = row + x * 3;
                 var diff = Math.Max(

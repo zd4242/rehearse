@@ -146,6 +146,61 @@ public class TablatureHorizontalOverlapMergerTests
         Assert.Equal(0, TablatureHorizontalOverlapMerger.FindHorizontalOverlapPixels(merged[0], merged[1]));
     }
 
+    [Fact]
+    public void MergeOverlappingLines_StaticFullHeightRightBorderWithShortOverlap_StripsBorderAndMergesWithoutDuplicates()
+    {
+        // Reproduces Interstellar: a static full-height vertical window border (+ tiny outer speck)
+        // at the right edge of every cropped frame with a ~1-measure overlap between consecutive frames.
+        var ribbon = RenderContinuousDarkRibbon(measureCount: 7, measureWidth: 180, height: 112);
+        var bg = new RgbColor(14, 14, 18);
+
+        var winA = AppendStaticRightBorder(ribbon.Crop(new ImageRect(0, 0, 720, 112)), borderWidth: 6, bg);
+        var winB = AppendStaticRightBorder(ribbon.Crop(new ImageRect(520, 0, 720, 112)), borderWidth: 6, bg);
+
+        var cleaned = _cleaner.CleanSegments([
+            new ExtractedLineSegment(0, 0, 10, 0, 10, [winA]),
+            new ExtractedLineSegment(0, 10, 20, 10, 20, [winB])
+        ]);
+
+        // The static full-height border and outer speck should be trimmed off before overlap detection.
+        Assert.True(cleaned[0].CleanedImage.Width <= 720, $"Expected static right border to be stripped, got width {cleaned[0].CleanedImage.Width}");
+
+        var match = TablatureHorizontalOverlapMerger.FindHorizontalOverlap(cleaned[0], cleaned[1]);
+        Assert.True(match.Found, "Expected ~1-measure overlap to be detected once static right border is stripped");
+
+        var merged = _merger.MergeOverlappingLines(cleaned);
+        Assert.Equal(2, merged.Count);
+        Assert.Equal(0, TablatureHorizontalOverlapMerger.FindHorizontalOverlapPixels(merged[0], merged[1]));
+    }
+
+    private static BgrImage AppendStaticRightBorder(BgrImage src, int borderWidth, RgbColor bg)
+    {
+        // Append: [borderWidth px full-height bright border] + [8px blank gap] + [1px speck] + [4px blank margin].
+        var extra = borderWidth + 13;
+        var padded = PadHorizontal(src, padLeft: 0, padRight: extra, bg);
+        var borderStartX = src.Width;
+
+        for (var y = 0; y < padded.Height; y++)
+        {
+            var row = y * padded.Stride;
+            for (var x = borderStartX; x < borderStartX + borderWidth; x++)
+            {
+                var i = row + x * 3;
+                padded.Pixels[i] = 240;
+                padded.Pixels[i + 1] = 240;
+                padded.Pixels[i + 2] = 240;
+            }
+        }
+
+        // Tiny isolated speck outside the border, like a cropped UI artifact.
+        var speckOffset = 8 * padded.Stride + (borderStartX + borderWidth + 8) * 3;
+        padded.Pixels[speckOffset] = 220;
+        padded.Pixels[speckOffset + 1] = 220;
+        padded.Pixels[speckOffset + 2] = 220;
+
+        return padded;
+    }
+
     private static void EraseDigitsKeepStaffLines(BgrImage img, int startX, int endX, int topY, int spacing, RgbColor bg)
     {
         var staffYs = new HashSet<int>();
