@@ -16,7 +16,7 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
     private RawSourceWaveStream? _normalTickStream;
     private RawSourceWaveStream? _highTickStream;
 
-    private const string _metronomeTickPath = @"src\Assets\Perc_Teeth_hi.wav";
+    private const string _metronomeTickPath = "src/Assets/Perc_Teeth_hi.wav";
     private const float _pitchFactor = 1.3f;
 
     private float _volume = .2f;
@@ -37,7 +37,7 @@ public class AudioPlaybackService : IAudioPlaybackService, IDisposable
 
         try
         {
-            using var reader = new AudioFileReader(_metronomeTickPath);
+            using var reader = new AudioFileReader(Path.Combine(AppContext.BaseDirectory, _metronomeTickPath));
             var sampleRate = reader.WaveFormat.SampleRate;
             var channels   = reader.WaveFormat.Channels;
 

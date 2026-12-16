@@ -1,0 +1,293 @@
+name: Release
+
+# Releases Rehearse (docs/publishing.md): runs the tests, packs Standard and With-FFmpeg Velopack installers
+# with delta updates, and publishes them to GitHub Releases. Start it either way:
+#   - Actions -> Release -> Run workflow, choosing patch, minor, or major (or gh workflow run release.yml -f release=patch):
+#     the next version up from the last tag is tagged here, once the tests pass.
+#   - Push a version tag yourself: git tag v1.0.0 && git push origin v1.0.0.
+# Run with "none" (the default), it builds both editions as downloadable workflow artifacts without releasing.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release the next version: patch (fixes), minor (features) or major. "none" only builds.'
+        type: choice
+        options: [none, patch, minor, major]
+        default: none
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache libmpv
+        id: cache-libmpv
+        uses: actions/cache@v4
+        with:
+          path: native/win-x64/libmpv-2.dll
+          key: libmpv-${{ hashFiles('scripts/fetch-libmpv.ps1') }}
+
+      - name: Fetch libmpv
+        if: steps.cache-libmpv.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: powershell -ExecutionPolicy Bypass -File scripts/fetch-libmpv.ps1
+
+      - name: Test
+        run: dotnet test Rehearse.sln -c Release --logger "console;verbosity=minimal"
+
+  version:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        id: version
+        env:
+          BUMP: ${{ inputs.release }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            tag="$GITHUB_REF_NAME"
+          elif [[ -n "$BUMP" && "$BUMP" != none ]]; then
+            if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+              echo "::error::Releases come from main, not $GITHUB_REF_NAME."
+              exit 1
+            fi
+            last=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
+            IFS=. read -r major minor patch <<< "${last#v}"
+            major=${major:-0}; minor=${minor:-0}; patch=${patch%%-*}; patch=${patch:-0}
+            case "$BUMP" in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              patch) version="$major.$minor.$((patch + 1))" ;;
+            esac
+            tag="v$version"
+            echo "Releasing $tag (last: ${last:-none})"
+            # Pushed with the workflow's token, which doesn't start this workflow again for the tag.
+            git tag "$tag"
+            git push origin "$tag"
+          else
+            version="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+            tag=""
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { edition: standard, pack_id: Rehearse, channel: win, bundle_ffmpeg: false }
+          - { edition: ffmpeg, pack_id: Rehearse-FFmpeg, channel: win-ffmpeg, bundle_ffmpeg: true }
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache libmpv
+        id: cache-libmpv
+        uses: actions/cache@v4
+        with:
+          path: native/win-x64/libmpv-2.dll
+          key: libmpv-${{ hashFiles('scripts/fetch-libmpv.ps1') }}
+
+      - name: Fetch libmpv
+        if: steps.cache-libmpv.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: powershell -ExecutionPolicy Bypass -File scripts/fetch-libmpv.ps1
+
+      - name: Cache FFmpeg
+        id: cache-ffmpeg
+        if: matrix.bundle_ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: native/win-x64/ffmpeg
+          key: ffmpeg-${{ hashFiles('scripts/fetch-ffmpeg.ps1') }}
+
+      - name: Fetch FFmpeg
+        if: matrix.bundle_ffmpeg && steps.cache-ffmpeg.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: powershell -ExecutionPolicy Bypass -File scripts/fetch-ffmpeg.ps1
+
+      - name: Publish
+        run: dotnet publish Rehearse.csproj -c Release -r win-x64 --self-contained true -p:Version="$VERSION" -p:BundleFfmpeg=${{ matrix.bundle_ffmpeg }} -o publish
+
+      # Optional SignPath signing of Rehearse.exe before packing (docs/publishing.md, "Code signing").
+      - uses: actions/upload-artifact@v4
+        id: upload-exe
+        if: needs.version.outputs.tag != '' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        with:
+          name: unsigned-exe-${{ matrix.edition }}
+          path: publish/Rehearse.exe
+          if-no-files-found: error
+
+      - name: Sign Rehearse.exe
+        id: sign-exe
+        if: needs.version.outputs.tag != '' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Rehearse' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 2700
+          output-artifact-directory: signed-exe
+
+      - name: Use signed Rehearse.exe
+        if: steps.sign-exe.outcome == 'success'
+        run: cp -f signed-exe/Rehearse.exe publish/Rehearse.exe
+
+      - name: Install Velopack CLI
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Download previous release for deltas
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p releases
+          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "$GITHUB_TOKEN" --channel "${{ matrix.channel }}" --outputDir releases
+
+      - name: Pack Velopack release
+        run: |
+          vpk pack \
+            --packId "${{ matrix.pack_id }}" \
+            --packTitle "Rehearse" \
+            --packVersion "$VERSION" \
+            --packDir publish \
+            --mainExe Rehearse.exe \
+            --icon src/Assets/main-logo.ico \
+            --channel "${{ matrix.channel }}" \
+            --outputDir releases \
+            --delta BestSpeed
+
+          # Keep channel filenames disjoint when both editions upload to the same GitHub Release.
+          if [[ "${{ matrix.channel }}" != "win" ]]; then
+            rm -f releases/RELEASES
+          fi
+
+      - uses: actions/upload-artifact@v4
+        id: upload-pack
+        with:
+          name: ${{ needs.version.outputs.tag != '' && 'release' || 'preview' }}-${{ matrix.edition }}
+          path: releases/*
+          if-no-files-found: error
+
+      - name: Sign Setup executable
+        id: sign-setup
+        if: needs.version.outputs.tag != '' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Rehearse' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-pack.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 2700
+          output-artifact-directory: signed-pack
+
+      - name: Use signed release files
+        if: steps.sign-setup.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.edition }}
+          path: signed-pack/*
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: [version, build]
+    if: needs.version.outputs.tag != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install Velopack CLI
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-standard
+          path: releases-standard
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-ffmpeg
+          path: releases-ffmpeg
+
+      - name: Create GitHub Release
+        run: |
+          notes=$(cat <<'EOF'
+          ### Which installer should I download?
+          - **`Rehearse-win-Setup.exe`** — Standard installer (smaller download; uses FFmpeg if it is on your `PATH`, or you can set its folder in **Settings → Updates & Tools**).
+          - **`Rehearse-FFmpeg-win-ffmpeg-Setup.exe`** — Includes `ffmpeg.exe` and `ffprobe.exe` (GPL-3.0, from BtbN/FFmpeg-Builds) out of the box.
+
+          Both editions share your `%AppData%\Rehearse` library and settings, and both receive small delta updates automatically.
+          EOF
+          )
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Rehearse $VERSION" --notes "$notes" --generate-notes --latest --verify-tag
+
+      - name: Upload Standard channel
+        run: |
+          vpk upload github \
+            --repoUrl "https://github.com/$GITHUB_REPOSITORY" \
+            --token "$GH_TOKEN" \
+            --channel win \
+            --outputDir releases-standard \
+            --tag "$TAG" \
+            --merge \
+            --publish
+
+      - name: Upload With-FFmpeg channel
+        run: |
+          vpk upload github \
+            --repoUrl "https://github.com/$GITHUB_REPOSITORY" \
+            --token "$GH_TOKEN" \
+            --channel win-ffmpeg \
+            --outputDir releases-ffmpeg \
+            --tag "$TAG" \
+            --merge \
+            --publish

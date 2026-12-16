@@ -8,4 +8,7 @@ public interface ISettingsService
     IObservable<AppSettings> SettingsChanged { get; }
     void Update(Action<AppSettings> mutate);
     Task LoadAsync();
+
+    /// <summary>Waits for any save in flight, for the moments before the app exits.</summary>
+    void FlushSynchronously();
 }

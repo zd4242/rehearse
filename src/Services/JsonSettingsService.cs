@@ -8,7 +8,6 @@ namespace Rehearse.Services;
 
 public class JsonSettingsService : ISettingsService
 {
-    private const string _appDataFolderName = "Rehearse";
     private const string _saveFileName = "settings.json";
 
     private readonly string _filePath;
@@ -20,14 +19,11 @@ public class JsonSettingsService : ISettingsService
     public AppSettings Current => _settingsSubject.Value;
     public IObservable<AppSettings> SettingsChanged => _settingsSubject;
 
-    public JsonSettingsService(ILoggingService loggingService)
+    public JsonSettingsService(ILoggingService loggingService, AppDataPaths? paths = null)
     {
         _loggingService = loggingService;
 
-        var appDataPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            _appDataFolderName
-        );
+        var appDataPath = (paths ?? AppDataPaths.Default).RootDirectory;
 
         Directory.CreateDirectory(appDataPath);
 
@@ -65,6 +61,13 @@ public class JsonSettingsService : ISettingsService
         mutate(settings);
         _settingsSubject.OnNext(settings);
         _ = SaveAsync(settings);
+    }
+
+    public void FlushSynchronously()
+    {
+        // Writes queue behind this lock, so taking it waits for any save already in flight.
+        _fileWriteLock.Wait();
+        _fileWriteLock.Release();
     }
 
     private async Task SaveAsync(AppSettings settings)

@@ -109,6 +109,43 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Equal("songs_backup_20260104_000000.json", remaining[1].Name);
     }
 
+    [Fact]
+    public async Task CreatePreUpdateBackupSavesAllDataFilesAndSurvivesPruning()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "RehearseTests", Guid.NewGuid().ToString());
+        try
+        {
+            var paths = new AppDataPaths(root);
+            Directory.CreateDirectory(paths.RootDirectory);
+            await File.WriteAllTextAsync(paths.SongsFilePath, """{"Songs":[]}""");
+            await File.WriteAllTextAsync(paths.SongStateFilePath, """{"Version":1,"Songs":{}}""");
+            await File.WriteAllTextAsync(paths.SettingsFilePath, """{"Theme":0}""");
+
+            _settings.Current.AutoBackupEnabled = false;
+            var service = new BackupService(new FakeLoggingService(), _settings, paths);
+
+            var snapshotDir = await service.CreatePreUpdateBackupAsync("1.0.0", "1.1.0");
+            Assert.NotNull(snapshotDir);
+            Assert.True(File.Exists(Path.Combine(snapshotDir!, "songs.json")));
+            Assert.True(File.Exists(Path.Combine(snapshotDir!, "song-state.json")));
+            Assert.True(File.Exists(Path.Combine(snapshotDir!, "settings.json")));
+            Assert.True(File.Exists(Path.Combine(snapshotDir!, "manifest.json")));
+
+            service.PruneBackups(keepCount: 0);
+
+            var preUpdates = service.GetPreUpdateBackupsNewestFirst();
+            var entry = Assert.Single(preUpdates);
+            Assert.Equal("1.0.0", entry.FromVersion);
+            Assert.Equal("1.1.0", entry.ToVersion);
+            Assert.True(Directory.Exists(snapshotDir));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static Song CreateSong()
     {
         var video = new YouTubeVideoMedia { YouTubeUrl = "https://youtu.be/Man4Xw8Xypo" };

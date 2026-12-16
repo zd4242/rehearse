@@ -10,7 +10,8 @@ namespace Rehearse.Services;
 
 public class YouTubeVideoDownloaderService(
     ILoggingService loggingService,
-    IVideoStorageService videoStorageService) : IYouTubeVideoDownloaderService
+    IVideoStorageService videoStorageService,
+    IFfmpegPathService? ffmpegPaths = null) : IYouTubeVideoDownloaderService
 {
     // Share of the reported progress given to downloading; the remainder covers muxing.
     private const double _downloadProgressShare = 0.95;
@@ -81,7 +82,7 @@ public class YouTubeVideoDownloaderService(
                     .WithVideoCodec("copy")
                     .WithAudioCodec("copy"))
                 .CancellableThrough(cancellationToken)
-                .ProcessAsynchronously();
+                .ProcessAsynchronously(true, new FFOptions { BinaryFolder = (ffmpegPaths ?? FfmpegPathService.PathOnly).BinaryFolder });
 
             cancellationToken.ThrowIfCancellationRequested();
             if (!muxed)

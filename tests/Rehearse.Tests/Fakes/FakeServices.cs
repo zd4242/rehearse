@@ -3,6 +3,7 @@ using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Threading;
+using Avalonia.Platform.Storage;
 using Rehearse.Core;
 using Rehearse.Enums;
 using Rehearse.Models;
@@ -28,6 +29,8 @@ public sealed class FakeSettingsService : ISettingsService
     }
 
     public Task LoadAsync() => Task.CompletedTask;
+
+    public void FlushSynchronously() { }
 }
 
 public sealed class FakeLoggingService : ILoggingService
@@ -125,6 +128,9 @@ public sealed class FakeBackupService : IBackupService
     public Task<List<Song>?> RestoreLatestBackupAsync() => Task.FromResult<List<Song>?>(null);
     public IReadOnlyList<FileInfo> GetBackupsNewestFirst() => [];
     public int PruneBackups(int keepCount) => 0;
+
+    public Task<string?> CreatePreUpdateBackupAsync(string fromVersion, string toVersion) => Task.FromResult<string?>(null);
+    public IReadOnlyList<PreUpdateBackupInfo> GetPreUpdateBackupsNewestFirst() => [];
 }
 
 public sealed class FakeYouTubeVideoDownloaderService : IYouTubeVideoDownloaderService
@@ -180,4 +186,58 @@ public sealed class FakeVideoOptimizationService : IVideoOptimizationService
         Func<Guid, Task>? prepareForSongModificationAsync = null,
         IProgress<BatchOptimizeProgress>? progress = null, CancellationToken cancellationToken = default) =>
         Task.FromResult(new BatchOptimizeSummary(0, 0, 0, false, 0));
+}
+
+public sealed class FakeFfmpegPathService : IFfmpegPathService
+{
+    public string FfmpegPath => "ffmpeg";
+    public string FfprobePath => "ffprobe";
+    public string BinaryFolder => string.Empty;
+    public FfmpegStatus Status { get; set; } = new(true, true, FfmpegSource.SystemPath, "ffmpeg", "ffprobe", "ffmpeg version 7.0");
+    public Task<FfmpegStatus> CheckStatusAsync(CancellationToken cancellationToken = default) => Task.FromResult(Status);
+}
+
+public sealed class FakeFilePickerService : IFilePickerService
+{
+    public Task<IStorageFile?> OpenVideoFilePickerAsync() => Task.FromResult<IStorageFile?>(null);
+    public Task<string?> OpenFolderPickerAsync(string title) => Task.FromResult<string?>(null);
+}
+
+public sealed class FakeAppUpdateService : IAppUpdateService
+{
+    public bool IsInstalled { get; set; } = true;
+    public string? CurrentVersion { get; set; } = "1.0.0";
+    public string Edition { get; set; } = "Standard";
+    public string? PendingVersion { get; set; }
+
+    public AvailableAppUpdate? NextCheckResult { get; set; }
+    public Exception? NextCheckException { get; set; }
+    public Exception? NextDownloadException { get; set; }
+    public int CheckCalls { get; private set; }
+    public int DownloadCalls { get; private set; }
+    public bool RestartRequested { get; private set; }
+
+    public Task<AvailableAppUpdate?> CheckAsync(CancellationToken cancellationToken = default)
+    {
+        CheckCalls++;
+        if (NextCheckException is not null)
+            throw NextCheckException;
+
+        return Task.FromResult(NextCheckResult);
+    }
+
+    public async Task DownloadAsync(AvailableAppUpdate update, IProgress<int>? progress, CancellationToken cancellationToken = default)
+    {
+        DownloadCalls++;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (NextDownloadException is not null)
+            throw NextDownloadException;
+
+        progress?.Report(50);
+        progress?.Report(100);
+        PendingVersion = update.Version;
+        await Task.CompletedTask;
+    }
+
+    public void RestartAfterExit(bool restart = true) => RestartRequested = restart;
 }

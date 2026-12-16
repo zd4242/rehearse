@@ -9,6 +9,11 @@
 
 # Fetched native binaries (run scripts/fetch-libmpv.ps1)
 native/win-x64/libmpv-2.dll
+native/win-x64/ffmpeg/
+
+# Velopack output
+releases/
+publish-test/
 
 # User-specific files
 *.suo

@@ -48,5 +48,17 @@
                      HorizontalAlignment="Left"
                      Margin="0,4,0,0"/>
         </StackPanel>
+
+        <!-- Backup folder actions -->
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Browse…" Classes="subtle" Command="{Binding BrowseBackupFolderCommand}"/>
+            <Button Content="Open Backups Folder" Classes="subtle" Command="{Binding OpenBackupFolderCommand}"/>
+        </StackPanel>
+
+        <!-- Pre-update backups -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Before Updates" Classes="settingTitle"/>
+            <TextBlock Text="{Binding PreUpdateBackupsText}" Classes="settingDescription"/>
+        </StackPanel>
     </StackPanel>
 </UserControl>

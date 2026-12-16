@@ -2,6 +2,7 @@ using System.Reactive;
 using Avalonia.Input;
 using ReactiveUI;
 using Rehearse.Core.Input;
+using Rehearse.Features.MainWindow;
 using Rehearse.Features.Settings;
 using Rehearse.Services;
 using Rehearse.Tests.Fakes;
@@ -83,16 +84,29 @@ public class HotkeyServiceTests
         service.RegisterKey(space, playCommand, scope: songScope);
         service.RegisterMouse(mouseBack, songBackCommand);
 
+        var backupService = new FakeBackupService();
+        var loggingService = new FakeLoggingService();
+        var notificationService = new FakeNotificationService();
+        var appUpdate = new AppUpdateViewModel(
+            new FakeAppUpdateService(),
+            settingsService,
+            notificationService,
+            backupService,
+            loggingService);
+
         using (var settingsVm = new SettingsViewModel(
                    settingsService,
                    new FakeSongStateService(),
                    new FakeStorageAnalysisService(),
                    new FakeVideoOptimizationService(),
                    new FakeYouTubeVideoDownloaderService(),
-                   new FakeBackupService(),
+                   backupService,
                    new FakeModalService(),
-                   new FakeNotificationService(),
-                   service))
+                   notificationService,
+                   service,
+                   appUpdate,
+                   new FakeFfmpegPathService(),
+                   new FakeFilePickerService()))
         {
             Assert.Null(service.ResolveKeyCommand(space));
             Assert.Same(settingsVm.NavigateBackCommand, service.ResolveMouseCommand(mouseBack));

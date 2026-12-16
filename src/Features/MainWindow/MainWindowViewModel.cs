@@ -22,6 +22,7 @@ public class MainWindowViewModel : ViewModelBase
     private const double ZoomMax = 3.0;
 
     public NotificationOverlayViewModel NotificationOverlay { get; }
+    public AppUpdateViewModel AppUpdate { get; }
 
     [Reactive] public ViewModelBase? CurrentPage { get; set; }
     [Reactive] public SettingsViewModel? SettingsPage { get; private set; }
@@ -58,6 +59,7 @@ public class MainWindowViewModel : ViewModelBase
         Func<SongDetailViewModel> songDetailViewModelFactory,
         Func<SettingsViewModel> settingsViewModelFactory,
         NotificationOverlayViewModel notificationOverlay,
+        AppUpdateViewModel appUpdate,
         ISettingsService settingsService,
         ISongStateService songStateService,
         ISongDataService songDataService,
@@ -73,6 +75,7 @@ public class MainWindowViewModel : ViewModelBase
         _settingsViewModelFactory = settingsViewModelFactory;
 
         NotificationOverlay = notificationOverlay;
+        AppUpdate = appUpdate;
         CurrentPage = _songSelectViewModel;
 
         _loadSongWaiter.DisposeWith(Disposables);

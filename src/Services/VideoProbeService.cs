@@ -15,11 +15,13 @@ public sealed class VideoProbeService : IVideoProbeService
     private readonly ILoggingService _loggingService;
     private readonly string _cacheDirectory;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _videoLocks = new();
+    private readonly IFfmpegPathService _ffmpegPaths;
     private bool _ffprobeUnavailableLogged;
 
-    public VideoProbeService(ILoggingService loggingService, AppDataPaths? paths = null)
+    public VideoProbeService(ILoggingService loggingService, AppDataPaths? paths = null, IFfmpegPathService? ffmpegPaths = null)
     {
         _loggingService = loggingService;
+        _ffmpegPaths = ffmpegPaths ?? FfmpegPathService.PathOnly;
         _cacheDirectory = (paths ?? AppDataPaths.Default).VideoMetaCacheDirectory;
         Directory.CreateDirectory(_cacheDirectory);
     }
@@ -267,7 +269,7 @@ public sealed class VideoProbeService : IVideoProbeService
     {
         var psi = new ProcessStartInfo
         {
-            FileName = "ffprobe",
+            FileName = _ffmpegPaths.FfprobePath,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,

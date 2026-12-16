@@ -20,14 +20,17 @@ public sealed class VideoOptimizationService : IVideoOptimizationService
     private readonly IVideoProbeService _videoProbeService;
     private readonly ISongDataService _songDataService;
     private readonly ILoggingService _loggingService;
+    private readonly IFfmpegPathService _ffmpegPaths;
 
     public VideoOptimizationService(
         IYouTubeVideoDownloaderService youTubeDownloader,
         IVideoStorageService videoStorageService,
         IVideoProbeService videoProbeService,
         ISongDataService songDataService,
-        ILoggingService loggingService)
+        ILoggingService loggingService,
+        IFfmpegPathService? ffmpegPaths = null)
     {
+        _ffmpegPaths = ffmpegPaths ?? FfmpegPathService.PathOnly;
         _youTubeDownloader = youTubeDownloader;
         _videoStorageService = videoStorageService;
         _videoProbeService = videoProbeService;
@@ -157,7 +160,7 @@ public sealed class VideoOptimizationService : IVideoOptimizationService
                 VideoOptimizationOutcome.Failed,
                 oldBytes,
                 oldBytes,
-                "FFmpeg was not found on PATH. Install FFmpeg to transcode videos locally.");
+                "FFmpeg was not found. Install FFmpeg, or set its folder in Settings > Updates & Tools, to transcode videos locally.");
         }
         catch (Exception ex)
         {
@@ -301,7 +304,7 @@ public sealed class VideoOptimizationService : IVideoOptimizationService
     {
         var psi = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = _ffmpegPaths.FfmpegPath,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,

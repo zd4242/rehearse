@@ -21,4 +21,20 @@ public interface IBackupService
     IReadOnlyList<FileInfo> GetBackupsNewestFirst();
 
     int PruneBackups(int keepCount);
+
+    /// <summary>
+    /// Copies the songs, song state and settings files into their own folder under <c>PreUpdate</c>, which the rolling
+    /// backups never prune. Returns null when there is nothing to copy yet.
+    /// </summary>
+    Task<string?> CreatePreUpdateBackupAsync(string fromVersion, string toVersion);
+
+    IReadOnlyList<PreUpdateBackupInfo> GetPreUpdateBackupsNewestFirst();
 }
+
+public sealed record PreUpdateBackupInfo(
+    string DirectoryPath,
+    string Name,
+    string? FromVersion,
+    string? ToVersion,
+    DateTime CreatedAtLocal,
+    long TotalBytes);

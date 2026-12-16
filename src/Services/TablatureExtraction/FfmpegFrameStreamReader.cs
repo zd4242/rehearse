@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using Rehearse.Services.Contracts;
 using Rehearse.Services.TablatureExtraction.Contracts;
 using Rehearse.Services.TablatureExtraction.Models;
 
@@ -14,11 +15,18 @@ namespace Rehearse.Services.TablatureExtraction;
 /// </summary>
 public sealed class FfmpegFrameStreamReader : IVideoFrameStreamReader
 {
-    private const string _ffmpegMissingMessage = "FFmpeg was not found on PATH. Install FFmpeg to extract tablature from videos.";
+    private readonly IFfmpegPathService _ffmpegPaths;
+
+    public FfmpegFrameStreamReader(IFfmpegPathService? ffmpegPaths = null)
+    {
+        _ffmpegPaths = ffmpegPaths ?? FfmpegPathService.PathOnly;
+    }
+
+    private const string _ffmpegMissingMessage = "FFmpeg was not found. Install FFmpeg, or set its folder in Settings > Updates & Tools, to extract tablature from videos.";
 
     public async Task<VideoStreamProbe> ProbeAsync(string videoPath, CancellationToken cancellationToken = default)
     {
-        var psi = CreateProcessStartInfo("ffprobe");
+        var psi = CreateProcessStartInfo(_ffmpegPaths.FfprobePath);
         psi.ArgumentList.Add("-v");
         psi.ArgumentList.Add("quiet");
         psi.ArgumentList.Add("-print_format");
@@ -49,7 +57,7 @@ public sealed class FfmpegFrameStreamReader : IVideoFrameStreamReader
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var (width, height) = request.OutputSize;
-        var psi = CreateProcessStartInfo("ffmpeg");
+        var psi = CreateProcessStartInfo(_ffmpegPaths.FfmpegPath);
         foreach (var argument in BuildArguments(videoPath, request))
             psi.ArgumentList.Add(argument);
 

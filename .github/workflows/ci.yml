@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache libmpv
+        id: cache-libmpv
+        uses: actions/cache@v4
+        with:
+          path: native/win-x64/libmpv-2.dll
+          key: libmpv-${{ hashFiles('scripts/fetch-libmpv.ps1') }}
+
+      - name: Fetch libmpv
+        if: steps.cache-libmpv.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: powershell -ExecutionPolicy Bypass -File scripts/fetch-libmpv.ps1
+
+      - name: Test
+        run: dotnet test Rehearse.sln -c Release --logger "console;verbosity=minimal"

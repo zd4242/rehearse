@@ -21,6 +21,7 @@ public sealed class LocalVideoThumbnailProvider : IVideoThumbnailService
     private readonly ILoggingService _loggingService;
     private readonly string _cacheDirectory;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _videoLocks = new();
+    private readonly IFfmpegPathService _ffmpegPaths;
     private bool _ffmpegUnavailableLogged;
 
     private sealed record ThumbnailCacheMetadata(
@@ -28,14 +29,15 @@ public sealed class LocalVideoThumbnailProvider : IVideoThumbnailService
         long SourceLastWriteUtcTicks,
         long PositionMilliseconds);
 
-    public LocalVideoThumbnailProvider(ILoggingService loggingService)
-        : this(loggingService, AppDataPaths.Default.ThumbnailsCacheDirectory)
+    public LocalVideoThumbnailProvider(ILoggingService loggingService, IFfmpegPathService? ffmpegPaths = null)
+        : this(loggingService, AppDataPaths.Default.ThumbnailsCacheDirectory, ffmpegPaths)
     {
     }
 
-    public LocalVideoThumbnailProvider(ILoggingService loggingService, string cacheDirectory)
+    public LocalVideoThumbnailProvider(ILoggingService loggingService, string cacheDirectory, IFfmpegPathService? ffmpegPaths = null)
     {
         _loggingService = loggingService;
+        _ffmpegPaths = ffmpegPaths ?? FfmpegPathService.PathOnly;
         _cacheDirectory = cacheDirectory;
         Directory.CreateDirectory(_cacheDirectory);
     }
@@ -208,7 +210,7 @@ public sealed class LocalVideoThumbnailProvider : IVideoThumbnailService
     {
         var psi = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = _ffmpegPaths.FfmpegPath,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardError = true,

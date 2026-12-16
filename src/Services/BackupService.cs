@@ -10,8 +10,11 @@ public class BackupService : IBackupService
     private const string _backupFilePrefix = "songs_backup_";
     private const string _backupFileExtension = ".json";
     private const int _backupsToKeep = 10;
+    private const string _preUpdateDirectoryName = "PreUpdate";
+    private const string _preUpdateManifestName = "manifest.json";
 
     private readonly string _defaultBackupDirectory;
+    private readonly AppDataPaths _paths;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILoggingService _loggingService;
     private readonly ISettingsService _settingsService;
@@ -31,6 +34,7 @@ public class BackupService : IBackupService
         };
 
         _defaultBackupDirectory = paths.DefaultBackupsDirectory;
+        _paths = paths;
     }
 
     public string BackupDirectory
@@ -126,4 +130,74 @@ public class BackupService : IBackupService
     {
         PruneBackups(_backupsToKeep);
     }
+
+    public async Task<string?> CreatePreUpdateBackupAsync(string fromVersion, string toVersion)
+    {
+        string[] sources = [_paths.SongsFilePath, _paths.SongStateFilePath, _paths.SettingsFilePath];
+        var existing = sources.Where(File.Exists).ToList();
+        if (existing.Count == 0)
+            return null;
+
+        var name = $"v{SafeName(fromVersion)}_to_v{SafeName(toVersion)}_{DateTime.Now:yyyyMMdd_HHmmss}";
+        var directory = Path.Combine(BackupDirectory, _preUpdateDirectoryName, name);
+        Directory.CreateDirectory(directory);
+
+        // Raw copies, so the snapshot holds exactly what this version wrote before the next one reads it.
+        foreach (var source in existing)
+            await CopyFileAsync(source, Path.Combine(directory, Path.GetFileName(source)));
+
+        var manifest = new PreUpdateManifest(fromVersion, toVersion, DateTime.UtcNow, [.. existing.Select(Path.GetFileName)!]);
+        await AtomicFile.WriteAsync(Path.Combine(directory, _preUpdateManifestName),
+            stream => JsonSerializer.SerializeAsync(stream, manifest, _jsonOptions));
+
+        _loggingService.Information($"Created pre-update backup: {directory}");
+        return directory;
+    }
+
+    public IReadOnlyList<PreUpdateBackupInfo> GetPreUpdateBackupsNewestFirst()
+    {
+        var root = new DirectoryInfo(Path.Combine(BackupDirectory, _preUpdateDirectoryName));
+        if (!root.Exists)
+            return [];
+
+        return root.EnumerateDirectories()
+            .Select(ToPreUpdateInfo)
+            .OrderByDescending(info => info.CreatedAtLocal)
+            .ToList();
+    }
+
+    private PreUpdateBackupInfo ToPreUpdateInfo(DirectoryInfo directory)
+    {
+        string? from = null;
+        string? to = null;
+        try
+        {
+            var manifestPath = Path.Combine(directory.FullName, _preUpdateManifestName);
+            if (File.Exists(manifestPath))
+            {
+                var manifest = JsonSerializer.Deserialize<PreUpdateManifest>(File.ReadAllText(manifestPath), _jsonOptions);
+                from = manifest?.FromVersion;
+                to = manifest?.ToVersion;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            _loggingService.Warning($"Could not read the manifest of {directory.Name}: {ex.Message}");
+        }
+
+        var bytes = directory.EnumerateFiles().Sum(f => f.Length);
+        return new PreUpdateBackupInfo(directory.FullName, directory.Name, from, to, directory.CreationTime, bytes);
+    }
+
+    private static async Task CopyFileAsync(string source, string destination)
+    {
+        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        await using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None);
+        await input.CopyToAsync(output);
+    }
+
+    private static string SafeName(string version) =>
+        string.Concat(version.Select(c => char.IsLetterOrDigit(c) || c is '.' or '-' ? c : '_'));
+
+    private sealed record PreUpdateManifest(string FromVersion, string ToVersion, DateTime CreatedAtUtc, string[] Files);
 }

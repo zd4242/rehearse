@@ -1,0 +1,148 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:mainWindow="clr-namespace:Rehearse.Features.MainWindow"
+             x:Class="Rehearse.Features.MainWindow.Updates.UpdatePillView"
+             x:DataType="mainWindow:AppUpdateViewModel"
+             IsVisible="{Binding IsShown}"
+             mc:Ignorable="d">
+
+    <UserControl.Styles>
+        <Style Selector="Button.updatePill">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Background" Value="#1EFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#28FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.updatePill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#30FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#40FFFFFF"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.updatePill:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#40FFFFFF"/>
+        </Style>
+
+        <Style Selector="Ellipse.statusDot">
+            <Setter Property="Width" Value="7"/>
+            <Setter Property="Height" Value="7"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Ellipse.statusDot.available">
+            <Setter Property="Fill" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="Ellipse.statusDot.downloading">
+            <Setter Property="Fill" Value="{DynamicResource InfoBrush}"/>
+        </Style>
+        <Style Selector="Ellipse.statusDot.ready">
+            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+
+        <Style Selector="Button.link">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.link:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForeground}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Button Classes="updatePill"
+            AutomationProperties.Name="{Binding Label, StringFormat='App update: {0}'}"
+            ToolTip.Tip="{Binding Message}"
+            ToolTip.Placement="Bottom"
+            ToolTip.VerticalOffset="6">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse Classes="statusDot"
+                     Classes.available="{Binding IsAvailable}"
+                     Classes.downloading="{Binding IsDownloading}"
+                     Classes.ready="{Binding IsReady}"/>
+            <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="330" Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="APP UPDATE"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentHoverBrush}"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding SizeText}"
+                                   Classes="helperText"
+                                   IsVisible="{Binding !IsReady}"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding Message}"
+                                   FontSize="13"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource PrimaryForeground}"
+                                   TextWrapping="Wrap"/>
+                        <TextBlock Text="Your songs and settings are backed up automatically before updating."
+                                   Classes="helperText"/>
+                    </StackPanel>
+
+                    <ProgressBar Minimum="0"
+                                 Maximum="100"
+                                 Value="{Binding Percent}"
+                                 IsVisible="{Binding IsDownloading}"/>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                            <Button Classes="link"
+                                    Content="What's new"
+                                    Command="{Binding OpenReleaseNotesCommand}"/>
+                            <Button Classes="link"
+                                    Content="Skip this version"
+                                    Command="{Binding SkipVersionCommand}"
+                                    IsVisible="{Binding IsAvailable}"/>
+                            <Button Classes="link"
+                                    Content="Hide"
+                                    Command="{Binding HideCommand}"
+                                    IsVisible="{Binding IsReady}"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button Classes="accent compact"
+                                    Content="Download Update"
+                                    Command="{Binding DownloadCommand}"
+                                    IsVisible="{Binding IsAvailable}"/>
+                            <Button Classes="subtle compact"
+                                    Content="Cancel"
+                                    Command="{Binding CancelDownloadCommand}"
+                                    IsVisible="{Binding IsDownloading}"/>
+                            <Button Classes="accent compact"
+                                    Content="Restart Now"
+                                    Command="{Binding RestartNowCommand}"
+                                    IsVisible="{Binding IsReady}"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>

@@ -49,4 +49,13 @@ public class AppSettings
     public bool TablatureFollowVideoByDefault { get; set; } = true;
     public bool ShowTablatureLineHighlight { get; set; } = true;
     public bool ShowTablaturePlayhead { get; set; } = true;
+
+    // Updates & Tools
+    public AppUpdateMode UpdateMode { get; set; } = AppUpdateMode.Automatic;
+    public string? SkippedAppVersion { get; set; }
+    public DateTimeOffset? LastUpdateCheckAt { get; set; }
+    public string? LastRunVersion { get; set; }
+
+    /// <summary>The folder holding ffmpeg and ffprobe; null looks for the bundled copy, then the PATH.</summary>
+    public string? FfmpegDirectory { get; set; }
 }

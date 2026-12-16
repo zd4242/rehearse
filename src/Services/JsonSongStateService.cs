@@ -11,7 +11,6 @@ namespace Rehearse.Services;
 
 public class JsonSongStateService : ISongStateService, IDisposable
 {
-    private const string _appDataFolderName = "Rehearse";
     private const string _saveFileName = "song-state.json";
     private static readonly TimeSpan _debounceDelay = TimeSpan.FromMilliseconds(1000);
 
@@ -29,8 +28,8 @@ public class JsonSongStateService : ISongStateService, IDisposable
 
     public IObservable<bool> HasSavedStates => _hasSavedStatesSubject.AsObservable();
 
-    public JsonSongStateService(ILoggingService loggingService)
-        : this(loggingService, GetDefaultDataDirectory())
+    public JsonSongStateService(ILoggingService loggingService, AppDataPaths? paths = null)
+        : this(loggingService, (paths ?? AppDataPaths.Default).RootDirectory)
     {
     }
 
@@ -46,11 +45,6 @@ public class JsonSongStateService : ISongStateService, IDisposable
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
     }
-
-    private static string GetDefaultDataDirectory() =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            _appDataFolderName);
 
     public async Task LoadAsync()
     {

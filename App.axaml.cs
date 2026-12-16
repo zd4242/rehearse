@@ -25,6 +25,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using ReactiveUI;
 using Rehearse.Enums;
+using Rehearse.Features.Settings.Updates;
 
 namespace Rehearse;
 
@@ -50,7 +51,10 @@ public partial class App : Application
         services.AddSingleton<ISongDataService, JsonSongDataService>();
         services.AddSingleton<IImageStorageService, FileImageStorageService>();
         services.AddSingleton<INotificationService, NotificationService>();
-        services.AddSingleton<ILoggingService, ConsoleLoggingService>();
+        services.AddSingleton<ILoggingService, FileLoggingService>();
+        services.AddSingleton<IFfmpegPathService, FfmpegPathService>();
+        services.AddSingleton<IAppUpdateService, AppUpdateService>();
+        services.AddSingleton<AppUpdateViewModel>();
         services.AddSingleton<IBackupService, BackupService>();
         services.AddSingleton<IModalService, ModalService>();
         services.AddSingleton<IAudioPlaybackService, AudioPlaybackService>();
@@ -156,19 +160,27 @@ public partial class App : Application
 
                 desktop.ShutdownRequested += (_, _) => mainWindowViewModel.FlushPendingSongState();
 
+                // Once everything is saved, copy the data aside if a downloaded update is waiting to be installed.
+                desktop.Exit += (_, _) => mainWindowViewModel.AppUpdate.PrepareForExit();
+                mainWindowViewModel.AppUpdate.RestartRequested.Subscribe(_ => desktop.MainWindow.Close());
+                Program.Primary?.Listen(() => Dispatcher.UIThread.Post(() => BringToFront(desktop.MainWindow)));
+
                 // Register hotkey service
                 if (_serviceProvider!.GetRequiredService<IHotkeyService>() is HotkeyService concreteHotkeyService)
                 {
                     concreteHotkeyService.SetTopLevel(desktop.MainWindow);
                 }
 
-                desktop.MainWindow.Opened += (_, _) => StartupWarmup.Start(_serviceProvider!);
+                desktop.MainWindow.Opened += (_, _) =>
+                {
+                    StartupWarmup.Start(_serviceProvider!);
+                    mainWindowViewModel.AppUpdate.Start();
+                };
             }
             catch (Exception ex)
             {
-                var logPath = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Rehearse", "startup-error.log");
+                var logPath = _serviceProvider!.GetRequiredService<AppDataPaths>().StartupErrorLogPath;
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(logPath)!);
                 System.IO.File.WriteAllText(logPath, ex.ToString());
                 throw;
             }
@@ -199,6 +211,17 @@ public partial class App : Application
             loggingService.Error("Unobserved task exception", e.Exception);
             e.SetObserved();
         };
+    }
+
+    private static void BringToFront(Window? window)
+    {
+        if (window is null)
+            return;
+
+        if (window.WindowState == WindowState.Minimized)
+            window.WindowState = WindowState.Normal;
+
+        window.Activate();
     }
 
     private static void ApplyTheme(AppTheme theme)

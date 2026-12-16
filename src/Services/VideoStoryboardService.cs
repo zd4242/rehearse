@@ -9,14 +9,14 @@ public sealed class VideoStoryboardService : IVideoStoryboardService, IDisposabl
     private readonly LocalVideoStoryboardProvider _localProvider;
     private readonly YouTubeStoryboardProvider _youTubeProvider;
 
-    public VideoStoryboardService(ILoggingService loggingService)
-        : this(loggingService, AppDataPaths.Default)
+    public VideoStoryboardService(ILoggingService loggingService, IFfmpegPathService? ffmpegPaths = null)
+        : this(loggingService, AppDataPaths.Default, ffmpegPaths)
     {
     }
 
-    public VideoStoryboardService(ILoggingService loggingService, AppDataPaths paths)
+    public VideoStoryboardService(ILoggingService loggingService, AppDataPaths paths, IFfmpegPathService? ffmpegPaths = null)
     {
-        _localProvider = new LocalVideoStoryboardProvider(loggingService, paths.StoryboardsCacheDirectory);
+        _localProvider = new LocalVideoStoryboardProvider(loggingService, paths.StoryboardsCacheDirectory, ffmpegPaths);
         _youTubeProvider = new YouTubeStoryboardProvider(loggingService);
     }
 

@@ -25,6 +25,7 @@ public sealed class LocalVideoStoryboardProvider
     private readonly ILoggingService _loggingService;
     private readonly string _cacheDirectory;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _videoLocks = new();
+    private readonly IFfmpegPathService _ffmpegPaths;
     private bool _ffmpegUnavailableLogged;
 
     private sealed record StoryboardCacheMetadata(
@@ -37,14 +38,15 @@ public sealed class LocalVideoStoryboardProvider
         double IntervalSeconds,
         int FrameCount);
 
-    public LocalVideoStoryboardProvider(ILoggingService loggingService)
-        : this(loggingService, AppDataPaths.Default.StoryboardsCacheDirectory)
+    public LocalVideoStoryboardProvider(ILoggingService loggingService, IFfmpegPathService? ffmpegPaths = null)
+        : this(loggingService, AppDataPaths.Default.StoryboardsCacheDirectory, ffmpegPaths)
     {
     }
 
-    public LocalVideoStoryboardProvider(ILoggingService loggingService, string cacheDirectory)
+    public LocalVideoStoryboardProvider(ILoggingService loggingService, string cacheDirectory, IFfmpegPathService? ffmpegPaths = null)
     {
         _loggingService = loggingService;
+        _ffmpegPaths = ffmpegPaths ?? FfmpegPathService.PathOnly;
         _cacheDirectory = cacheDirectory;
         Directory.CreateDirectory(_cacheDirectory);
     }
@@ -219,7 +221,7 @@ public sealed class LocalVideoStoryboardProvider
 
         var psi = new ProcessStartInfo
         {
-            FileName = "ffmpeg",
+            FileName = _ffmpegPaths.FfmpegPath,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardError = true,

@@ -7,12 +7,14 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Core.Input;
+using Rehearse.Features.MainWindow;
 using Rehearse.Features.Settings.Appearance;
 using Rehearse.Features.Settings.Backup;
 using Rehearse.Features.Settings.Playback;
 using Rehearse.Features.Settings.PracticeState;
 using Rehearse.Features.Settings.SongList;
 using Rehearse.Features.Settings.Storage;
+using Rehearse.Features.Settings.Updates;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 
@@ -27,6 +29,7 @@ public class SettingsViewModel : ViewModelBase
     public PracticeStateSettingsViewModel PracticeState { get; }
     public StorageSettingsViewModel Storage { get; }
     public BackupSettingsViewModel Backup { get; }
+    public UpdatesSettingsViewModel Updates { get; }
     public SongListSettingsViewModel SongList { get; }
 
     public IReadOnlyList<SettingsCategoryItem> Categories { get; }
@@ -63,13 +66,18 @@ public class SettingsViewModel : ViewModelBase
         IBackupService backupService,
         IModalService modalService,
         INotificationService notificationService,
-        IHotkeyService hotkeyService)
+        IHotkeyService hotkeyService,
+        AppUpdateViewModel appUpdate,
+        IFfmpegPathService ffmpegPathService,
+        IFilePickerService filePickerService)
     {
         Appearance = new AppearanceSettingsViewModel(settingsService).DisposeWith(Disposables);
         Playback = new PlaybackSettingsViewModel(settingsService).DisposeWith(Disposables);
         PracticeState = new PracticeStateSettingsViewModel(
             settingsService, songStateService, modalService, notificationService).DisposeWith(Disposables);
-        Backup = new BackupSettingsViewModel(settingsService).DisposeWith(Disposables);
+        Backup = new BackupSettingsViewModel(settingsService, backupService, filePickerService).DisposeWith(Disposables);
+        Updates = new UpdatesSettingsViewModel(
+            settingsService, appUpdate, ffmpegPathService, filePickerService, notificationService).DisposeWith(Disposables);
         Storage = new StorageSettingsViewModel(
             storageAnalysisService,
             videoOptimizationService,
@@ -89,6 +97,7 @@ public class SettingsViewModel : ViewModelBase
             new SettingsCategoryItem("Storage", Storage),
             new SettingsCategoryItem("Backup", Backup),
             new SettingsCategoryItem("Song List", SongList),
+            new SettingsCategoryItem("Updates & Tools", Updates),
         ];
 
         _selectedCategory = Categories[0];
