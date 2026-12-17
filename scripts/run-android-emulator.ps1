@@ -1,6 +1,7 @@
 param(
     [string]$AvdName = "rehearse_pixel",
     [string]$Configuration = "Debug",
+    [string]$RuntimeIdentifier = "android-x64",
     [switch]$ColdBoot
 )
 
@@ -56,7 +57,7 @@ else {
     Write-Host "Android emulator is already running."
 }
 
-Write-Host "Building, deploying, and launching Rehearse.Android ($Configuration)..."
+Write-Host "Building, deploying, and launching Rehearse.Android ($Configuration, $RuntimeIdentifier)..."
 $projectPath = Join-Path $repoRoot "Rehearse.Android\Rehearse.Android.csproj"
-& dotnet build $projectPath -t:Run -c $Configuration
+& dotnet build $projectPath -t:Run -c $Configuration -p:RuntimeIdentifier=$RuntimeIdentifier
 exit $LASTEXITCODE
