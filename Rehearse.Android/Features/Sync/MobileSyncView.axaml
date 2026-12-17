@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sync="using:Rehearse.Mobile.Features.Sync"
+             x:Class="Rehearse.Mobile.Features.Sync.MobileSyncView"
+             x:DataType="sync:MobileSyncViewModel"
+             Background="{DynamicResource DeepBackground}">
+
+    <Grid RowDefinitions="Auto,*">
+        <!-- Header -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource TitleBarBackground}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="8,10">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <Button Grid.Column="0"
+                        Classes="mobileSubtle"
+                        Padding="10,8"
+                        Command="{Binding BackCommand}">
+                    <PathIcon Width="16" Height="16"
+                              Foreground="{DynamicResource PrimaryForeground}"
+                              Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"/>
+                </Button>
+                <TextBlock Grid.Column="1"
+                           Text="Wi-Fi Sync"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryForeground}"/>
+            </Grid>
+        </Border>
+
+        <!-- Body -->
+        <ScrollViewer Grid.Row="1" Padding="16">
+            <StackPanel Spacing="16">
+
+                <!-- Status / Error Banners -->
+                <Border Background="{DynamicResource AccentSubtleBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,10"
+                        IsVisible="{Binding StatusBanner, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding StatusBanner}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource PrimaryForeground}"/>
+                </Border>
+
+                <Border Background="{DynamicResource DangerBackground}"
+                        BorderBrush="{DynamicResource ErrorBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,10"
+                        IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource PrimaryForeground}"/>
+                </Border>
+
+                <!-- Sync Progress -->
+                <Border Background="{DynamicResource CardBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14"
+                        IsVisible="{Binding IsBusy}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding ProgressText}"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource PrimaryForeground}"/>
+                        <ProgressBar Minimum="0"
+                                     Maximum="1"
+                                     Value="{Binding ProgressFraction}"
+                                     Height="6"
+                                     Foreground="{DynamicResource AccentBrush}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Paired PC Card -->
+                <Border Background="{DynamicResource CardBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="16"
+                        IsVisible="{Binding IsPaired}">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{Binding PairedServerName}"
+                                       FontSize="16"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryForeground}"/>
+                            <TextBlock Text="{Binding PairedServerUrl}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource SubtleForeground}"/>
+                            <TextBlock Text="{Binding LastSyncedText}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource MutedForeground}"/>
+                            <TextBlock Text="{Binding CacheStatsText}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubtleForeground}"/>
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Button Grid.Column="0"
+                                    Classes="mobilePrimary"
+                                    Content="Sync Now"
+                                    Command="{Binding SyncNowCommand}"/>
+                            <Button Grid.Column="1"
+                                    Classes="mobileSubtle"
+                                    Content="Forget"
+                                    Command="{Binding ForgetServerCommand}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Pair a Desktop PC -->
+                <Border Background="{DynamicResource CardBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="16"
+                        IsVisible="{Binding !IsPaired}">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Connect to Desktop Rehearse"
+                                       FontSize="16"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryForeground}"/>
+                            <TextBlock Text="Open the phone icon in Desktop Rehearse's title bar on the same Wi-Fi network to display a 6-digit pairing PIN."
+                                       FontSize="13"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource MutedForeground}"/>
+                        </StackPanel>
+
+                        <!-- Discovered PCs -->
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Discovered on Wi-Fi"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource SubtleForeground}"/>
+
+                            <TextBlock Text="Listening for Desktop Rehearse on your local network..."
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource MutedForeground}"
+                                       IsVisible="{Binding !HasDiscoveredServers}"/>
+
+                            <ItemsControl ItemsSource="{Binding DiscoveredServers}"
+                                          IsVisible="{Binding HasDiscoveredServers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="sync:DiscoveredServerItemViewModel">
+                                        <Button Classes="mobileSubtle"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Margin="0,0,0,6"
+                                                Command="{Binding $parent[UserControl].((sync:MobileSyncViewModel)DataContext).SelectDiscoveredServerCommand}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{Binding HostName}"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource PrimaryForeground}"/>
+                                                <TextBlock Text="{Binding AddressText}"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource SubtleForeground}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- Manual IP fallback -->
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Desktop Address (IP:Port)"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource MutedForeground}"/>
+                            <TextBox Text="{Binding ManualServerAddress}"
+                                     Watermark="e.g. 192.168.1.42:47832"/>
+                        </StackPanel>
+
+                        <!-- 6-digit PIN -->
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="6-Digit Pairing PIN"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource MutedForeground}"/>
+                            <TextBox Text="{Binding PairingPin}"
+                                     Watermark="000 000"
+                                     MaxLength="7"/>
+                        </StackPanel>
+
+                        <Button Classes="mobilePrimary"
+                                Content="Pair &amp; Sync"
+                                HorizontalAlignment="Stretch"
+                                Command="{Binding PairAndSyncCommand}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

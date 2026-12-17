@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mobileSync="clr-namespace:Rehearse.Features.Shared.Modals.MobileSync"
+             x:Class="Rehearse.Features.Shared.Modals.MobileSync.MobileSyncModalView"
+             x:DataType="mobileSync:MobileSyncModalViewModel">
+
+    <Border Padding="24" MinWidth="400" MaxWidth="480">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Sync to Android"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource PrimaryForeground}"/>
+                <TextBlock Text="Open the Rehearse Android app on the same Wi-Fi network and tap Sync."
+                           FontSize="12.5"
+                           Foreground="{DynamicResource MutedForeground}"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <!-- PIN Display -->
+            <Border Background="{DynamicResource CardBackground}"
+                    BorderBrush="{DynamicResource AccentBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="18,14"
+                    IsVisible="{Binding HasActivePin}">
+                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                    <TextBlock Text="PAIRING PIN"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               LetterSpacing="1.5"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource SubtleForeground}"/>
+                    <TextBlock Text="{Binding FormattedPin}"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               LetterSpacing="4"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource PrimaryForeground}"/>
+                    <TextBlock Text="Enter this once on a new phone. Already paired phones sync in 1 tap."
+                               FontSize="11.5"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource MutedForeground}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Status & Manual Fallback Address -->
+            <Border Background="{DynamicResource CardBackground}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14,10">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding StatusMessage}"
+                               FontSize="13"
+                               Foreground="{DynamicResource PrimaryForeground}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding AddressSummary, StringFormat='Manual address: {0}'}"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource SubtleForeground}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding LastError}"
+                               FontSize="12"
+                               Foreground="{DynamicResource ErrorBrush}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding LastError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+            </Border>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Button Grid.Column="0"
+                        Content="New PIN"
+                        Classes="subtle"
+                        Command="{Binding NewPinCommand}"/>
+                <Button Grid.Column="2"
+                        Content="Done"
+                        Classes="accent"
+                        MinWidth="88"
+                        Command="{Binding CloseCommand}"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -7,6 +7,7 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Rehearse.Core;
 using Rehearse.Features.Settings;
+using Rehearse.Features.Shared.Modals.MobileSync;
 using Rehearse.Features.Shared.Notifications;
 using Rehearse.Features.SongDetail;
 using Rehearse.Features.SongSelect;
@@ -34,6 +35,8 @@ public class MainWindowViewModel : ViewModelBase
     private readonly ISettingsService _settingsService;
     private readonly ISongStateService _songStateService;
     private readonly ISongDataService _songDataService;
+    private readonly IModalService _modalService;
+    private readonly IMobileSyncServer _mobileSyncServer;
     private readonly SongSelectViewModel _songSelectViewModel;
     private readonly Func<SongDetailViewModel> _songDetailViewModelFactory;
     private readonly Func<SettingsViewModel> _settingsViewModelFactory;
@@ -47,6 +50,7 @@ public class MainWindowViewModel : ViewModelBase
     private readonly SerialDisposable _settingsOpenSong = new();
 
     public ICommand OpenSettingsCommand { get; }
+    public ICommand OpenMobileSyncCommand { get; }
     public ReactiveCommand<Unit, Unit> ZoomInCommand { get; }
     public ReactiveCommand<Unit, Unit> ZoomOutCommand { get; }
     public ReactiveCommand<Unit, Unit> ResetZoomCommand { get; }
@@ -64,11 +68,14 @@ public class MainWindowViewModel : ViewModelBase
         ISongStateService songStateService,
         ISongDataService songDataService,
         IModalService modalService,
+        IMobileSyncServer mobileSyncServer,
         ILoggingService loggingService)
     {
         _settingsService = settingsService;
         _songStateService = songStateService;
         _songDataService = songDataService;
+        _modalService = modalService;
+        _mobileSyncServer = mobileSyncServer;
         _songSelectViewModel = songSelectViewModelFactory();
         _loggingService = loggingService;
         _songDetailViewModelFactory = songDetailViewModelFactory;
@@ -108,6 +115,9 @@ public class MainWindowViewModel : ViewModelBase
 
         OpenSettingsCommand = ReactiveCommand.Create(OpenSettings, canOpenSettings);
 
+        var canOpenMobileSync = modalService.IsModalOpenObservable.Select(isModalOpen => !isModalOpen);
+        OpenMobileSyncCommand = ReactiveCommand.Create(OpenMobileSync, canOpenMobileSync);
+
         var canZoomIn = this.WhenAnyValue(x => x.UiScale).Select(s => s < ZoomMax);
         var canZoomOut = this.WhenAnyValue(x => x.UiScale).Select(s => s > ZoomMin);
         var canReset = this.WhenAnyValue(x => x.UiScale).Select(s => Math.Abs(s - 1.0) > 0.001);
@@ -115,6 +125,12 @@ public class MainWindowViewModel : ViewModelBase
         ZoomInCommand = ReactiveCommand.Create(() => AdjustZoom(+ZoomStep), canZoomIn);
         ZoomOutCommand = ReactiveCommand.Create(() => AdjustZoom(-ZoomStep), canZoomOut);
         ResetZoomCommand = ReactiveCommand.Create(() => _settingsService.Update(s => s.UiScale = 1.0), canReset);
+    }
+
+    private void OpenMobileSync()
+    {
+        var modalVm = new MobileSyncModalViewModel(_mobileSyncServer, _settingsService, _modalService);
+        _modalService.ShowModal(modalVm);
     }
 
     private void AdjustZoom(double delta)

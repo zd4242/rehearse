@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:mobileSync="clr-namespace:Rehearse.Features.Settings.MobileSync"
+             x:Class="Rehearse.Features.Settings.MobileSync.MobileSyncSettingsView"
+             x:DataType="mobileSync:MobileSyncSettingsViewModel"
+             mc:Ignorable="d">
+
+    <StackPanel Spacing="24">
+        <!-- Background Sync Toggle -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Keep Sync Server Running" Classes="settingTitle"/>
+            <TextBlock Text="Automatically listen on your local Wi-Fi while Desktop Rehearse is open so paired Android devices can sync anytime without opening the sync dialog."
+                       Classes="settingDescription"
+                       TextWrapping="Wrap"/>
+            <ToggleSwitch IsChecked="{Binding MobileSyncAutoStart}"
+                          OnContent="Listening while open"
+                          OffContent="On-demand only"
+                          Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Server Status & Controls -->
+        <Border Background="{DynamicResource CardBackground}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16">
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Local Wi-Fi Sync Server" Classes="settingTitle"/>
+                    <TextBlock Text="{Binding StatusMessage}"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource MutedForeground}"/>
+                    <TextBlock Text="{Binding ServerAddressText, StringFormat='Address: {0}'}"
+                               FontSize="12"
+                               Foreground="{DynamicResource SubtleForeground}"/>
+                    <TextBlock Text="{Binding LastError}"
+                               FontSize="12"
+                               Foreground="{DynamicResource ErrorBrush}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding LastError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+
+                <!-- Active PIN banner -->
+                <Border Background="{DynamicResource AccentSubtleBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="14,10"
+                        IsVisible="{Binding HasActivePin}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="One-Time Pairing PIN (expires in 5 min)"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource MutedForeground}"/>
+                            <TextBlock Text="{Binding FormattedPin}"
+                                       FontSize="24"
+                                       FontWeight="Bold"
+                                       LetterSpacing="3"
+                                       Foreground="{DynamicResource PrimaryForeground}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="Cancel"
+                                Classes="subtle"
+                                VerticalAlignment="Center"
+                                Command="{Binding CancelPairingCommand}"/>
+                    </Grid>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Pair New Device"
+                            Classes="accent"
+                            Command="{Binding StartPairingCommand}"/>
+                    <Button Content="Stop Server"
+                            Classes="subtle"
+                            Command="{Binding ToggleServerCommand}"
+                            IsVisible="{Binding IsServerRunning}"/>
+                    <Button Content="Start Server"
+                            Classes="subtle"
+                            Command="{Binding ToggleServerCommand}"
+                            IsVisible="{Binding !IsServerRunning}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Paired Devices -->
+        <StackPanel Spacing="8">
+            <TextBlock Text="Paired Android Devices" Classes="settingTitle"/>
+            <TextBlock Text="No devices paired yet. Click 'Pair New Device' or open the Mobile Sync icon in the title bar to pair your phone."
+                       Classes="settingDescription"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding !HasPairedDevices}"/>
+
+            <ItemsControl ItemsSource="{Binding PairedDevices}"
+                          IsVisible="{Binding HasPairedDevices}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="mobileSync:PairedDeviceItemViewModel">
+                        <Border Background="{DynamicResource CardBackground}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="12,10"
+                                Margin="0,0,0,8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DeviceName}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryForeground}"/>
+                                    <TextBlock Text="{Binding DetailsText}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource SubtleForeground}"/>
+                                </StackPanel>
+                                <Button Grid.Column="1"
+                                        Content="Revoke"
+                                        Classes="subtle"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding RevokeCommand}"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

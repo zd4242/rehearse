@@ -58,4 +58,19 @@ public class AppSettings
 
     /// <summary>The folder holding ffmpeg and ffprobe; null looks for the bundled copy, then the PATH.</summary>
     public string? FfmpegDirectory { get; set; }
+
+    // Mobile Sync
+    public bool MobileSyncAutoStart { get; set; } = false;
+    public int MobileSyncPort { get; set; } = 47832;
+    public Guid MobileSyncServerId { get; set; } = Guid.NewGuid();
+    public List<PairedMobileDevice> PairedMobileDevices { get; set; } = [];
+}
+
+public class PairedMobileDevice
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string DeviceName { get; set; } = string.Empty;
+    public string TokenHash { get; set; } = string.Empty;
+    public DateTimeOffset PairedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? LastSyncedAtUtc { get; set; }
 }

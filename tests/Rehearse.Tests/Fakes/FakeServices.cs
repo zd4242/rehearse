@@ -241,3 +241,19 @@ public sealed class FakeAppUpdateService : IAppUpdateService
 
     public void RestartAfterExit(bool restart = true) => RestartRequested = restart;
 }
+
+public sealed class FakeMobileSyncServer : IMobileSyncServer
+{
+    private readonly BehaviorSubject<MobileSyncServerState> _state = new(
+        new MobileSyncServerState(false, 47832, [], null, null, "Off", null));
+
+    public MobileSyncServerState CurrentState => _state.Value;
+    public IObservable<MobileSyncServerState> StateChanged => _state;
+
+    public void Start(bool enablePairing = false) { }
+    public void Stop() { }
+    public string StartPairingWindow(TimeSpan? duration = null) => "123456";
+    public void CancelPairingWindow() { }
+    public Task RevokeDeviceAsync(Guid deviceId) => Task.CompletedTask;
+    public void Dispose() => _state.Dispose();
+}

@@ -13,6 +13,7 @@ using Rehearse.Features.SongSelect.Components.AddSongModal;
 using Rehearse.Models.Media;
 using Rehearse.Services;
 using Rehearse.Services.Contracts;
+using Rehearse.Services.MobileSync;
 using Rehearse.Services.TablatureExtraction;
 using Rehearse.Services.TablatureExtraction.Contracts;
 using MainWindow = Rehearse.Features.MainWindow.MainWindow;
@@ -71,6 +72,11 @@ public partial class App : Application
         services.AddSingleton<IVideoOptimizationService, VideoOptimizationService>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
         services.AddSingleton<IMediaLinkService, MediaLinkService>();
+        services.AddSingleton<IMobileSyncServer>(sp =>
+            new LanSyncServer(
+                sp.GetRequiredService<AppDataPaths>(),
+                sp.GetRequiredService<ISettingsService>(),
+                sp.GetRequiredService<ILoggingService>()));
 
         // Tablature extraction
         services.AddSingleton<StaffCombRegionDetector>();
@@ -161,7 +167,11 @@ public partial class App : Application
                 desktop.ShutdownRequested += (_, _) => mainWindowViewModel.FlushPendingSongState();
 
                 // Once everything is saved, copy the data aside if a downloaded update is waiting to be installed.
-                desktop.Exit += (_, _) => mainWindowViewModel.AppUpdate.PrepareForExit();
+                desktop.Exit += (_, _) =>
+                {
+                    _serviceProvider!.GetRequiredService<IMobileSyncServer>().Dispose();
+                    mainWindowViewModel.AppUpdate.PrepareForExit();
+                };
                 mainWindowViewModel.AppUpdate.RestartRequested.Subscribe(_ => desktop.MainWindow.Close());
                 Program.Primary?.Listen(() => Dispatcher.UIThread.Post(() => BringToFront(desktop.MainWindow)));
 
@@ -175,6 +185,8 @@ public partial class App : Application
                 {
                     StartupWarmup.Start(_serviceProvider!);
                     mainWindowViewModel.AppUpdate.Start();
+                    if (settingsService.Current.MobileSyncAutoStart)
+                        _serviceProvider!.GetRequiredService<IMobileSyncServer>().Start(enablePairing: false);
                 };
             }
             catch (Exception ex)

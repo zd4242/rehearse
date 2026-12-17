@@ -1,0 +1,278 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:songList="using:Rehearse.Mobile.Features.SongList"
+             x:Class="Rehearse.Mobile.Features.SongList.MobileSongListView"
+             x:DataType="songList:MobileSongListViewModel"
+             Background="{DynamicResource DeepBackground}">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
+        <!-- Top Bar -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource TitleBarBackground}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="14,12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="Rehearse"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryForeground}"/>
+                    <TextBlock Text="{Binding SummaryText}"
+                               FontSize="12"
+                               Foreground="{DynamicResource SubtleForeground}"
+                               IsVisible="{Binding HasAnySongs}"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Classes="mobilePrimary"
+                        Padding="14,8"
+                        Content="Sync"
+                        Command="{Binding QuickSyncCommand}"
+                        IsEnabled="{Binding !IsQuickSyncing}"/>
+
+                <Button Grid.Column="2"
+                        Classes="mobileSubtle"
+                        Padding="10,8"
+                        Command="{Binding OpenSyncSettingsCommand}">
+                    <PathIcon Width="16" Height="16"
+                              Foreground="{DynamicResource PrimaryForeground}"
+                              Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.68 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Inline Quick-Sync Progress / Toast -->
+        <StackPanel Grid.Row="1">
+            <Border Background="{DynamicResource CardBackground}"
+                    BorderBrush="{DynamicResource AccentBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="14,10"
+                    IsVisible="{Binding IsQuickSyncing}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding QuickSyncStatus}"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource PrimaryForeground}"/>
+                    <ProgressBar Minimum="0"
+                                 Maximum="1"
+                                 Value="{Binding QuickSyncProgress}"
+                                 Height="5"
+                                 Foreground="{DynamicResource AccentBrush}"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{DynamicResource AccentSubtleBrush}"
+                    BorderBrush="{DynamicResource AccentBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="14,8"
+                    IsVisible="{Binding SyncToastMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding SyncToastMessage}"
+                           FontSize="12.5"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource PrimaryForeground}"/>
+            </Border>
+        </StackPanel>
+
+        <!-- Search & Filter Controls -->
+        <StackPanel Grid.Row="2"
+                    Spacing="8"
+                    Margin="12,10,12,8"
+                    IsVisible="{Binding HasAnySongs}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Grid.Column="0"
+                         Text="{Binding SearchText}"
+                         Watermark="Search songs or artists..."/>
+                <Button Grid.Column="1"
+                        Classes="mobileSubtle"
+                        Content="Clear"
+                        Command="{Binding ClearSearchCommand}"
+                        IsVisible="{Binding HasSearchText}"/>
+            </Grid>
+
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="chip"
+                            Classes.selected="{Binding TabsOnlyFilter}"
+                            Content="Tabs only"
+                            Command="{Binding ToggleTabsOnlyCommand}"/>
+                    <Button Classes="chip"
+                            Classes.selected="{Binding ShowFavoritesFirst}"
+                            Content="★ Favorites first"
+                            Command="{Binding ToggleFavoritesFirstCommand}"/>
+                    <Button Classes="chip"
+                            Content="{Binding SortButtonText}"
+                            Command="{Binding CycleSortCommand}"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Tag Filter Chips -->
+            <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding HasTags}">
+                <ItemsControl ItemsSource="{Binding TagChips}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="songList:MobileTagChipViewModel">
+                            <Button Classes="chip"
+                                    Classes.selected="{Binding IsSelected}"
+                                    Command="{Binding $parent[UserControl].((songList:MobileSongListViewModel)DataContext).ToggleTagCommand}"
+                                    CommandParameter="{Binding}">
+                                <TextBlock Text="{Binding Name}"/>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+
+        <!-- Song Cards / Empty States -->
+        <Panel Grid.Row="3">
+            <ScrollViewer Padding="12,4,12,16" IsVisible="{Binding HasFilteredSongs}">
+                <ItemsControl ItemsSource="{Binding FilteredSongs}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="songList:MobileSongCardViewModel">
+                            <Button Background="{DynamicResource CardBackground}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="14,12"
+                                    Margin="0,0,0,10"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    Command="{Binding $parent[UserControl].((songList:MobileSongListViewModel)DataContext).SelectSongCommand}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <TextBlock Text="{Binding Title}"
+                                                       FontSize="16"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource PrimaryForeground}"/>
+                                            <TextBlock Text="{Binding Artist}"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource MutedForeground}"
+                                                       IsVisible="{Binding HasArtist}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="★"
+                                                   FontSize="16"
+                                                   VerticalAlignment="Top"
+                                                   Foreground="{DynamicResource FavoriteBrush}"
+                                                   IsVisible="{Binding IsFavorite}"/>
+                                    </Grid>
+
+                                    <!-- Media & Tag Badges -->
+                                    <WrapPanel Orientation="Horizontal">
+                                        <Border Background="{DynamicResource TablatureSubtleBrush}"
+                                                BorderBrush="{DynamicResource TablatureBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="7,2"
+                                                Margin="0,0,6,4"
+                                                IsVisible="{Binding HasTabs}">
+                                            <TextBlock Text="{Binding TabBadgeText}"
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource TablatureAccentBrush}"/>
+                                        </Border>
+
+                                        <Border Background="{DynamicResource YouTubeSubtleBrush}"
+                                                BorderBrush="{DynamicResource YouTubeBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="7,2"
+                                                Margin="0,0,6,4"
+                                                IsVisible="{Binding HasYouTube}">
+                                            <TextBlock Text="YouTube"
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource YouTubeAccentBrush}"/>
+                                        </Border>
+
+                                        <Border Background="{DynamicResource LocalVideoSubtleBrush}"
+                                                BorderBrush="{DynamicResource LocalVideoBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="7,2"
+                                                Margin="0,0,6,4"
+                                                IsVisible="{Binding HasLocalVideo}">
+                                            <TextBlock Text="Video"
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource LocalVideoAccentBrush}"/>
+                                        </Border>
+
+                                        <ItemsControl ItemsSource="{Binding Tags}" IsVisible="{Binding HasTags}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <Border Background="{DynamicResource TagBadgeBackground}"
+                                                            BorderBrush="{DynamicResource BorderBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="6"
+                                                            Padding="7,2"
+                                                            Margin="0,0,6,4">
+                                                        <TextBlock Text="{Binding}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource MutedForeground}"/>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- First-launch empty state -->
+            <StackPanel VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Spacing="14"
+                        Margin="28"
+                        IsVisible="{Binding !HasAnySongs}">
+                <TextBlock Text="No songs synced yet"
+                           FontSize="19"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryForeground}"/>
+                <TextBlock Text="Connect to Desktop Rehearse over your local Wi-Fi to copy your songs and tablature pages onto your phone for offline practice."
+                           FontSize="13.5"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource MutedForeground}"/>
+                <Button Classes="mobilePrimary"
+                        Content="Sync from Desktop"
+                        HorizontalAlignment="Center"
+                        Command="{Binding OpenSyncSettingsCommand}"/>
+            </StackPanel>
+
+            <!-- Filtered empty state -->
+            <StackPanel VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Spacing="8"
+                        Margin="28"
+                        IsVisible="{Binding HasAnySongs}">
+                <TextBlock Text="No matching songs"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryForeground}"
+                           IsVisible="{Binding !HasFilteredSongs}"/>
+                <TextBlock Text="Try clearing your search or tag filters."
+                           FontSize="13"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource MutedForeground}"
+                           IsVisible="{Binding !HasFilteredSongs}"/>
+            </StackPanel>
+        </Panel>
+    </Grid>
+</UserControl>

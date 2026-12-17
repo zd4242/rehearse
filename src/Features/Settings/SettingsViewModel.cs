@@ -10,6 +10,7 @@ using Rehearse.Core.Input;
 using Rehearse.Features.MainWindow;
 using Rehearse.Features.Settings.Appearance;
 using Rehearse.Features.Settings.Backup;
+using Rehearse.Features.Settings.MobileSync;
 using Rehearse.Features.Settings.Playback;
 using Rehearse.Features.Settings.PracticeState;
 using Rehearse.Features.Settings.SongList;
@@ -31,6 +32,7 @@ public class SettingsViewModel : ViewModelBase
     public BackupSettingsViewModel Backup { get; }
     public UpdatesSettingsViewModel Updates { get; }
     public SongListSettingsViewModel SongList { get; }
+    public MobileSyncSettingsViewModel MobileSync { get; }
 
     public IReadOnlyList<SettingsCategoryItem> Categories { get; }
 
@@ -69,7 +71,8 @@ public class SettingsViewModel : ViewModelBase
         IHotkeyService hotkeyService,
         AppUpdateViewModel appUpdate,
         IFfmpegPathService ffmpegPathService,
-        IFilePickerService filePickerService)
+        IFilePickerService filePickerService,
+        IMobileSyncServer mobileSyncServer)
     {
         Appearance = new AppearanceSettingsViewModel(settingsService).DisposeWith(Disposables);
         Playback = new PlaybackSettingsViewModel(settingsService).DisposeWith(Disposables);
@@ -88,6 +91,7 @@ public class SettingsViewModel : ViewModelBase
             notificationService,
             NavigateToBackupCategory).DisposeWith(Disposables);
         SongList = new SongListSettingsViewModel(settingsService).DisposeWith(Disposables);
+        MobileSync = new MobileSyncSettingsViewModel(settingsService, mobileSyncServer).DisposeWith(Disposables);
 
         Categories =
         [
@@ -97,6 +101,7 @@ public class SettingsViewModel : ViewModelBase
             new SettingsCategoryItem("Storage", Storage),
             new SettingsCategoryItem("Backup", Backup),
             new SettingsCategoryItem("Song List", SongList),
+            new SettingsCategoryItem("Mobile Sync", MobileSync),
             new SettingsCategoryItem("Updates & Tools", Updates),
         ];
 

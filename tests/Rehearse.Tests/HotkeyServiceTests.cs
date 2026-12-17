@@ -106,7 +106,8 @@ public class HotkeyServiceTests
                    service,
                    appUpdate,
                    new FakeFfmpegPathService(),
-                   new FakeFilePickerService()))
+                   new FakeFilePickerService(),
+                   new FakeMobileSyncServer()))
         {
             Assert.Null(service.ResolveKeyCommand(space));
             Assert.Same(settingsVm.NavigateBackCommand, service.ResolveMouseCommand(mouseBack));

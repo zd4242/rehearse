@@ -7,8 +7,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationIcon>src\Assets\main-logo.ico</ApplicationIcon>
-    <!-- The test project lives beneath this one; keep its sources out of the app's default globs. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
+    <!-- Sub-projects live beneath this one; keep their sources out of the app's default globs. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;Rehearse.Core\**;Rehearse.Android\**</DefaultItemExcludes>
     <!-- A local build; the release workflow passes -p:Version. -->
     <Version>0.0.0-dev</Version>
     <Product>Rehearse</Product>
@@ -44,6 +44,10 @@
   <Target Name="EnsureLibMpvPresent" BeforeTargets="BeforeBuild" Condition="!Exists('native\win-x64\libmpv-2.dll')">
     <Error Text="Missing native\win-x64\libmpv-2.dll. Run 'powershell -ExecutionPolicy Bypass -File scripts\fetch-libmpv.ps1' to download it." />
   </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="Rehearse.Core\Rehearse.Core.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.0" />
