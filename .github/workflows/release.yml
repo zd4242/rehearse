@@ -173,7 +173,9 @@ jobs:
         run: cp -f signed-exe/Rehearse.exe publish/Rehearse.exe
 
       - name: Install Velopack CLI
-        run: dotnet tool install -g vpk --version 1.2.161
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Download previous release for deltas
         continue-on-error: true
@@ -246,7 +248,9 @@ jobs:
           dotnet-version: 8.0.x
 
       - name: Install Velopack CLI
-        run: dotnet tool install -g vpk --version 1.2.161
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - uses: actions/download-artifact@v4
         with:
