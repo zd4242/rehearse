@@ -58,7 +58,13 @@ public partial class MobileApp : Application
     private sealed class FallbackPlatformServices : IMobilePlatformServices
     {
         public string DeviceName => "Android Device";
+        public Thickness SafeAreaInsets => default;
         public event Func<bool>? HardwareBackRequested
+        {
+            add { }
+            remove { }
+        }
+        public event Action<Thickness>? SafeAreaInsetsChanged
         {
             add { }
             remove { }

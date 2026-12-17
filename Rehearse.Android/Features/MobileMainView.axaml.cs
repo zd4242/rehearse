@@ -1,12 +1,13 @@
 using System.Reactive.Disposables;
 using Avalonia.Controls.Platform;
 using ReactiveUI;
+using Rehearse.Mobile.Services;
 
 namespace Rehearse.Mobile.Features;
 
 public partial class MobileMainView : UserControl
 {
-    private IInsetsManager? _insetsManager;
+    private IMobilePlatformServices? _platformServices;
     private Thickness _lastSafeArea;
     private readonly SerialDisposable _vmSub = new();
 
@@ -34,29 +35,30 @@ public partial class MobileMainView : UserControl
     {
         base.OnAttachedToVisualTree(e);
 
-        _insetsManager = TopLevel.GetTopLevel(this)?.InsetsManager;
-        if (_insetsManager != null)
+        if (TopLevel.GetTopLevel(this)?.InsetsManager is { } insetsManager)
+            insetsManager.DisplayEdgeToEdge = true;
+
+        _platformServices = MobileApp.PlatformServices;
+        if (_platformServices != null)
         {
-            _insetsManager.DisplayEdgeToEdge = true;
-            _insetsManager.SafeAreaChanged += OnSafeAreaChanged;
-            ApplySafeArea(_insetsManager.SafeAreaPadding);
+            _platformServices.SafeAreaInsetsChanged += OnSafeAreaChanged;
+            ApplySafeArea(_platformServices.SafeAreaInsets);
         }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_insetsManager != null)
+        if (_platformServices != null)
         {
-            _insetsManager.SafeAreaChanged -= OnSafeAreaChanged;
-            _insetsManager = null;
+            _platformServices.SafeAreaInsetsChanged -= OnSafeAreaChanged;
+            _platformServices = null;
         }
 
         _vmSub.Disposable = Disposable.Empty;
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e) =>
-        ApplySafeArea(e.SafeAreaPadding);
+    private void OnSafeAreaChanged(Thickness safeArea) => ApplySafeArea(safeArea);
 
     private void ApplySafeArea(Thickness safeArea)
     {

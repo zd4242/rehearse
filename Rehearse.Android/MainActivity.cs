@@ -6,6 +6,7 @@ using Android.Views;
 using Avalonia;
 using Avalonia.Android;
 using Avalonia.ReactiveUI;
+using Avalonia.Threading;
 using Rehearse.Mobile.Services;
 using Rehearse.Services;
 
@@ -17,14 +18,19 @@ namespace Rehearse.Mobile;
     Icon = "@drawable/ic_launcher",
     MainLauncher = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
-public class MainActivity : AvaloniaMainActivity<MobileApp>, IMobilePlatformServices
+public class MainActivity : AvaloniaMainActivity<MobileApp>, IMobilePlatformServices, Android.Views.View.IOnApplyWindowInsetsListener
 {
+    private Thickness _safeAreaInsets;
+
     public string DeviceName =>
         string.IsNullOrWhiteSpace(Build.Model)
             ? "Android Device"
             : Build.Model!;
 
+    public Thickness SafeAreaInsets => _safeAreaInsets;
+
     public event Func<bool>? HardwareBackRequested;
+    public event Action<Thickness>? SafeAreaInsetsChanged;
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
     {
@@ -41,11 +47,53 @@ public class MainActivity : AvaloniaMainActivity<MobileApp>, IMobilePlatformServ
     {
         base.OnCreate(savedInstanceState);
 
+        if (Window?.Attributes != null && OperatingSystem.IsAndroidVersionAtLeast(30))
+            Window.Attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.Always;
+
+        Window?.DecorView.SetOnApplyWindowInsetsListener(this);
+        Window?.DecorView.RequestApplyInsets();
+
         BackRequested += (_, e) =>
         {
             if (HandleHardwareBack())
                 e.Handled = true;
         };
+    }
+
+    public WindowInsets OnApplyWindowInsets(Android.Views.View v, WindowInsets insets)
+    {
+        var density = Resources?.DisplayMetrics?.Density ?? 1f;
+        if (density <= 0)
+            density = 1f;
+
+        Thickness dipInsets;
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            var combined = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+            dipInsets = new Thickness(
+                combined.Left / density,
+                combined.Top / density,
+                combined.Right / density,
+                combined.Bottom / density);
+        }
+        else
+        {
+#pragma warning disable CA1422
+            dipInsets = new Thickness(
+                insets.SystemWindowInsetLeft / density,
+                insets.SystemWindowInsetTop / density,
+                insets.SystemWindowInsetRight / density,
+                insets.SystemWindowInsetBottom / density);
+#pragma warning restore CA1422
+        }
+
+        if (_safeAreaInsets != dipInsets)
+        {
+            _safeAreaInsets = dipInsets;
+            Dispatcher.UIThread.Post(() => SafeAreaInsetsChanged?.Invoke(dipInsets));
+        }
+
+        return v.OnApplyWindowInsets(insets) ?? insets;
     }
 
     public void SetKeepScreenOn(bool keepOn)

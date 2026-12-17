@@ -45,33 +45,63 @@
                 BorderThickness="0,0,0,1"
                 IsVisible="{Binding IsChromeVisible}">
             <StackPanel>
-                <!-- Compact Header -->
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+                <!-- Compact Header (in landscape, inline tab pills share this single row) -->
+                <Grid x:Name="HeaderGrid"
+                      ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
                       ColumnSpacing="6"
-                      Margin="8,6">
+                      Margin="8,4">
                     <Button Grid.Column="0"
                             Classes="mobileSubtle"
-                            Padding="8,6"
+                            Padding="8,5"
                             Command="{Binding BackCommand}">
-                        <PathIcon Width="15" Height="15"
+                        <PathIcon Width="14" Height="14"
                                   Foreground="{DynamicResource PrimaryForeground}"
                                   Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"/>
                     </Button>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                         <TextBlock Text="{Binding Title}"
-                                   FontSize="15"
+                                   FontSize="14.5"
                                    FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource PrimaryForeground}"/>
-                        <TextBlock Text="{Binding ArtistText}"
-                                   FontSize="11.5"
+                        <TextBlock x:Name="ArtistSubtitle"
+                                   Text="{Binding ArtistText}"
+                                   FontSize="11"
                                    TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource MutedForeground}"
                                    IsVisible="{Binding HasArtist}"/>
                     </StackPanel>
 
-                    <Button Grid.Column="2"
+                    <!-- Inline tab pills (shown only in landscape when song has multiple tabs) -->
+                    <ScrollViewer x:Name="InlineTabsHost"
+                                  Grid.Column="2"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled"
+                                  VerticalAlignment="Center"
+                                  MaxWidth="320"
+                                  IsVisible="False">
+                        <ItemsControl ItemsSource="{Binding TabOptions}" IsVisible="{Binding HasMultipleTabs}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="6"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="detail:TablatureTabOptionViewModel">
+                                    <Button Classes="chip"
+                                            Padding="9,3"
+                                            Classes.selected="{Binding IsSelected}"
+                                            Command="{Binding $parent[UserControl].((detail:MobileSongDetailViewModel)DataContext).SelectTabCommand}"
+                                            CommandParameter="{Binding}">
+                                        <TextBlock Text="{Binding Title}" FontSize="11.5"/>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <Button Grid.Column="3"
                             Classes="chip"
                             Padding="10,4"
                             Classes.selected="{Binding IsNotesOpen}"
@@ -80,7 +110,7 @@
                             VerticalAlignment="Center"
                             Content="Notes"/>
 
-                    <Button Grid.Column="3"
+                    <Button Grid.Column="4"
                             Classes="chip"
                             Padding="10,4"
                             Command="{Binding OpenYouTubeCommand}"
@@ -91,23 +121,24 @@
                             Foreground="{DynamicResource PrimaryForeground}"
                             Content="YouTube"/>
 
-                    <Button Grid.Column="4"
+                    <Button Grid.Column="5"
                             Classes="mobileSubtle"
-                            Padding="8,6"
+                            Padding="8,5"
                             Command="{Binding ToggleChromeCommand}"
                             IsVisible="{Binding HasPages}"
                             VerticalAlignment="Center">
-                        <PathIcon Width="15" Height="15"
+                        <PathIcon Width="14" Height="14"
                                   Foreground="{DynamicResource PrimaryForeground}"
                                   Data="M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z"/>
                     </Button>
                 </Grid>
 
-                <!-- Slim Multi-Tablature Switcher -->
-                <Border Background="#CC252220"
+                <!-- Portrait-only Multi-Tablature Switcher -->
+                <Border x:Name="PortraitTabsHost"
+                        Background="#CC252220"
                         BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="0,1,0,0"
-                        Padding="8,5"
+                        Padding="8,4"
                         IsVisible="{Binding HasMultipleTabs}">
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding TabOptions}">
@@ -119,7 +150,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="detail:TablatureTabOptionViewModel">
                                     <Button Classes="chip"
-                                            Padding="10,4"
+                                            Padding="10,3"
                                             Classes.selected="{Binding IsSelected}"
                                             Command="{Binding $parent[UserControl].((detail:MobileSongDetailViewModel)DataContext).SelectTabCommand}"
                                             CommandParameter="{Binding}">
@@ -135,8 +166,8 @@
                 <Border Background="#F2252220"
                         BorderBrush="{DynamicResource AccentBrush}"
                         BorderThickness="0,1,0,0"
-                        Padding="12,10"
-                        MaxHeight="200"
+                        Padding="12,8"
+                        MaxHeight="180"
                         IsVisible="{Binding IsNotesOpen}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <TextBlock Text="{Binding Notes}"

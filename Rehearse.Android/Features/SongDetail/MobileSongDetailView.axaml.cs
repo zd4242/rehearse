@@ -1,10 +1,10 @@
-using Avalonia.Controls.Platform;
+using Rehearse.Mobile.Services;
 
 namespace Rehearse.Mobile.Features.SongDetail;
 
 public partial class MobileSongDetailView : UserControl
 {
-    private IInsetsManager? _insetsManager;
+    private IMobilePlatformServices? _platformServices;
 
     public MobileSongDetailView()
     {
@@ -16,31 +16,49 @@ public partial class MobileSongDetailView : UserControl
     {
         base.OnAttachedToVisualTree(e);
 
-        _insetsManager = TopLevel.GetTopLevel(this)?.InsetsManager;
-        if (_insetsManager != null)
+        _platformServices = MobileApp.PlatformServices;
+        if (_platformServices != null)
         {
-            _insetsManager.SafeAreaChanged += OnSafeAreaChanged;
-            ApplyChromeSafeArea(_insetsManager.SafeAreaPadding);
+            _platformServices.SafeAreaInsetsChanged += OnSafeAreaChanged;
+            ApplyChromeSafeArea(_platformServices.SafeAreaInsets);
         }
+
+        UpdateOrientationLayout();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_insetsManager != null)
+        if (_platformServices != null)
         {
-            _insetsManager.SafeAreaChanged -= OnSafeAreaChanged;
-            _insetsManager = null;
+            _platformServices.SafeAreaInsetsChanged -= OnSafeAreaChanged;
+            _platformServices = null;
         }
 
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e) =>
-        ApplyChromeSafeArea(e.SafeAreaPadding);
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == BoundsProperty)
+            UpdateOrientationLayout();
+    }
+
+    private void OnSafeAreaChanged(Thickness safeArea) => ApplyChromeSafeArea(safeArea);
 
     private void ApplyChromeSafeArea(Thickness safeArea)
     {
         FloatingChromeHost.Padding = new Thickness(safeArea.Left, safeArea.Top, safeArea.Right, 0);
+    }
+
+    private void UpdateOrientationLayout()
+    {
+        var isLandscape = Bounds.Width > Bounds.Height && Bounds.Width > 0;
+        var hasMultipleTabs = DataContext is MobileSongDetailViewModel { HasMultipleTabs: true };
+
+        InlineTabsHost.IsVisible = isLandscape && hasMultipleTabs;
+        PortraitTabsHost.IsVisible = !isLandscape && hasMultipleTabs;
     }
 
     private void OnTabViewerSingleTapped(object? sender, EventArgs e)
