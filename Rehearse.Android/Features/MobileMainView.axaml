@@ -3,6 +3,8 @@
              xmlns:features="using:Rehearse.Mobile.Features"
              x:Class="Rehearse.Mobile.Features.MobileMainView"
              x:DataType="features:MobileMainViewModel"
-             Background="{DynamicResource DeepBackground}">
-    <ContentControl Content="{Binding CurrentPage}"/>
+             Background="{DynamicResource TitleBarBackground}">
+    <Border x:Name="SafeAreaHost" Background="{DynamicResource DeepBackground}">
+        <ContentControl Content="{Binding CurrentPage}"/>
+    </Border>
 </UserControl>
