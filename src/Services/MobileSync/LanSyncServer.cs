@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using Avalonia.Threading;
 using Rehearse.Models;
 using Rehearse.Services.Contracts;
 using Rehearse.Sync;
@@ -179,23 +180,21 @@ public sealed class LanSyncServer : IMobileSyncServer
         }
     }
 
-    public Task RevokeDeviceAsync(Guid deviceId)
+    public async Task RevokeDeviceAsync(Guid deviceId)
     {
         var removed = false;
-        _settingsService.Update(settings =>
+        await UpdateSettingsAsync(settings =>
         {
             removed = settings.PairedMobileDevices.RemoveAll(d => d.Id == deviceId) > 0;
-        });
+        }).ConfigureAwait(false);
 
         if (!removed)
-            return Task.CompletedTask;
+            return;
 
         lock (_gate)
         {
             PublishStateLocked(StatusMessageForCurrentStateLocked(), lastError: null);
         }
-
-        return Task.CompletedTask;
     }
 
     private string GeneratePinLocked(TimeSpan duration)
@@ -498,8 +497,8 @@ public sealed class LanSyncServer : IMobileSyncServer
             PairedAtUtc = DateTimeOffset.UtcNow
         };
 
-        var serverId = EnsureServerId();
-        _settingsService.Update(settings => settings.PairedMobileDevices.Add(pairedDevice));
+        var serverId = await EnsureServerIdAsync().ConfigureAwait(false);
+        await UpdateSettingsAsync(settings => settings.PairedMobileDevices.Add(pairedDevice)).ConfigureAwait(false);
 
         lock (_gate)
         {
@@ -540,23 +539,32 @@ public sealed class LanSyncServer : IMobileSyncServer
         return null;
     }
 
-    private Task RecordDeviceSyncAsync(PairedMobileDevice device)
+    private async Task RecordDeviceSyncAsync(PairedMobileDevice device)
     {
         try
         {
-            _settingsService.Update(settings =>
+            await UpdateSettingsAsync(settings =>
             {
                 var target = settings.PairedMobileDevices.FirstOrDefault(d => d.Id == device.Id);
                 if (target != null)
                     target.LastSyncedAtUtc = DateTimeOffset.UtcNow;
-            });
+            }).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             _loggingService.Warning($"Failed to persist device last-sync timestamp: {ex.Message}");
         }
+    }
 
-        return Task.CompletedTask;
+    private async Task<Guid> EnsureServerIdAsync()
+    {
+        if (_settingsService.Current.MobileSyncServerId == Guid.Empty)
+        {
+            var newId = Guid.NewGuid();
+            await UpdateSettingsAsync(settings => settings.MobileSyncServerId = newId).ConfigureAwait(false);
+        }
+
+        return _settingsService.Current.MobileSyncServerId;
     }
 
     private Guid EnsureServerId()
@@ -564,10 +572,25 @@ public sealed class LanSyncServer : IMobileSyncServer
         if (_settingsService.Current.MobileSyncServerId == Guid.Empty)
         {
             var newId = Guid.NewGuid();
-            _settingsService.Update(settings => settings.MobileSyncServerId = newId);
+            UpdateSettingsAsync(settings => settings.MobileSyncServerId = newId).GetAwaiter().GetResult();
         }
 
         return _settingsService.Current.MobileSyncServerId;
+    }
+
+    /// <summary>
+    /// Runs settings mutations on the Avalonia UI thread when a dispatcher is running so UI-bound
+    /// <see cref="ISettingsService.SettingsChanged"/> subscribers never throw cross-thread errors.
+    /// </summary>
+    private async Task UpdateSettingsAsync(Action<AppSettings> mutate)
+    {
+        if (Application.Current != null && !Dispatcher.UIThread.CheckAccess())
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => _settingsService.Update(mutate));
+            return;
+        }
+
+        _settingsService.Update(mutate);
     }
 
     private async Task BeaconLoopAsync(int httpPort, CancellationToken cancellationToken)

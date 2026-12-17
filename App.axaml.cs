@@ -1,3 +1,4 @@
+using System.Reactive.Linq;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
@@ -156,7 +157,10 @@ public partial class App : Application
                 var songStateService = _serviceProvider!.GetRequiredService<ISongStateService>();
                 songStateService.LoadAsync().GetAwaiter().GetResult();
 
-                settingsService.SettingsChanged.Subscribe(s => ApplyTheme(s.Theme));
+                settingsService.SettingsChanged
+                    .Select(s => s.Theme)
+                    .DistinctUntilChanged()
+                    .Subscribe(theme => Dispatcher.UIThread.Post(() => ApplyTheme(theme)));
 
                 var mainWindowViewModel = _serviceProvider!.GetRequiredService<MainWindowViewModel>();
                 desktop.MainWindow = new MainWindow(_serviceProvider!.GetRequiredService<IModalService>())
