@@ -65,6 +65,7 @@ public partial class MobileApp : Application
         }
 
         public void SetKeepScreenOn(bool keepOn) { }
+        public void SetImmersiveMode(bool enabled) { }
         public bool OpenExternalUrl(string url) => false;
     }
 }

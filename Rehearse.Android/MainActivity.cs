@@ -62,6 +62,32 @@ public class MainActivity : AvaloniaMainActivity<MobileApp>, IMobilePlatformServ
         });
     }
 
+    public void SetImmersiveMode(bool enabled)
+    {
+        RunOnUiThread(() =>
+        {
+            if (Window is null)
+                return;
+
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
+            {
+                var controller = Window.InsetsController;
+                if (controller is null)
+                    return;
+
+                if (enabled)
+                {
+                    controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+                    controller.Hide(WindowInsets.Type.SystemBars());
+                }
+                else
+                {
+                    controller.Show(WindowInsets.Type.SystemBars());
+                }
+            }
+        });
+    }
+
     public bool OpenExternalUrl(string url)
     {
         if (string.IsNullOrWhiteSpace(url))

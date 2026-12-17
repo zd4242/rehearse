@@ -28,6 +28,7 @@ public sealed class MobileMainViewModel : ViewModelBase
     private CancellationTokenSource? _quickSyncCts;
 
     [Reactive] public ViewModelBase CurrentPage { get; private set; }
+    [Reactive] public bool IsFullBleedView { get; private set; }
 
     public MobileMainViewModel(
         MobileLibraryRepository repository,
@@ -75,6 +76,7 @@ public sealed class MobileMainViewModel : ViewModelBase
             .Subscribe(_ => ReturnToSongList());
 
         _platformServices.SetKeepScreenOn(true);
+        IsFullBleedView = true;
         CurrentPage = detailVm;
     }
 
@@ -95,6 +97,8 @@ public sealed class MobileMainViewModel : ViewModelBase
             .Subscribe(_ => ReturnToSongList());
 
         _platformServices.SetKeepScreenOn(false);
+        _platformServices.SetImmersiveMode(false);
+        IsFullBleedView = false;
         CurrentPage = syncVm;
     }
 
@@ -102,6 +106,8 @@ public sealed class MobileMainViewModel : ViewModelBase
     {
         DisposeTransientCurrentPage();
         _platformServices.SetKeepScreenOn(false);
+        _platformServices.SetImmersiveMode(false);
+        IsFullBleedView = false;
         CurrentPage = _songListViewModel;
     }
 
@@ -200,6 +206,7 @@ public sealed class MobileMainViewModel : ViewModelBase
         {
             _platformServices.HardwareBackRequested -= HandleHardwareBack;
             _platformServices.SetKeepScreenOn(false);
+            _platformServices.SetImmersiveMode(false);
             _quickSyncCts?.Cancel();
             _quickSyncCts?.Dispose();
             DisposeTransientCurrentPage();

@@ -50,6 +50,7 @@ public sealed class MobileSongDetailViewModel : ViewModelBase
     [Reactive] public IReadOnlyList<TablatureImage> ActivePages { get; private set; } = [];
     [Reactive] public TablatureTabOptionViewModel? SelectedTab { get; private set; }
     [Reactive] public bool IsNotesOpen { get; set; }
+    [Reactive] public bool IsChromeVisible { get; set; } = true;
     [Reactive] public int CurrentPageNumber { get; set; }
     [Reactive] public int TotalPageCount { get; private set; }
     [Reactive] public double Zoom { get; set; } = TablatureZoom.Min;
@@ -67,6 +68,7 @@ public sealed class MobileSongDetailViewModel : ViewModelBase
     public ICommand OpenYouTubeCommand { get; }
     public ICommand SelectTabCommand { get; }
     public ICommand ResetZoomCommand { get; }
+    public ICommand ToggleChromeCommand { get; }
 
     public MobileSongDetailViewModel(
         Song song,
@@ -107,6 +109,18 @@ public sealed class MobileSongDetailViewModel : ViewModelBase
             Zoom = TablatureZoom.Min;
         });
 
+        ToggleChromeCommand = ReactiveCommand.Create(ToggleChrome);
+
+        this.WhenAnyValue(x => x.IsChromeVisible)
+            .Subscribe(visible =>
+            {
+                if (!visible)
+                    IsNotesOpen = false;
+
+                _platformServices.SetImmersiveMode(!visible);
+            })
+            .DisposeWith(Disposables);
+
         this.WhenAnyValue(x => x.CurrentPageNumber, x => x.TotalPageCount,
                 (page, total) => total > 0 ? $"Page {Math.Max(1, page)} / {total}" : string.Empty)
             .ToPropertyEx(this, x => x.PageBadgeText)
@@ -124,6 +138,14 @@ public sealed class MobileSongDetailViewModel : ViewModelBase
 
         if (TabOptions.Count > 0)
             SelectTab(TabOptions[0]);
+    }
+
+    public void ToggleChrome()
+    {
+        if (!HasPages)
+            return;
+
+        IsChromeVisible = !IsChromeVisible;
     }
 
     public bool HandleHardwareBack()

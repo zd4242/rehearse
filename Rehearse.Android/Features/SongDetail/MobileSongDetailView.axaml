@@ -5,158 +5,175 @@
              x:DataType="detail:MobileSongDetailViewModel"
              Background="{DynamicResource DeepBackground}">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*">
-        <!-- Top Header -->
-        <Border Grid.Row="0"
-                Background="{DynamicResource TitleBarBackground}"
+    <Panel>
+        <!-- Full-bleed Tablature Canvas -->
+        <detail:TouchTablatureControl x:Name="TabViewer"
+                                      Pages="{Binding ActivePages}"
+                                      Zoom="{Binding Zoom}"
+                                      CurrentPageNumber="{Binding CurrentPageNumber}"
+                                      ScrollFraction="{Binding ScrollFraction}"
+                                      IsVisible="{Binding HasPages}"/>
+
+        <!-- Empty state when song has no tablature pages -->
+        <StackPanel VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Spacing="12"
+                    Margin="28"
+                    IsVisible="{Binding !HasPages}">
+            <TextBlock Text="No tablature images for this song."
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"
+                       Foreground="{DynamicResource PrimaryForeground}"/>
+            <TextBlock Text="Add or extract tablature pages in Desktop Rehearse, then sync again."
+                       FontSize="13"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       Foreground="{DynamicResource MutedForeground}"/>
+            <Button Content="Open Video in YouTube"
+                    Classes="mobilePrimary"
+                    HorizontalAlignment="Center"
+                    Command="{Binding OpenYouTubeCommand}"
+                    IsVisible="{Binding HasYouTubeUrl}"/>
+        </StackPanel>
+
+        <!-- Floating Top Chrome Overlay (toggled by single-tap on tablature) -->
+        <Border x:Name="FloatingChromeHost"
+                VerticalAlignment="Top"
+                Background="#EB1A1816"
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="8,10">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-                <Button Grid.Column="0"
-                        Classes="mobileSubtle"
-                        Padding="10,8"
-                        Command="{Binding BackCommand}">
-                    <PathIcon Width="16" Height="16"
-                              Foreground="{DynamicResource PrimaryForeground}"
-                              Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"/>
-                </Button>
+                IsVisible="{Binding IsChromeVisible}">
+            <StackPanel>
+                <!-- Compact Header -->
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+                      ColumnSpacing="6"
+                      Margin="8,6">
+                    <Button Grid.Column="0"
+                            Classes="mobileSubtle"
+                            Padding="8,6"
+                            Command="{Binding BackCommand}">
+                        <PathIcon Width="15" Height="15"
+                                  Foreground="{DynamicResource PrimaryForeground}"
+                                  Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"/>
+                    </Button>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                    <TextBlock Text="{Binding Title}"
-                               FontSize="16"
-                               FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource PrimaryForeground}"/>
-                    <TextBlock Text="{Binding ArtistText}"
-                               FontSize="12"
-                               TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource MutedForeground}"
-                               IsVisible="{Binding HasArtist}"/>
-                </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource PrimaryForeground}"/>
+                        <TextBlock Text="{Binding ArtistText}"
+                                   FontSize="11.5"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource MutedForeground}"
+                                   IsVisible="{Binding HasArtist}"/>
+                    </StackPanel>
 
-                <Button Grid.Column="2"
-                        Classes="chip"
-                        Classes.selected="{Binding IsNotesOpen}"
-                        Command="{Binding ToggleNotesCommand}"
-                        IsVisible="{Binding HasNotes}"
-                        VerticalAlignment="Center"
-                        Content="Notes"/>
+                    <Button Grid.Column="2"
+                            Classes="chip"
+                            Padding="10,4"
+                            Classes.selected="{Binding IsNotesOpen}"
+                            Command="{Binding ToggleNotesCommand}"
+                            IsVisible="{Binding HasNotes}"
+                            VerticalAlignment="Center"
+                            Content="Notes"/>
 
-                <Button Grid.Column="3"
-                        Classes="chip"
-                        Command="{Binding OpenYouTubeCommand}"
-                        IsVisible="{Binding HasYouTubeUrl}"
-                        VerticalAlignment="Center"
-                        BorderBrush="{DynamicResource YouTubeBorderBrush}"
-                        Background="{DynamicResource YouTubeSubtleBrush}"
-                        Foreground="{DynamicResource PrimaryForeground}"
-                        Content="YouTube"/>
-            </Grid>
-        </Border>
+                    <Button Grid.Column="3"
+                            Classes="chip"
+                            Padding="10,4"
+                            Command="{Binding OpenYouTubeCommand}"
+                            IsVisible="{Binding HasYouTubeUrl}"
+                            VerticalAlignment="Center"
+                            BorderBrush="{DynamicResource YouTubeBorderBrush}"
+                            Background="{DynamicResource YouTubeSubtleBrush}"
+                            Foreground="{DynamicResource PrimaryForeground}"
+                            Content="YouTube"/>
 
-        <!-- Multi-Tablature Switcher -->
-        <Border Grid.Row="1"
-                Background="{DynamicResource CardBackground}"
-                BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="0,0,0,1"
-                Padding="10,8"
-                IsVisible="{Binding HasMultipleTabs}">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding TabOptions}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="8"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="detail:TablatureTabOptionViewModel">
-                            <Button Classes="chip"
-                                    Classes.selected="{Binding IsSelected}"
-                                    Command="{Binding $parent[UserControl].((detail:MobileSongDetailViewModel)DataContext).SelectTabCommand}"
-                                    CommandParameter="{Binding}">
-                                <TextBlock Text="{Binding Title}"/>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </Border>
+                    <Button Grid.Column="4"
+                            Classes="mobileSubtle"
+                            Padding="8,6"
+                            Command="{Binding ToggleChromeCommand}"
+                            IsVisible="{Binding HasPages}"
+                            VerticalAlignment="Center">
+                        <PathIcon Width="15" Height="15"
+                                  Foreground="{DynamicResource PrimaryForeground}"
+                                  Data="M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z"/>
+                    </Button>
+                </Grid>
 
-        <!-- Collapsible Song Notes Panel -->
-        <Border Grid.Row="2"
-                Background="{DynamicResource CardBackground}"
-                BorderBrush="{DynamicResource AccentBrush}"
-                BorderThickness="0,0,0,1"
-                Padding="14,12"
-                MaxHeight="220"
-                IsVisible="{Binding IsNotesOpen}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <TextBlock Text="{Binding Notes}"
-                           FontSize="13.5"
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource PrimaryForeground}"/>
-            </ScrollViewer>
-        </Border>
-
-        <!-- Tablature Canvas + Floating HUD -->
-        <Panel Grid.Row="3">
-            <detail:TouchTablatureControl x:Name="TabViewer"
-                                          Pages="{Binding ActivePages}"
-                                          Zoom="{Binding Zoom}"
-                                          CurrentPageNumber="{Binding CurrentPageNumber}"
-                                          ScrollFraction="{Binding ScrollFraction}"
-                                          IsVisible="{Binding HasPages}"/>
-
-            <!-- Empty state when song has no tablature pages -->
-            <StackPanel VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        Spacing="12"
-                        Margin="28"
-                        IsVisible="{Binding !HasPages}">
-                <TextBlock Text="No tablature images for this song."
-                           FontSize="16"
-                           FontWeight="SemiBold"
-                           HorizontalAlignment="Center"
-                           Foreground="{DynamicResource PrimaryForeground}"/>
-                <TextBlock Text="Add or extract tablature pages in Desktop Rehearse, then sync again."
-                           FontSize="13"
-                           TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           Foreground="{DynamicResource MutedForeground}"/>
-                <Button Content="Open Video in YouTube"
-                        Classes="mobilePrimary"
-                        HorizontalAlignment="Center"
-                        Command="{Binding OpenYouTubeCommand}"
-                        IsVisible="{Binding HasYouTubeUrl}"/>
-            </StackPanel>
-
-            <!-- Floating Page & Zoom Pills -->
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Bottom"
-                        Margin="14"
-                        Spacing="8"
-                        IsVisible="{Binding HasPages}">
-                <Button Classes="chip"
-                        Background="#DD252220"
-                        BorderBrush="{DynamicResource AccentBrush}"
-                        Foreground="{DynamicResource PrimaryForeground}"
-                        Content="{Binding ZoomText}"
-                        Command="{Binding ResetZoomCommand}"
-                        IsVisible="{Binding IsZoomed}"/>
-                <Border Background="#DD252220"
+                <!-- Slim Multi-Tablature Switcher -->
+                <Border Background="#CC252220"
                         BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="16"
-                        Padding="12,6"
-                        IsHitTestVisible="False">
-                    <TextBlock Text="{Binding PageBadgeText}"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource PrimaryForeground}"/>
+                        BorderThickness="0,1,0,0"
+                        Padding="8,5"
+                        IsVisible="{Binding HasMultipleTabs}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding TabOptions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="6"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="detail:TablatureTabOptionViewModel">
+                                    <Button Classes="chip"
+                                            Padding="10,4"
+                                            Classes.selected="{Binding IsSelected}"
+                                            Command="{Binding $parent[UserControl].((detail:MobileSongDetailViewModel)DataContext).SelectTabCommand}"
+                                            CommandParameter="{Binding}">
+                                        <TextBlock Text="{Binding Title}" FontSize="12"/>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- Collapsible Song Notes Panel -->
+                <Border Background="#F2252220"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="0,1,0,0"
+                        Padding="12,10"
+                        MaxHeight="200"
+                        IsVisible="{Binding IsNotesOpen}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <TextBlock Text="{Binding Notes}"
+                                   FontSize="13"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource PrimaryForeground}"/>
+                    </ScrollViewer>
                 </Border>
             </StackPanel>
-        </Panel>
-    </Grid>
+        </Border>
+
+        <!-- Subtle Floating Page & Zoom Pills -->
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="10"
+                    Spacing="6"
+                    IsVisible="{Binding HasPages}">
+            <Button Classes="chip"
+                    Padding="10,4"
+                    Background="#CC252220"
+                    BorderBrush="{DynamicResource AccentBrush}"
+                    Foreground="{DynamicResource PrimaryForeground}"
+                    Content="{Binding ZoomText}"
+                    Command="{Binding ResetZoomCommand}"
+                    IsVisible="{Binding IsZoomed}"/>
+            <Border Background="#B8252220"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    Padding="10,4"
+                    IsHitTestVisible="False">
+                <TextBlock Text="{Binding PageBadgeText}"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource PrimaryForeground}"/>
+            </Border>
+        </StackPanel>
+    </Panel>
 </UserControl>

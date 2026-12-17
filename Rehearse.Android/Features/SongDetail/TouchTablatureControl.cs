@@ -14,14 +14,16 @@ namespace Rehearse.Mobile.Features.SongDetail;
 /// </summary>
 public sealed class TouchTablatureControl : Control
 {
-    private const double _pageGap = 14;
-    private const double _horizontalPadding = 8;
-    private const double _verticalPadding = 12;
-    private const double _doubleTapMaxIntervalMs = 300;
+    private const double _pageGap = 8;
+    private const double _horizontalPadding = 2;
+    private const double _verticalPadding = 4;
+    private const double _doubleTapMaxIntervalMs = 260;
     private const double _doubleTapMaxDistance = 32;
     private const double _doubleTapZoomLevel = 2.0;
     private const double _flingDecayPerSecond = 5.5;
     private const double _minFlingVelocity = 25;
+
+    public event EventHandler? SingleTapped;
 
     public static readonly StyledProperty<IReadOnlyList<TablatureImage>?> PagesProperty =
         AvaloniaProperty.Register<TouchTablatureControl, IReadOnlyList<TablatureImage>?>(nameof(Pages));
@@ -89,9 +91,10 @@ public sealed class TouchTablatureControl : Control
     private Point _pressStartPoint;
     private bool _movedBeyondTap;
 
-    // Double-tap tracking
+    // Double-tap / single-tap tracking
     private long _lastTapTicks;
     private Point _lastTapPoint;
+    private readonly DispatcherTimer _singleTapTimer;
 
     private readonly DispatcherTimer _flingTimer;
     private long _lastFlingTicks;
@@ -110,6 +113,9 @@ public sealed class TouchTablatureControl : Control
 
         _flingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         _flingTimer.Tick += OnFlingTick;
+
+        _singleTapTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(_doubleTapMaxIntervalMs) };
+        _singleTapTimer.Tick += OnSingleTapTimerTick;
     }
 
     public void ResetZoom()
@@ -162,6 +168,7 @@ public sealed class TouchTablatureControl : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         StopFling();
+        _singleTapTimer.Stop();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -456,6 +463,7 @@ public sealed class TouchTablatureControl : Control
             && elapsedMs <= _doubleTapMaxIntervalMs
             && Distance(tapPoint, _lastTapPoint) <= _doubleTapMaxDistance)
         {
+            _singleTapTimer.Stop();
             _lastTapTicks = 0;
             var targetZoom = TablatureZoom.IsZoomed(Zoom) ? TablatureZoom.Min : _doubleTapZoomLevel;
             SetZoomAnchored(targetZoom, tapPoint);
@@ -464,7 +472,16 @@ public sealed class TouchTablatureControl : Control
         {
             _lastTapTicks = now;
             _lastTapPoint = tapPoint;
+            _singleTapTimer.Stop();
+            _singleTapTimer.Start();
         }
+    }
+
+    private void OnSingleTapTimerTick(object? sender, EventArgs e)
+    {
+        _singleTapTimer.Stop();
+        _lastTapTicks = 0;
+        SingleTapped?.Invoke(this, EventArgs.Empty);
     }
 
     private void BeginPinch()
